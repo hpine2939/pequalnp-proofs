@@ -25,7 +25,6 @@ theorem bin_flip {u d} (h : allowed u d) (a b : Sig) : bin d a b = bin (flipOp d
 theorem flip_flip {u d} (h : allowed u d) : allowed u (flipOp d) ∧ flipOp (flipOp d)=d := by
   rcases allowed_four h with rfl | rfl | ⟨hu,rfl⟩ | ⟨hu,rfl⟩
   all_goals simp_all [flipOp,allowed]
-
 def Live (u : Bool) (target : Sig) : Nat → Finset Sig → Prop
   | 0,S => S={target} ∧ proper target
   | k+1,S => ∃ (U : Finset Sig) (a b : Sig) (d : Nat), allowed u d ∧ S=insert a (insert b U) ∧
@@ -52,14 +51,12 @@ theorem Live.ind {u} {target : Sig} {motive : ∀ (k : Nat) (S : Finset Sig), Li
   | succ k ih =>
     obtain ⟨U,a,b,d,hd,rfl,ha,hb,hab,hf,tail⟩ := h
     exact binary hd ha hb hab hf tail (ih tail)
-
 private lemma live_proper {u target k S} (h : Live u target k S) : ∀ a ∈ S, proper a := by
   induction h using Live.ind with
   | stop hp => simpa using hp
   | binary hd ha hb hab hf _ ih =>
     simp only [Finset.forall_mem_insert]
     exact ⟨ha,hb,fun a h => ih a (Finset.mem_insert_of_mem h)⟩
-
 private lemma live_size {u target k S} (h : Live u target k S) : S.card ≤ k+1 := by
   induction h using Live.ind with
   | stop hp => simp
@@ -69,7 +66,6 @@ private lemma live_size {u target k S} (h : Live u target k S) : S.card ≤ k+1 
     have h1 := Finset.card_insert_le (a := a) (s := insert b U)
     have h2 := Finset.card_insert_le (a := b) (s := U)
     omega
-
 def bit (i : Fin 64) (a : Sig) : Bool := a.getLsbD i.val
 private lemma bit_zero (i) : bit i zero = false := by simp [bit,zero]
 private lemma bit_one (i) : bit i one = true := by unfold bit one; rw [BitVec.getLsbD_allOnes]; simp
@@ -81,7 +77,6 @@ private lemma bit_bin (i d) (a b : Sig) : bit i (bin d a b) =
   split_ifs <;> simp [bit]
 theorem bit_ext {a b : Sig} (h : ∀ i, bit i a = bit i b) : a=b :=
   BitVec.eq_of_getLsbD_eq fun j hj => h ⟨j,hj⟩
-
 def nrm (u : Bool) (a : Sig) : Sig := if u && bit 0 a then neg a else a
 theorem nrm_false (a : Sig) : nrm false a = a := rfl
 theorem nrm_bit (a : Sig) : bit 0 (nrm true a) = false := by
@@ -115,7 +110,6 @@ theorem nrm_prime (d : Bool) (a b : Sig) :
       simp only [nrm,bit_prime,ha,hb,bit_bin,bit_neg,Bool.true_and,Bool.false_and,Bool.and_true,Bool.and_false,Bool.false_or,
         Bool.or_false,Bool.true_or,Bool.or_true,Bool.false_eq_true,ite_true,ite_false] <;>
       cases hx : bit i a <;> cases hy : bit i b <;> simp [hx,hy,bit_neg,bit_prime]
-
 def gv (w : List Sig) (g : Gate) : Sig :=
   let xs := g.inputs.map (fun i => w.getD i zero)
   match g.op with
@@ -123,13 +117,10 @@ def gv (w : List Sig) (g : Gate) : Sig :=
   | .or => xs.foldr (prime true) zero
   | .not => neg (xs.headD zero)
   | _ => zero
-
 def execute (gs : List Gate) (w : List Sig) : List Sig :=
   gs.foldl (fun l g => l ++ [gv l g]) w
-
 def represented (w : List Sig) (v : Sig) : Prop := v ∈ w ∨ ¬proper v
 def Repr (u : Bool) (w : List Sig) (v : Sig) : Prop := represented w (nrm u v)
-
 private lemma bin_laws (a : Sig) :
     bin 0 a one = a ∧ bin 1 a zero = a ∧
     bin 0 a zero = zero ∧ bin 1 a one = one ∧
@@ -138,9 +129,7 @@ private lemma bin_laws (a : Sig) :
     bin 0 one a = a ∧ bin 1 one a = one := by
   refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> apply bit_ext <;> intro i <;>
     simp [bit_bin,bit_zero,bit_one]
-
 private lemma neg_laws : neg zero = one ∧ neg one = zero := by simp [neg,zero,one]
-
 private lemma operand_cases {w : List Sig} {a : Sig} (h : represented w a) :
     a = zero ∨ a = one ∨ a ∈ w ∧ proper a := by
   by_cases hz : a = zero
@@ -148,10 +137,8 @@ private lemma operand_cases {w : List Sig} {a : Sig} (h : represented w a) :
   by_cases ho : a = one
   · exact Or.inr (Or.inl ho)
   exact Or.inr (Or.inr ⟨h.resolve_right (fun x => x ⟨hz,ho⟩),hz,ho⟩)
-
 def witness (u : Bool) (w : List Sig) (z : Sig) : Prop :=
   ∃ d a b, allowed u d ∧ a ∈ w ∧ b ∈ w ∧ proper a ∧ proper b ∧ a ≠ b ∧ z = bin d a b
-
 private lemma bin_rep {u w a b} (d : Nat) (hd : allowed u d) (ha : represented w a) (hb : represented w b)
     (no : u=true → a ≠ one ∧ b ≠ one) :
     represented w (bin d a b) ∨ witness u w (bin d a b) := by
@@ -194,7 +181,6 @@ private lemma bin_rep {u w a b} (d : Nat) (hd : allowed u d) (ha : represented w
     · exact absurd rfl (no hu).2
     · exact absurd rfl (no hu).2
   exact Or.inr ⟨d,a,b,hd,ham,hbm,hap,hbp,he,rfl⟩
-
 theorem norm_ne_one (a : Sig) : nrm true a ≠ one := by
   intro h
   have := nrm_bit a
@@ -226,7 +212,6 @@ private lemma get_rep {u} (w : List Sig) (i : Nat) : Repr u (w.map (nrm u)) (w.g
 theorem repr_neg {w a} (h : Repr true w a) : Repr true w (neg a) := by
   unfold Repr
   rwa [nrm_neg]
-
 def isNot (g : Gate) : Bool := match g.op with
   | .not => true
   | _ => false
@@ -265,7 +250,6 @@ private lemma gate_rep (u : Bool) (w : List Sig) (g : Gate)
     cases l with
     | nil => exact repr_const (Or.inr (by simp [gv,neg_laws]))
     | cons i l => exact repr_neg (get_rep w i)
-
 private lemma pull_gate {u target} {w : List Sig} {z : Sig} {k S c} (h : Live u target k S)
     (hz : represented w z ∨ (c=1 ∧ witness u w z)) (sub : ∀ a ∈ S, a ∈ w++[z]) :
     ∃ k' S', k' ≤ k+c ∧ Live u target k' S' ∧ ∀ a ∈ S', a ∈ w := by
@@ -299,7 +283,6 @@ private lemma pull_gate {u target} {w : List Sig} {z : Sig} {k S c} (h : Live u 
     intro a ha
     have hn : a ≠ z := fun hh => hm (hh ▸ ha)
     simpa [hn] using sub a ha
-
 private lemma extract {u target} (gs : List Gate) (w : List Sig)
     (legal : ∀ g ∈ gs, g.op ∈ ({GateOp.and,GateOp.or,GateOp.not} : Set GateOp) ∧ g.inputs.length≤2)
     (mono : u=false → ∀ g ∈ gs, isNot g=false)
@@ -319,14 +302,12 @@ private lemma extract {u target} (gs : List Gate) (w : List Sig)
     refine ⟨l,T,?_,hu,hT⟩
     rw [List.countP_cons]
     cases hn : isNot g <;> simp [hn] at hl ⊢ <;> omega
-
 private lemma b_read (i) (w : List Sig) (j : Nat) :
     (w.map (bit i)).getD j false = bit i (w.getD j zero) := by
   simp only [List.getD_eq_getElem?_getD,List.getElem?_map]
   cases w[j]? with
   | none => exact (bit_zero _).symm
   | some a => rfl
-
 private lemma run_bit (i) (g : Gate) (w : List Sig)
     (hg : g.op ∈ ({GateOp.and,GateOp.or,GateOp.not} : Set GateOp)) :
     bit i (gv w g) = g.op.eval (g.inputs.map fun j => (w.map (bit i)).getD j false) := by
@@ -349,7 +330,6 @@ private lemma run_bit (i) (g : Gate) (w : List Sig)
       change bit i (neg zero) = !false
       rw [bit_neg,bit_zero]
     | cons a l => exact bit_neg _ _
-
 private lemma execute_bits (gs : List Gate) (i) (w : List Sig)
     (hg : ∀ g ∈ gs, g.op ∈ ({GateOp.and,GateOp.or,GateOp.not} : Set GateOp)) :
     (execute gs w).map (bit i) =
@@ -360,29 +340,20 @@ private lemma execute_bits (gs : List Gate) (i) (w : List Sig)
     change (execute gs (w++[gv w g])).map _ = _
     rw [ih _ (fun a ha => hg a (by simp [ha]))]
     simp only [List.foldl_cons,List.map_append,List.map_singleton,run_bit i g w (hg g (by simp))]
-
 abbrev Wire (R : Type) := R → Bool
-
 def inv {R} (a : Wire R) : Wire R := fun r => !(a r)
-
 def combine {R} (isOr : Bool) (a b : Wire R) : Wire R :=
   if isOr then fun r => a r || b r else fun r => a r && b r
 def comb {R} (d : Nat) (a b : Wire R) : Wire R :=
   if d=0 then combine false a b else if d=1 then combine true a b else
     if d=2 then combine false a (inv b) else combine false (inv a) b
-
 def Constant {R} (a : Wire R) : Prop := ∃ b : Bool, a = fun _ => b
-
 noncomputable def cost {R} (a : Wire R) : Nat := by
   classical exact if Constant a then 1 else 0
-
 noncomputable def mass {R} (xs : List (Wire R)) : Nat := (xs.map cost).sum
-
 def Available {R} (u : Bool) (pool : List (Wire R)) (v : Wire R) : Prop :=
   v ∈ pool ∨ Constant v ∨ (u=true ∧ inv v ∈ pool)
-
 def supply {R} (u : Bool) (pool xs : List (Wire R)) := ∀ a ∈ xs, Available u pool a
-
 def Reach {R} (u : Bool) (roots : List (Wire R)) : Nat → List (Wire R) → Prop
   | 0,b => b=roots
   | p+1,c => ∃ (op : Bool) (bank : List (Wire R)) (a b : Wire R), Reach u roots p bank ∧ Available u bank a ∧
@@ -404,9 +375,7 @@ theorem Reach.ind {R u} {roots : List (Wire R)} {motive : ∀ p bank, Reach u ro
   | succ p ih =>
     obtain ⟨op,bank,a,b,h,ha,hb,rfl⟩ := h
     exact two op h ha hb (ih h)
-
 def kept {α : Type} (save : Bool) (x : α) (xs : List α) := if save then x::xs else xs
-
 def Run {R} (u : Bool) (goal : Wire R) : Nat → List (Wire R) → Prop
   | 0,zs => List.Perm [goal] zs
   | s+1,zs => ∃ (op : Nat) (ka kb : Bool) (a b : Wire R) (rest : List (Wire R)), allowed u op ∧ (a::b::rest).Perm zs ∧
@@ -433,17 +402,13 @@ theorem Run.ind {R u} {goal : Wire R} {motive : ∀ s ws, Run u goal s ws → Pr
   | succ s ih =>
     obtain ⟨op,ka,kb,a,b,rest,hd,p,h⟩ := h
     exact perm p (Run.two op hd ka kb h) (two op hd ka kb h (ih h))
-
 theorem mass_cons {R} (a : Wire R) (xs) : mass (a::xs)=cost a + mass xs := by
   simp [mass]
-
 theorem mass_kept {R} (a : Wire R) (xs) (k : Bool) : mass xs ≤ mass (kept k a xs) := by
   cases k <;> simp [kept,mass_cons]
-
 theorem inv_constant {R} {a : Wire R} (h : Constant a) : Constant (inv a) := by
   obtain ⟨v,rfl⟩ := h
   exact ⟨!v,rfl⟩
-
 theorem inv_inv' {R} (a : Wire R) : inv (inv a)=a := by
   funext r
   simp [inv]
@@ -462,7 +427,6 @@ theorem both_constant {R} {a b : Wire R} (op) (h : Constant a) (g : Constant b) 
   obtain ⟨v,rfl⟩ := h
   obtain ⟨w,rfl⟩ := g
   cases op <;> exact ⟨_,rfl⟩
-
 theorem from_constant {R u} (op) {a b : Wire R} {bank}
     (h : Constant a ∨ Constant b) (ha : Available u bank a) (hb : Available u bank b) :
     Available u bank (combine op a b) := by
@@ -477,11 +441,9 @@ theorem from_constant {R u} (op) {a b : Wire R} {bank}
     · simpa [combine] using ha
     · simpa [combine] using ha
     · exact Or.inr (Or.inl ⟨true, by funext x; simp [combine]⟩)
-
 theorem available_cons {R u} {bank v} (w : Wire R) (h : Available u bank v) :
     Available u (w::bank) v :=
   h.imp (List.mem_cons_of_mem _) (Or.imp id (And.imp id (List.mem_cons_of_mem _)))
-
 theorem extend_two {R u} (roots : List (Wire R)) {p bank a b} (op) (hp : Reach u roots p bank)
     (ha : Available u bank a) (hb : Available u bank b) :
     ∃ q next, Reach u roots q next ∧ Available u next (combine op a b) ∧
@@ -514,10 +476,8 @@ theorem extend_comb {R u} (roots : List (Wire R)) {p bank a b} (d) (hd : allowed
   obtain ⟨op,x,y,e,hx,hy,cx,cy⟩ := comb_prime hd ha hb
   rw [e,←cx,←cy]
   exact extend_two roots op hp hx hy
-
 theorem mem_kept {α : Type} {k : Bool} {x a : α} {xs} (h : x ∈ kept k a xs) :
     x=a ∨ x∈xs := by cases k <;> simp_all [kept]
-
 theorem contraction {R u} {goal : Wire R} (nc : ¬Constant goal) {s ws}
     (h : Run u goal s ws) (roots : List (Wire R)) {p bank}
     (hp : Reach u roots p bank) (hs : supply u bank ws) :
@@ -548,15 +508,12 @@ theorem contraction {R u} {goal : Wire R} (nc : ¬Constant goal) {s ws}
     refine ⟨q,W,hW,hv,?_⟩
     rw [mass_cons,mass_cons]
     omega
-
 def restrictRows {R S : Type} (rows : S → R) (a : Wire R) : Wire S :=
   fun r => a (rows r)
-
 theorem restrict_kept {R S : Type} (rows : S → R) (k : Bool) (a : Wire R) (ws) :
     (kept k a ws).map (restrictRows rows) =
     kept k (restrictRows rows a) (ws.map (restrictRows rows)) := by
   cases k <;> simp [kept]
-
 theorem restrict_comb {R S : Type} (rows : S → R) (d) (a b : Wire R) :
     restrictRows rows (comb d a b) = comb d (restrictRows rows a) (restrictRows rows b) := by
   unfold comb
@@ -569,7 +526,6 @@ theorem restrict_run {R S : Type} {u} (rows : S → R) {goal s ws} (h : Run u go
   | two op hd ka kb _ ih =>
     simp only [List.map_cons,restrict_kept,restrict_comb] at ih ⊢
     exact Run.two op hd ka kb ih
-
 theorem projected_bound {R S : Type} {u} (rows : S → R) {goal s ws} (h : Run u goal s ws)
     (nc : ¬Constant (restrictRows rows goal)) {roots : List (Wire S)} {p bank L}
     (hp : Reach u roots p bank) (hs : supply u bank (ws.map (restrictRows rows)))
@@ -578,44 +534,34 @@ theorem projected_bound {R S : Type} {u} (rows : S → R) {goal s ws} (h : Run u
   obtain ⟨q,bs,hq,ht,hle⟩ := contraction nc (restrict_run rows h) roots hp hs
   have hqle := hl q bs hq ht
   omega
-
 abbrev Row := Fin 64
 def observe (a : Sig) : Wire Row := fun r => bit r a
 def table (f : Wire Row) : Sig :=
   (BitVec.ofBoolListLE (List.ofFn f)).cast (List.length_ofFn)
-
 theorem bit_table (f : Wire Row) (r : Row) : bit r (table f) = f r := by
   simp only [bit,table,BitVec.getLsbD_cast,BitVec.getLsbD_ofBoolListLE,List.getD_eq_getElem?_getD,List.getElem?_ofFn]; simp [r.isLt]
-
 theorem table_observe (v : Sig) : table (observe v) = v := by
   apply BitVec.eq_of_getLsbD_eq
   intro j hj
   exact bit_table (observe v) ⟨j,hj⟩
-
 theorem observe_table (f : Wire Row) : observe (table f) = f := by
   funext r
   exact bit_table f r
-
 theorem obs_neg (a : Sig) : observe (neg a) = inv (observe a) := by
   funext r
   exact bit_neg _ _
-
 theorem obs_bin (d : Nat) (a b : Sig) :
     observe (bin d a b) = comb d (observe a) (observe b) := by
   funext r
   simp only [observe,bit_bin,comb]
   split_ifs <;> rfl
-
 theorem map_kept {α β : Type} (f : α → β) (d : Bool) (a : α) (l : List α) :
     (kept d a l).map f = kept d (f a) (l.map f) := by cases d <;> rfl
-
 theorem kept_nd {α : Type} (k : Bool) (a : α) (l : List α)
     (hn : l.Nodup) (ha : a ∉ l) : (kept k a l).Nodup := by cases k <;> simp [kept,hn,ha]
-
 theorem kept_fin (k : Bool) (a : Sig) (l : List Sig) :
     (kept k a l).toFinset = if k then insert a l.toFinset else l.toFinset := by
   cases k <;> simp [kept]
-
 theorem list_run {u} {T : Sig} {k S} (h : Live u T k S) (v : List Sig)
     (hv : v.Nodup) (eqv : v.toFinset = S) : Run u (observe T) k (v.map observe) := by
   classical
@@ -655,17 +601,14 @@ theorem list_run {u} {T : Sig} {k S} (h : Live u T k S) (v : List Sig)
       ext j
       by_cases ja : j=a <;> by_cases jb : j=b <;> simp_all [er]
     exact Run.perm (perm.map _) (Run.two d hd ka kb progress)
-
 theorem table_inv (f : Wire Row) : table (inv f) = neg (table f) := by
   rw [←table_observe (neg (table f)),obs_neg,observe_table]
-
 theorem table_prime (d : Bool) (f g : Wire Row) :
     table (combine d f g) = prime d (table f) (table g) := by
   apply bit_ext
   intro r
   rw [bit_table,bit_prime,bit_table,bit_table]
   cases d <;> rfl
-
 theorem available_rep {u} {bank : List (Wire Row)} {a} (h : Available u bank a) :
     Repr u ((bank.map table).map (nrm u)) (table a) := by
   rcases h with hm | ⟨b,rfl⟩ | ⟨rfl,hm⟩
@@ -678,7 +621,6 @@ theorem available_rep {u} {bank : List (Wire Row)} {a} (h : Available u bank a) 
     refine Or.inl ?_
     rw [←nrm_neg,←this]
     exact List.mem_map_of_mem (List.mem_map_of_mem hm)
-
 theorem reach_live_sub {u} {roots : List (Wire Row)} {p bank}
     (h : Reach u roots p bank) {T k S} (run : Live u T k S)
     (sub : ∀ a ∈ S, a ∈ (bank.map table).map (nrm u)) :
@@ -692,7 +634,6 @@ theorem reach_live_sub {u} {roots : List (Wire Row)} {p bank}
       (fun a hm => by simpa [or_comm] using sub a hm)
     obtain ⟨l,V,hl,hr,hs⟩ := ih run' sub'
     exact ⟨l,V,by omega,hr,hs⟩
-
 def plainWord (a : Sig) : Bool := !(bit 0 a)
 theorem nrm_map {u} {w : List Sig} (h : w.all plainWord=true) : w.map (nrm u)=w := by
   have e : w.map (nrm u) = w.map id := by
@@ -713,7 +654,6 @@ theorem reach_live {u} {roots : List Sig} {p bank T} (hp : proper T) (nT : plain
   have e : (roots.map observe).map table = roots := by simp [List.map_map,Function.comp_def,table_observe]
   rw [e,nrm_map nR] at hs
   exact hs
-
 theorem live_row_difference {u T k S} (h : Live u T k S) {r s : Row}
     (diff : bit r T ≠ bit s T) : ∃ a ∈ S, bit r a ≠ bit s a := by
   induction h using Live.ind with
@@ -727,7 +667,6 @@ theorem live_row_difference {u T k S} (h : Live u T k S) {r s : Row}
         exact hd (by rw [bit_bin,bit_bin,aeq,beq])
       · exact ⟨a,by simp,aeq⟩
     · exact ⟨v,Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu),hd⟩
-
 theorem raw_required {u T k S} (h : Live u T k S) (roots : List Sig) (a : Sig)
     (sub : ∀ v ∈ S, v ∈ roots) (r s : Row) (diff : bit r T ≠ bit s T)
     (isolated : ∀ v ∈ roots, v ≠ a → bit r v = bit s v) : a ∈ S := by
@@ -735,7 +674,6 @@ theorem raw_required {u T k S} (h : Live u T k S) (roots : List Sig) (a : Sig)
   by_cases veq : v=a
   · simpa [veq] using hv
   · exact False.elim (hd (isolated v (sub v hv) veq))
-
 def rename (f : Row → Row) (a : Sig) := table fun r => bit (f r) a
 theorem bit_rename (f : Row → Row) (a : Sig) (r : Row) :
     bit r (rename f a) = bit (f r) a := bit_table _ _
@@ -746,7 +684,6 @@ theorem rename_bin (f : Row → Row) (d : Nat) (a b : Sig) :
   apply bit_ext
   intro r
   simp only [bit_rename,bit_bin]
-
 theorem rename_inj (f : Row → Row) (onto : Function.Surjective f) :
     Function.Injective (rename f) := by
   intro a b h
@@ -776,7 +713,6 @@ theorem live_rename {u T k S} (h : Live u T k S) (f : Row → Row) (onto : Funct
       exact hf (inj eq ▸ hv)
     simp only [Finset.image_insert,rename_bin] at fresh ih ⊢
     exact Live.binary hd (pp _ ha) (pp _ hb) (fun hh => hab (inj hh)) fresh ih
-
 theorem mono_row_difference {u T k S} (h : Live u T k S) (none : u=false) {r s : Row}
     (pos : bit r T = true) (negRow : bit s T = false) :
     ∃ a ∈ S, bit r a = true ∧ bit s a = false := by
@@ -793,7 +729,6 @@ theorem mono_row_difference {u T k S} (h : Live u T k S) (none : u=false) {r s :
       · exact Bool.noConfusion h
       · exact Bool.noConfusion h
     · exact ⟨v,Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu),hp,hn⟩
-
 def Lower (u : Bool) (roots : List Sig) (T : Sig) (L : Nat) : Prop :=
   ∀ p bank, Reach u (roots.map observe) p bank → Available u bank (observe T) → L ≤ p
 theorem reach_up {R u} {roots : List (Wire R)} {p bank} (h : Reach false roots p bank) : Reach u roots p bank := by
@@ -806,13 +741,10 @@ theorem lower_down {u roots T L} (h : Lower true roots T L) : Lower u roots T L 
   cases u
   · exact fun p bank hr ha => h p bank (reach_up hr) (ha.imp id (Or.imp id (fun h => Bool.noConfusion h.1)))
   · exact h
-
 def Impossible (u : Bool) (T : Sig) (cap : Nat) (S : Finset Sig) : Prop :=
   ∀ k, k ≤ cap → ¬Live u T k S
-
 def Essential (T : Sig) (roots : List Sig) (a : Sig) : Prop :=
   ∃ r s : Row, bit r T ≠ bit s T ∧ ∀ v ∈ roots, v ≠ a → bit r v = bit s v
-
 theorem lower_impossible {u roots T L} (hp : proper T) (nT : plainWord T=true) (nR : roots.all plainWord=true)
     (essential : ∀ a ∈ roots, Essential T roots a)
     (noRun : Impossible u T L roots.toFinset) : Lower u roots T (L+1) := by
@@ -826,7 +758,6 @@ theorem lower_impossible {u roots T L} (hp : proper T) (nT : plainWord T=true) (
     exact raw_required run roots a hs r s hd iso
   by_contra! small
   exact noRun k (by omega) (he.symm ▸ run)
-
 theorem observe_proper {v : Sig} (hv : proper v) : ¬Constant (observe v) := by
   rintro ⟨b,h⟩
   have hr : Repr false [] v := by
@@ -836,7 +767,6 @@ theorem observe_proper {v : Sig} (hv : proper v) : ¬Constant (observe v) := by
     · exact Or.inr (bit_ext fun i => (congrFun h i).trans (bit_one i).symm)
   have hr' : represented [] v := hr
   exact (hr'.resolve_left (by simp)) hv
-
 theorem mass_append {R} (a b : List (Wire R)) : mass (a++b) = mass a + mass b := by
   simp [mass]
 theorem mass_constants {R} (xs : List (Wire R)) (hc : ∀ x ∈ xs, Constant x) :
@@ -847,7 +777,6 @@ theorem mass_constants {R} (xs : List (Wire R)) (hc : ∀ x ∈ xs, Constant x) 
     have ha := hc a (by simp)
     simp only [mass_cons,List.length_cons,cost,if_pos ha,ih (fun x hx => hc x (by simp [hx]))]
     omega
-
 theorem lower_slice {u} {roots other : List Sig} {T G : Sig} (pT : proper T) (nT : plainWord T=true) (nR : roots.all plainWord=true) (pG : proper G)
     (r : Row → Row) (eq : rename r T = G)
     (covered : ∀ a ∈ roots, Available u (other.map observe) (observe (rename r a)))
@@ -894,14 +823,11 @@ theorem lower_slice {u} {roots other : List Sig} {T G : Sig} (pT : proper T) (nT
     rw [sz]
     omega
   omega
-
 def childTwo (ws : List Sig) (a b : Sig) (d : Nat) (ka kb : Bool) : List Sig :=
   bin d a b :: kept ka a (kept kb b ((ws.erase a).erase b))
-
 theorem erase_fin {l : List Sig} (h : l.Nodup) (a : Sig) : (l.erase a).toFinset = l.toFinset.erase a := by
   ext x
   simp [h.mem_erase_iff]
-
 theorem enum_step {u} {T : Sig} {cap : Nat} {ws : List Sig} (hn : ws.Nodup) (out : T ∉ ws)
     (twoStep : ∀ a ∈ ws, ∀ b ∈ ws, ∀ d, allowed u d → ∀ ka kb, a ≠ b → bin d a b ∉ ws →
       proper (bin d a b) → (childTwo ws a b d ka kb).length ≤ cap →
@@ -947,20 +873,16 @@ theorem enum_step {u} {T : Sig} {cap : Nat} {ws : List Sig} (hn : ws.Nodup) (out
       rw [←List.toFinset_card_of_nodup nd,eq]
       omega
     exact twoStep a am b bm d hd ka kb hab fresh hz len k (by omega) (eq.symm ▸ tail)
-
 def Sep (T : Sig) (width : Nat) (pos negRow : Fin width → Row)
     (asig : Sig → BitVec width × BitVec width) : Prop :=
   (∀ i, bit (pos i) T = true ∧ bit (negRow i) T = false) ∧
   ∀ w i, (asig w).1.getLsbD i.val = bit (pos i) w ∧
     (asig w).2.getLsbD i.val = bit (negRow i) w
-
 def column {n} (oriented : Bool) (s : BitVec n × BitVec n) : BitVec n :=
   if oriented then s.1 &&& ~~~s.2 else s.1 ^^^ s.2
-
 def covered {n} (oriented : Bool) (sig : Sig → BitVec n × BitVec n) : List Sig → BitVec n
   | [] => 0
   | a::ws => column oriented (sig a) ||| covered oriented sig ws
-
 theorem covered_bit {n : Nat} {oriented : Bool} {sig : Sig → BitVec n × BitVec n} {ws : List Sig} {i : Fin n} :
     (covered oriented sig ws).getLsbD i.val = true ↔
     ∃ a ∈ ws, (column oriented (sig a)).getLsbD i.val = true := by
@@ -968,7 +890,6 @@ theorem covered_bit {n : Nat} {oriented : Bool} {sig : Sig → BitVec n × BitVe
   | nil => simp [covered]
   | cons a ws ih =>
     simp only [covered,BitVec.getLsbD_or,Bool.or_eq_true,ih,List.mem_cons,exists_eq_or_imp]
-
 theorem cover_sound {u T k S} (h : Live u T k S) {ws : List Sig} (he : ws.toFinset=S)
     {width : Nat} {r s : Fin width → Row} {sig} (correct : Sep T width r s sig)
     (oriented : Bool) (zeroNot : oriented=true → u=false) :
@@ -991,25 +912,21 @@ theorem cover_sound {u T k S} (h : Live u T k S) {ws : List Sig} (he : ws.toFins
     refine ⟨a,List.mem_toFinset.mp (he.symm ▸ ha),?_⟩
     simp only [column,ite_true,BitVec.getLsbD_and,BitVec.getLsbD_not,i.isLt,decide_true,
       Bool.true_and,(correct.2 a i).1,(correct.2 a i).2,hp,hn,Bool.not_false,Bool.and_self]
-
 theorem cover_required {u T ws k} (h : Live u T k (List.toFinset ws)) {n : Nat} {r s : Fin n → Row} {sig}
     (correct : Sep T n r s sig) :
     covered (!u) sig ws = BitVec.allOnes n := by
   apply cover_sound h rfl correct
   simp
-
 def Slice (u : Bool) (raw : List Sig) (T d : Sig) (L : Nat) : Prop :=
   ∃ (f : Row → Row) (roots : List Sig), (∀ r, bit (f r) d = true) ∧
     (∀ a ∈ raw, Available u (roots.map observe) (restrictRows f (observe a))) ∧
     ¬Constant (restrictRows f (observe T)) ∧
     ∀ p bank, Reach u (roots.map observe) p bank → Available u bank (restrictRows f (observe T)) → L ≤ p
-
 def masked (d a : Sig) := a &&& d
 def availableB (u : Bool) (d : Sig) (pool : List Sig) (a : Sig) :=
   let m := masked d a
   m == zero || m == d || (pool.map (masked d)).any (fun v => v==m) ||
     (u && (let c := masked d (neg a); (pool.map (masked d)).any (fun v => v==c)))
-
 theorem masked_eq {f : Row → Row} {d a b : Sig} (dom : ∀ r, bit (f r) d = true)
     (eq : masked d a = masked d b) :
     restrictRows f (observe a) = restrictRows f (observe b) := by
@@ -1018,7 +935,6 @@ theorem masked_eq {f : Row → Row} {d a b : Sig} (dom : ∀ r, bit (f r) d = tr
   change bit (f r) a = bit (f r) b
   simpa only [bit,masked,BitVec.getLsbD_and,show d.getLsbD (f r).val = true from dom r,
     Bool.and_true] using h
-
 theorem masked_zero {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = true)
     (eq : masked d a = zero) : restrictRows f (observe a) = fun _ => false := by
   funext r
@@ -1027,7 +943,6 @@ theorem masked_zero {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = tr
   rw [bit_zero] at he
   simpa only [bit,masked,BitVec.getLsbD_and,show d.getLsbD (f r).val = true from dom r,
     Bool.and_true] using he
-
 theorem masked_one {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = true)
     (eq : masked d a = d) : restrictRows f (observe a) = fun _ => true := by
   funext r
@@ -1036,10 +951,8 @@ theorem masked_one {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = tru
   rw [dom r] at he
   simpa only [bit,masked,BitVec.getLsbD_and,show d.getLsbD (f r).val = true from dom r,
     Bool.and_true] using he
-
 def poolSupply (u : Bool) (f : Row → Row) (bank : List (Wire Row)) (pool : List Sig) :=
   ∀ a ∈ pool, Available u bank (restrictRows f (observe a))
-
 theorem availableB_sound {u} {f : Row → Row} {d a : Sig} {bank pool}
     (dom : ∀ r, bit (f r) d = true) (supplyB : poolSupply u f bank pool)
     (check : availableB u d pool a = true) : Available u bank (restrictRows f (observe a)) := by
@@ -1054,7 +967,6 @@ theorem availableB_sound {u} {f : Row → Row} {d a : Sig} {bank pool}
       funext r
       simp [inv,restrictRows]
     rwa [e] at h
-
 def W (a : Nat) : Sig := BitVec.ofNat 64 a
 def full : Nat := 0xffffffffffffffff
 def xN : Nat → Nat
@@ -1119,19 +1031,16 @@ theorem W_full : W full = one := by
 theorem W_inj {a b : Nat} (ha : a < 2^64) (hb : b < 2^64) (h : W a = W b) : a = b := by
   have := congrArg BitVec.toNat h
   simpa only [W,BitVec.toNat_ofNat,Nat.mod_eq_of_lt ha,Nat.mod_eq_of_lt hb] using this
-
 def rootsW (R : List Nat) : List Sig := R.map fun i => W (xN i)
 def LowN (u : Bool) (R : List Nat) (T L : Nat) : Prop := Lower u (rootsW R) (W T) L
 abbrev SliceD := Nat × Nat × List Nat
 def SliceN (u : Bool) (R : List Nat) (T : Nat) (s : SliceD) : Prop :=
   Slice u (rootsW R) (W T) (W s.1) s.2.1 ∧ ∀ v ∈ s.2.2, v ∈ R
-
 def baseOK (T : Nat) (R : List Nat) (E : List (Nat × Nat × Nat)) : Bool :=
   decide (T < 2^64) && !(T.testBit 0) && (E.map Prod.fst == R) && !R.isEmpty && decide (rootsW R).Nodup &&
   R.all (fun i => !((xN i).testBit 0)) &&
   E.all (fun e => decide (e.2.1 < 64) && decide (e.2.2 < 64) && (T.testBit e.2.1 != T.testBit e.2.2) &&
     R.all (fun i => i == e.1 || (xN i).testBit e.2.1 == (xN i).testBit e.2.2))
-
 abbrev BaseP (T : Nat) (R : List Nat) : Prop :=
   T < 2^64 ∧ plainWord (W T) = true ∧ (rootsW R).Nodup ∧ (rootsW R).all plainWord = true ∧
   (∀ a ∈ rootsW R, Essential (W T) (rootsW R) a) ∧ proper (W T)
@@ -1141,7 +1050,6 @@ theorem BaseP.nodup {T R} (h : BaseP T R) : (rootsW R).Nodup := h.2.2.1
 theorem BaseP.plainR {T R} (h : BaseP T R) : (rootsW R).all plainWord = true := h.2.2.2.1
 theorem BaseP.ess {T R} (h : BaseP T R) : ∀ a ∈ rootsW R, Essential (W T) (rootsW R) a := h.2.2.2.2.1
 theorem BaseP.prop {T R} (h : BaseP T R) : proper (W T) := h.2.2.2.2.2
-
 theorem baseOK_ok {T R E} (h : baseOK T R E = true) : BaseP T R := by
   simp only [baseOK,Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq,Bool.not_eq_true',List.all_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨hT,h0⟩,hE⟩,hne⟩,nd⟩,pr⟩,he⟩ := h
@@ -1181,7 +1089,6 @@ theorem baseOK_ok {T R E} (h : baseOK T R E = true) : BaseP T R := by
       · intro hh
         rw [hh,bit_one,bit_one] at hd
         exact hd rfl
-
 theorem lowOf {u T R E K} (hB : baseOK T R E = true) (h : Impossible u (W T) K (rootsW R).toFinset) :
     LowN u R T (K+1) := by
   have b := baseOK_ok hB
@@ -1193,7 +1100,6 @@ theorem lowCount {u T R E K} (hB : baseOK T R E = true) (h : K + 2 ≤ R.length)
   have := live_size run
   rw [List.toFinset_card_of_nodup b.nodup,rootsW,List.length_map] at this
   omega
-
 def rowOf : List Nat → Nat → Nat → Nat
   | [],w,_ => w
   | v::vs,w,r => rowOf vs (w + ((r % 2) <<< v)) (r / 2)
@@ -1204,7 +1110,6 @@ def sliceChk (R : List Nat) (T : Nat) (R' : List Nat) (G d : Nat) (vs : List Nat
   R.all (fun i => (List.range 64).all (fun r => !((xN i).testBit (rowOf vs w r))) ||
     (List.range 64).all (fun r => (xN i).testBit (rowOf vs w r)) ||
     R'.any (fun j => (List.range 64).all (fun r => (xN i).testBit (rowOf vs w r) == (xN j).testBit r)))
-
 theorem mkSlice {u R T E R' G E' d L vs w} (_hB : baseOK T R E = true) (hB' : baseOK G R' E' = true)
     (hL : LowN u R' G L) (h : sliceChk R T R' G d vs w = true) : SliceN u R T (d,L,vs) := by
   have b' := baseOK_ok hB'
@@ -1238,11 +1143,14 @@ theorem mkSlice {u R T E R' G E' d L vs w} (_hB : baseOK T R E = true) (hB' : ba
     exact observe_proper b'.prop
   · rw [obs]
     exact hL
-
 def opOK (u : Bool) (o : Nat) : Bool := u || Nat.blt o 2
 def av (u : Bool) (d : Nat) (P : List Nat) (v : Nat) : Bool :=
   let m := Nat.land v d
-  Nat.beq m 0 || Nat.beq m d || P.any (fun x => Nat.beq x m || (u && Nat.beq x (Nat.xor d m)))
+  Nat.beq m 0 || Nat.beq m d ||
+    bif u then
+      let dm := Nat.xor d m
+      P.any (fun x => Nat.beq x m || Nat.beq x dm)
+    else P.any (Nat.beq m)
 def cn (d v : Nat) : Nat :=
   let m := Nat.land v d
   bif Nat.beq m 0 || Nat.beq m d then 1 else 0
@@ -1253,7 +1161,6 @@ def mkPool (u : Bool) (P : List Nat) : List (Nat × Nat × Nat) → List Nat
   | [] => P
   | c::cs => mkPool u (bif opOK u c.1 then P ++ [nb c.1 (P.getD c.2.1 0) (P.getD c.2.2 0)] else P) cs
 def initPool (d : Nat) (vs : List Nat) : List Nat := vs.map fun v => Nat.land (xN v) d
-
 abbrev RF (f : Row → Row) (v : Nat) : Wire Row := restrictRows f (observe (W v))
 def PS (u : Bool) (f : Row → Row) (bank : List (Wire Row)) (P : List Nat) : Prop :=
   ∀ v ∈ P, Available u bank (RF f v)
@@ -1298,19 +1205,29 @@ theorem cn_ok {f : Row → Row} {d : Nat} (dom : ∀ r, bit (f r) (W d) = true) 
     exact Nat.le_refl 1
 theorem av_ok {u} {f : Row → Row} {d : Nat} (dom : ∀ r, bit (f r) (W d) = true) {bank P v} (hP : PS u f bank P)
     (h : av u d P v = true) : Available u bank (RF f v) := by
-  simp only [av,Bool.or_eq_true,List.any_eq_true,Bool.and_eq_true] at h
+  unfold av at h
+  simp only [Bool.or_eq_true] at h
   rw [←rf_land dom v]
-  rcases h with (h | h) | ⟨x,hx,h | ⟨hu,h⟩⟩
+  rcases h with (h | h) | h
   · rw [Nat.eq_of_beq_eq_true h,rf_zero]
     exact Or.inr (Or.inl ⟨false,rfl⟩)
   · rw [Nat.eq_of_beq_eq_true h,rf_dom dom]
     exact Or.inr (Or.inl ⟨true,rfl⟩)
-  · rw [←Nat.eq_of_beq_eq_true h]
-    exact hP x hx
-  · have e := hP x hx
-    rw [Nat.eq_of_beq_eq_true h,rf_xor dom] at e
-    have e' := avail_inv hu e
-    rwa [inv_inv'] at e'
+  · cases u
+    · rw [Bool.cond_false] at h
+      obtain ⟨x, hx, he⟩ := List.any_eq_true.mp h
+      rw [Nat.eq_of_beq_eq_true he]
+      exact hP x hx
+    · rw [Bool.cond_true] at h
+      obtain ⟨x, hx, he⟩ := List.any_eq_true.mp h
+      simp only [Bool.or_eq_true] at he
+      rcases he with he | he
+      · rw [←Nat.eq_of_beq_eq_true he]
+        exact hP x hx
+      · have e := hP x hx
+        rw [Nat.eq_of_beq_eq_true he, rf_xor dom] at e
+        have e' := avail_inv rfl e
+        rwa [inv_inv'] at e'
 theorem rf_nb (f : Row → Row) (o a b : Nat) : RF f (nb o a b) = comb o (RF f a) (RF f b) := by
   unfold RF
   rw [W_nb,obs_bin,restrict_comb]
@@ -1350,7 +1267,6 @@ theorem mkPool_ok {u} {f : Row → Row} {roots} (cs : List (Nat × Nat × Nat)) 
     obtain ⟨next,h1,this⟩ := big
     obtain ⟨out,o1,o2⟩ := ih h1 this
     exact ⟨out,by rw [List.length_cons,show p+(cs.length+1) = p+1+cs.length by omega]; exact o1,o2⟩
-
 abbrev CutV := Nat × Nat × Nat × List Nat
 def keepB (u : Bool) (d : Nat) (P : List Nat) (ka : Bool) (a : Nat) : Bool := bif ka then av u d P a else true
 def keepC (d : Nat) (ka : Bool) (a : Nat) : Nat := bif ka then cn d a else 0
@@ -1365,7 +1281,6 @@ def same (u : Bool) (p : Nat × Nat) (v : Nat) : Bool :=
 def sepEval (u : Bool) (rest : List Nat) (a b z : Nat) (ka kb : Bool) (p : Nat × Nat) : Bool :=
   same u p z && (!ka || same u p a) && (!kb || same u p b) && rest.all (same u p)
 def sepOK (T : Nat) (p : Nat × Nat) : Bool := Nat.blt p.1 64 && Nat.blt p.2 64 && T.testBit p.1 && !(T.testBit p.2)
-
 def kidW (rest : List Nat) (a b z : Nat) (ka kb : Bool) : List Sig :=
   W z :: kept ka (W a) (kept kb (W b) (rest.map W))
 theorem sumc_ok {f : Row → Row} {d : Nat} (dom : ∀ r, bit (f r) (W d) = true) (l : List Nat) :
@@ -1385,12 +1300,10 @@ theorem kid_map (f : Row → Row) (rest : List Nat) (a b z : Nat) (ka kb : Bool)
     ((kidW rest a b z ka kb).map observe).map (restrictRows f) =
       RF f z :: kept ka (RF f a) (kept kb (RF f b) (rest.map (RF f))) := by
   cases ka <;> cases kb <;> simp [kidW,kept,List.map_map,Function.comp_def,RF]
-
 def CutP (u : Bool) (_R : List Nat) (T : Nat) (c : CutV) : Prop :=
   ∃ (f : Row → Row) (roots : List Sig) (bank : List (Wire Row)), (∀ r, bit (f r) (W c.1) = true) ∧
     ¬Constant (restrictRows f (observe (W T))) ∧ Reach u (roots.map observe) c.2.2.1 bank ∧ PS u f bank c.2.2.2 ∧
     ∀ p bank, Reach u (roots.map observe) p bank → Available u bank (restrictRows f (observe (W T))) → c.2.1 ≤ p
-
 theorem cut_sound {u R T c k rest a b o ka kb} (hc : CutP u R T c) (ho : opOK u o = true)
     (nd : (kidW rest a b (nb o a b) ka kb).Nodup)
     (h : cutEval u k rest a b (nb o a b) ka kb c = true) :
@@ -1436,7 +1349,6 @@ theorem cut_sound {u R T c k rest a b o ka kb} (hc : CutP u R T c) (ho : opOK u 
   have m3 := sumc_ok dom rest
   have m4 := cn_ok dom (nb o a b)
   omega
-
 theorem kid_mem {rest : List Nat} {a b z : Nat} {ka kb : Bool} {v : Sig} (hv : v ∈ kidW rest a b z ka kb) :
     ∃ x, v = W x ∧ (x = z ∨ (ka = true ∧ x = a) ∨ (kb = true ∧ x = b) ∨ x ∈ rest) := by
   rcases List.mem_cons.mp hv with rfl | hv
@@ -1487,18 +1399,53 @@ theorem sep_sound {u T k rest a b o ka kb p} (hT : sepOK T p = true)
     apply hne
     rw [bit_W,bit_W]
     simpa only [same,cond_true,beq_iff_eq] using hx
-
-def posOK (T : Nat) (p : Nat) : Bool := Nat.blt p 64 && T.testBit p
-def sepStep (u : Bool) (p acc w : Nat) : Nat :=
-  bif u then Nat.land acc (bif w.testBit p then w else Nat.xor full w)
-  else bif w.testBit p then Nat.land acc w else acc
-def sepMask (u : Bool) (T : Nat) (rest : List Nat) (a b z : Nat) (ka kb : Bool) (p : Nat) : Nat :=
-  let m0 := sepStep u p (Nat.xor full T) z
-  let m1 := bif ka then sepStep u p m0 a else m0
-  let m2 := bif kb then sepStep u p m1 b else m1
-  rest.foldl (sepStep u p) m2
-def sepAuto (u : Bool) (T : Nat) (posRows : List Nat) (rest : List Nat) (a b z : Nat) (ka kb : Bool) : Bool :=
-  posRows.any fun p => !(Nat.beq (sepMask u T rest a b z ka kb p) 0)
+def posOK (T : Nat) (pm : Nat × Nat) : Bool :=
+  Nat.blt pm.1 64 && T.testBit pm.1 && Nat.beq pm.2 (Nat.shiftLeft 1 pm.1)
+theorem testBit_land_shl1 (w p : Nat) : Nat.beq (Nat.land w (Nat.shiftLeft 1 p)) 0 = !(w.testBit p) := by
+  have hsh : ∀ k, (Nat.shiftLeft 1 p).testBit k = decide (k = p) := by
+    intro k
+    have hs : (Nat.shiftLeft 1 p).testBit k = (decide (p ≤ k) && (1 : Nat).testBit (k - p)) := Nat.testBit_shiftLeft ..
+    rw [hs]
+    by_cases h : p ≤ k
+    · simp only [h, decide_true, Bool.true_and]
+      cases hk : k - p with
+      | zero => simp [show k = p by omega]
+      | succ m =>
+        have hne : k ≠ p := by omega
+        simp only [hne, decide_false]
+        have : (1 : Nat) < 2 ^ (m + 1) := by
+          have : 2 ≤ 2 ^ (m + 1) := Nat.le_self_pow (by omega) 2
+          omega
+        exact Nat.testBit_lt_two_pow this
+    · have hne : k ≠ p := by omega
+      simp [h, hne]
+  cases hw : w.testBit p
+  · suffices h0 : Nat.land w (Nat.shiftLeft 1 p) = 0 by rw [h0]; rfl
+    apply Nat.eq_of_testBit_eq; intro k
+    rw [tb_land, hsh, Nat.zero_testBit]
+    by_cases hk : k = p
+    · subst hk; simp [hw]
+    · simp [hk]
+  · suffices hne : Nat.land w (Nat.shiftLeft 1 p) ≠ 0 by
+      cases he : Nat.beq (Nat.land w (Nat.shiftLeft 1 p)) 0
+      · rfl
+      · exact absurd (Nat.eq_of_beq_eq_true he) hne
+    intro h0
+    have := congrArg (fun x => x.testBit p) h0
+    simp [tb_land, hsh, hw] at this
+def sepStep (u : Bool) (pm acc w : Nat) : Nat :=
+  bif u then Nat.land acc (bif Nat.beq (Nat.land w pm) 0 then Nat.xor full w else w)
+  else bif Nat.beq (Nat.land w pm) 0 then acc else Nat.land acc w
+def sepFold (u : Bool) (pm acc : Nat) : List Nat → Nat
+  | [] => acc
+  | w :: ws => bif Nat.beq acc 0 then 0 else sepFold u pm (sepStep u pm acc w) ws
+def sepMask (u : Bool) (T : Nat) (rest : List Nat) (a b z : Nat) (ka kb : Bool) (pm : Nat) : Nat :=
+  let m0 := sepStep u pm (Nat.xor full T) z
+  let m1 := bif ka then sepStep u pm m0 a else m0
+  let m2 := bif kb then sepStep u pm m1 b else m1
+  sepFold u pm m2 rest
+def sepAuto (u : Bool) (T : Nat) (posRows : List (Nat × Nat)) (rest : List Nat) (a b z : Nat) (ka kb : Bool) : Bool :=
+  posRows.any fun pm => !(Nat.beq (sepMask u T rest a b z ka kb pm.2) 0)
 theorem full_testBit (n : Nat) : full.testBit n = decide (n < 64) := by
   by_cases h : n < 64
   · have : ∀ r : Fin 64, full.testBit r.val = true := by decide +kernel
@@ -1506,93 +1453,219 @@ theorem full_testBit (n : Nat) : full.testBit n = decide (n < 64) := by
   · have hlt : full < 2 ^ 64 := by decide
     have := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by omega) (Nat.le_of_not_lt h)))
     simp [h, this]
-theorem sepStep_bit {u p acc w n : Nat} {ub : Bool} (hn : n < 64)
-    (h : (sepStep ub p acc w).testBit n = true) : acc.testBit n = true ∧ same ub (p, n) w = true := by
+theorem sepStep_bit {p acc w n : Nat} {ub : Bool} (hn : n < 64)
+    (h : (sepStep ub (Nat.shiftLeft 1 p) acc w).testBit n = true) : acc.testBit n = true ∧ same ub (p, n) w = true := by
   unfold sepStep at h
+  rw [testBit_land_shl1] at h
   cases ub
   · simp only [Bool.cond_false] at h
     cases hw : w.testBit p
-    · rw [hw, Bool.cond_false] at h
+    · rw [hw, Bool.not_false, Bool.cond_true] at h
       exact ⟨h, by simp [same, hw]⟩
-    · rw [hw, Bool.cond_true, tb_land, Bool.and_eq_true] at h
+    · rw [hw, Bool.not_true, Bool.cond_false, tb_land, Bool.and_eq_true] at h
       exact ⟨h.1, by simp [same, h.2]⟩
   · simp only [Bool.cond_true, tb_land, Bool.and_eq_true] at h
     refine ⟨h.1, ?_⟩
     cases hw : w.testBit p
-    · rw [hw, Bool.cond_false, tb_xor, full_testBit, decide_eq_true hn, Bool.true_xor, Bool.not_eq_true'] at h
+    · rw [hw, Bool.not_false, Bool.cond_true, tb_xor, full_testBit, decide_eq_true hn, Bool.true_xor, Bool.not_eq_true'] at h
       simp [same, hw, h.2]
-    · rw [hw, Bool.cond_true] at h
+    · rw [hw, Bool.not_true, Bool.cond_false] at h
       simp [same, hw, h.2]
-theorem sepStep_le {ub : Bool} {p acc w : Nat} (ha : acc < 2 ^ 64) : sepStep ub p acc w < 2 ^ 64 := by
+theorem sepStep_le {ub : Bool} {pm acc w : Nat} (ha : acc < 2 ^ 64) : sepStep ub pm acc w < 2 ^ 64 := by
   unfold sepStep
   cases ub
-  · cases w.testBit p
-    · exact ha
+  · cases Nat.beq (Nat.land w pm) 0
     · exact Nat.lt_of_le_of_lt Nat.and_le_left ha
+    · exact ha
   · exact Nat.lt_of_le_of_lt Nat.and_le_left ha
-theorem foldl_sepStep_lt {ub : Bool} {p : Nat} (l : List Nat) (acc : Nat) (ha : acc < 2 ^ 64) :
-    l.foldl (sepStep ub p) acc < 2 ^ 64 := by
+theorem sepFold_lt {ub : Bool} {pm : Nat} (l : List Nat) (acc : Nat) (ha : acc < 2 ^ 64) :
+    sepFold ub pm acc l < 2 ^ 64 := by
   induction l generalizing acc with
   | nil => exact ha
-  | cons w l ih => exact ih _ (sepStep_le ha)
-theorem foldl_sepStep_bit {ub : Bool} {p n : Nat} (hn : n < 64) (l : List Nat) (acc : Nat)
-    (h : (l.foldl (sepStep ub p) acc).testBit n = true) :
+  | cons w l ih =>
+    unfold sepFold
+    cases Nat.beq acc 0
+    · exact ih _ (sepStep_le ha)
+    · exact Nat.two_pow_pos 64
+theorem sepFold_bit {ub : Bool} {p n : Nat} (hn : n < 64) (l : List Nat) (acc : Nat)
+    (h : (sepFold ub (Nat.shiftLeft 1 p) acc l).testBit n = true) :
     acc.testBit n = true ∧ l.all (same ub (p, n)) = true := by
   induction l generalizing acc with
   | nil => exact ⟨h, rfl⟩
   | cons w l ih =>
-    obtain ⟨h1, h2⟩ := ih _ h
-    obtain ⟨ha, hw⟩ := sepStep_bit (p:=p) (u:=0) hn h1
-    exact ⟨ha, by simp [hw, h2]⟩
+    unfold sepFold at h
+    cases hz : Nat.beq acc 0
+    · rw [hz, Bool.cond_false] at h
+      obtain ⟨h1, h2⟩ := ih _ h
+      obtain ⟨ha, hw⟩ := sepStep_bit hn h1
+      exact ⟨ha, by simp [hw, h2]⟩
+    · rw [hz, Bool.cond_true, Nat.zero_testBit] at h
+      exact Bool.noConfusion h
 theorem sepAuto_sound {u T posRows k rest a b o ka kb} (hTlt : T < 2 ^ 64)
     (hpos : posRows.all (posOK T) = true)
     (h : sepAuto u T posRows rest a b (nb o a b) ka kb = true) :
     Impossible u (W T) k (kidW rest a b (nb o a b) ka kb).toFinset := by
-  obtain ⟨p, hp, hne⟩ := List.any_eq_true.mp h
-  have hp' := List.all_eq_true.mp hpos p hp
+  obtain ⟨⟨p, pm⟩, hp, hne⟩ := List.any_eq_true.mp h
+  have hp' := List.all_eq_true.mp hpos (p, pm) hp
   simp only [posOK, Bool.and_eq_true, Nat.blt_eq] at hp'
-  have hnz : sepMask u T rest a b (nb o a b) ka kb p ≠ 0 := by
+  obtain ⟨⟨hp1, hp2⟩, hpm⟩ := hp'
+  have hpm_eq : pm = Nat.shiftLeft 1 p := Nat.eq_of_beq_eq_true hpm
+  subst hpm_eq
+  have hnz : sepMask u T rest a b (nb o a b) ka kb (Nat.shiftLeft 1 p) ≠ 0 := by
     intro hz; rw [hz, Nat.beq_refl] at hne; exact Bool.noConfusion hne
-  have hex : ∃ n, (sepMask u T rest a b (nb o a b) ka kb p).testBit n = true := by
+  have hex : ∃ n, (sepMask u T rest a b (nb o a b) ka kb (Nat.shiftLeft 1 p)).testBit n = true := by
     by_contra hnone
     apply hnz
     apply Nat.eq_of_testBit_eq; intro n
     rw [Nat.zero_testBit]
-    cases hb : (sepMask u T rest a b (nb o a b) ka kb p).testBit n
+    cases hb : (sepMask u T rest a b (nb o a b) ka kb (Nat.shiftLeft 1 p)).testBit n
     · rfl
     · exact False.elim (hnone ⟨n, hb⟩)
   obtain ⟨n, hn_bit⟩ := hex
-  have hlt_m : sepMask u T rest a b (nb o a b) ka kb p < 2 ^ 64 := by
+  have hlt_m : sepMask u T rest a b (nb o a b) ka kb (Nat.shiftLeft 1 p) < 2 ^ 64 := by
     unfold sepMask
     have h0 : Nat.xor full T < 2 ^ 64 := Nat.xor_lt_two_pow (by decide) hTlt
-    let m0 := sepStep u p (Nat.xor full T) (nb o a b)
+    let m0 := sepStep u (Nat.shiftLeft 1 p) (Nat.xor full T) (nb o a b)
     have h1 : m0 < 2 ^ 64 := sepStep_le h0
-    let m1 := bif ka then sepStep u p m0 a else m0
+    let m1 := bif ka then sepStep u (Nat.shiftLeft 1 p) m0 a else m0
     have h2 : m1 < 2 ^ 64 := by cases ka <;> [exact h1; exact sepStep_le h1]
-    let m2 := bif kb then sepStep u p m1 b else m1
+    let m2 := bif kb then sepStep u (Nat.shiftLeft 1 p) m1 b else m1
     have h3 : m2 < 2 ^ 64 := by cases kb <;> [exact h2; exact sepStep_le h2]
-    exact foldl_sepStep_lt rest m2 h3
+    exact sepFold_lt rest m2 h3
   have hn64 : n < 64 := by
     by_contra hge
     have := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hlt_m (Nat.pow_le_pow_right (by omega) (Nat.le_of_not_lt hge)))
     rw [this] at hn_bit; exact Bool.noConfusion hn_bit
   unfold sepMask at hn_bit
-  obtain ⟨hm2, hrest⟩ := foldl_sepStep_bit hn64 rest _ hn_bit
-  have ⟨hm1, hb_ok⟩ : (bif ka then sepStep u p (sepStep u p (Nat.xor full T) (nb o a b)) a else sepStep u p (Nat.xor full T) (nb o a b)).testBit n = true ∧ (!kb || same u (p, n) b) = true := by
+  obtain ⟨hm2, hrest⟩ := sepFold_bit hn64 rest _ hn_bit
+  have ⟨hm1, hb_ok⟩ : (bif ka then sepStep u (Nat.shiftLeft 1 p) (sepStep u (Nat.shiftLeft 1 p) (Nat.xor full T) (nb o a b)) a else sepStep u (Nat.shiftLeft 1 p) (Nat.xor full T) (nb o a b)).testBit n = true ∧ (!kb || same u (p, n) b) = true := by
     cases kb
     · exact ⟨hm2, by simp⟩
-    · obtain ⟨h1, h2⟩ := sepStep_bit (u:=0) hn64 hm2; exact ⟨h1, by simp [h2]⟩
-  have ⟨hm0, ha_ok⟩ : (sepStep u p (Nat.xor full T) (nb o a b)).testBit n = true ∧ (!ka || same u (p, n) a) = true := by
+    · obtain ⟨h1, h2⟩ := sepStep_bit hn64 hm2; exact ⟨h1, by simp [h2]⟩
+  have ⟨hm0, ha_ok⟩ : (sepStep u (Nat.shiftLeft 1 p) (Nat.xor full T) (nb o a b)).testBit n = true ∧ (!ka || same u (p, n) a) = true := by
     cases ka
     · exact ⟨hm1, by simp⟩
-    · obtain ⟨h1, h2⟩ := sepStep_bit (u:=0) hn64 hm1; exact ⟨h1, by simp [h2]⟩
-  obtain ⟨hxt, hz_ok⟩ := sepStep_bit (u:=0) hn64 hm0
+    · obtain ⟨h1, h2⟩ := sepStep_bit hn64 hm1; exact ⟨h1, by simp [h2]⟩
+  obtain ⟨hxt, hz_ok⟩ := sepStep_bit hn64 hm0
   rw [tb_xor, full_testBit, decide_eq_true hn64, Bool.true_xor, Bool.not_eq_true'] at hxt
-  have hsepOK : sepOK T (p, n) = true := by simp [sepOK, Nat.blt_eq, hp'.1, hn64, hp'.2, hxt]
+  have hsepOK : sepOK T (p, n) = true := by simp [sepOK, Nat.blt_eq, hp1, hn64, hp2, hxt]
   have hsepEv : sepEval u rest a b (nb o a b) ka kb (p, n) = true := by
     simp [sepEval, hz_ok, ha_ok, hb_ok, hrest]
   exact sep_sound hsepOK hsepEv
-
+def sepPair (u : Bool) (T : Nat) (posRows : List (Nat × Nat)) (rest : List Nat) : List (Nat × Nat × Nat) :=
+  posRows.filterMap fun pm =>
+    let m := sepFold u pm.2 (Nat.xor full T) rest
+    bif Nat.beq m 0 then none else some (pm.1, pm.2, m)
+def sepFast (u : Bool) (pm m a b z : Nat) (ka kb : Bool) : Bool :=
+  let m0 := sepStep u pm m z
+  bif Nat.beq m0 0 then false else
+    let m1 := bif ka then sepStep u pm m0 a else m0
+    bif Nat.beq m1 0 then false else
+      let m2 := bif kb then sepStep u pm m1 b else m1
+      !(Nat.beq m2 0)
+theorem sepFast_sound {u T posRows k rest a b o ka kb} (hTlt : T < 2 ^ 64)
+    (hpos : posRows.all (posOK T) = true)
+    (h : (sepPair u T posRows rest).any (fun r => sepFast u r.2.1 r.2.2 a b (nb o a b) ka kb) = true) :
+    Impossible u (W T) k (kidW rest a b (nb o a b) ka kb).toFinset := by
+  obtain ⟨⟨p, pm, m⟩, hmem, hf⟩ := List.any_eq_true.mp h
+  simp only [sepPair, List.mem_filterMap] at hmem
+  obtain ⟨⟨p', pm'⟩, hp', hfm⟩ := hmem
+  cases hm0 : Nat.beq (sepFold u pm' (Nat.xor full T) rest) 0
+  · rw [hm0, Bool.cond_false] at hfm
+    have heq := Option.some.inj hfm
+    have hp_eq : p' = p := (Prod.mk.inj heq).1
+    have hpm_eq1 : pm' = pm := (Prod.mk.inj (Prod.mk.inj heq).2).1
+    have hm_eq : sepFold u pm' (Nat.xor full T) rest = m := (Prod.mk.inj (Prod.mk.inj heq).2).2
+    subst hp_eq; subst hpm_eq1; subst hm_eq
+    have hp_ok := List.all_eq_true.mp hpos (p', pm') hp'
+    simp only [posOK, Bool.and_eq_true, Nat.blt_eq] at hp_ok
+    obtain ⟨⟨hp1, hp2⟩, hpm_eq⟩ := hp_ok
+    have hpm_sh := Nat.eq_of_beq_eq_true hpm_eq
+    subst hpm_sh
+    dsimp only [sepFast] at hf
+    cases h0z : Nat.beq (sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) 0
+    · rw [h0z, Bool.cond_false] at hf
+      cases h1z : Nat.beq (bif ka then sepStep u (Nat.shiftLeft 1 p') (sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) a else sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) 0
+      · rw [h1z, Bool.cond_false] at hf
+        let mBase := sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest
+        let m0 := sepStep u (Nat.shiftLeft 1 p') mBase (nb o a b)
+        let m1 := bif ka then sepStep u (Nat.shiftLeft 1 p') m0 a else m0
+        let m2 := bif kb then sepStep u (Nat.shiftLeft 1 p') m1 b else m1
+        have hnz : m2 ≠ 0 := by intro hz; change !(Nat.beq m2 0) = true at hf; rw [hz, Nat.beq_refl] at hf; exact Bool.noConfusion hf
+        have hex : ∃ n, m2.testBit n = true := by
+          by_contra hnone; apply hnz; apply Nat.eq_of_testBit_eq; intro n
+          rw [Nat.zero_testBit]
+          cases hb : m2.testBit n
+          · rfl
+          · exact False.elim (hnone ⟨n, hb⟩)
+        obtain ⟨n, hn_bit⟩ := hex
+        have hlt_m : m2 < 2 ^ 64 := by
+          have hb0 : Nat.xor full T < 2 ^ 64 := Nat.xor_lt_two_pow (by decide) hTlt
+          have hb1 : mBase < 2 ^ 64 := sepFold_lt rest _ hb0
+          have hb2 : m0 < 2 ^ 64 := sepStep_le hb1
+          have hb3 : m1 < 2 ^ 64 := by cases ka <;> [exact hb2; exact sepStep_le hb2]
+          cases kb <;> [exact hb3; exact sepStep_le hb3]
+        have hn128 : n < 64 := by
+          by_contra hge
+          have := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hlt_m (Nat.pow_le_pow_right (by omega) (Nat.le_of_not_lt hge)))
+          rw [this] at hn_bit; exact Bool.noConfusion hn_bit
+        have ⟨hm1, hb_ok⟩ : m1.testBit n = true ∧ (!kb || same u (p', n) b) = true := by
+          cases kb
+          · exact ⟨hn_bit, by simp⟩
+          · obtain ⟨h1, h2⟩ := sepStep_bit hn128 hn_bit; exact ⟨h1, by simp [h2]⟩
+        have ⟨hm0, ha_ok⟩ : m0.testBit n = true ∧ (!ka || same u (p', n) a) = true := by
+          cases ka
+          · exact ⟨hm1, by simp⟩
+          · obtain ⟨h1, h2⟩ := sepStep_bit hn128 hm1; exact ⟨h1, by simp [h2]⟩
+        obtain ⟨hmB, hz_ok⟩ := sepStep_bit hn128 hm0
+        obtain ⟨hxt, hrest⟩ := sepFold_bit hn128 rest _ hmB
+        rw [tb_xor, full_testBit, decide_eq_true hn128, Bool.true_xor, Bool.not_eq_true'] at hxt
+        have hsepOK : sepOK T (p', n) = true := by simp [sepOK, Nat.blt_eq, hp1, hn128, hp2, hxt]
+        have hsepEv : sepEval u rest a b (nb o a b) ka kb (p', n) = true := by
+          simp [sepEval, hz_ok, ha_ok, hb_ok, hrest]
+        exact sep_sound hsepOK hsepEv
+      · rw [h1z, Bool.cond_true] at hf; cases hf
+    · rw [h0z, Bool.cond_true] at hf; cases hf
+  · rw [hm0, Bool.cond_true] at hfm; cases hfm
+abbrev PCutV := CutV × Nat × Bool × Bool × Nat × Nat
+def prepCuts (u : Bool) (shCuts : List CutV) (rest : List Nat) (a b : Nat) : List PCutV :=
+  shCuts.filterMap fun c =>
+    bif rest.all (av u c.1 c.2.2.2) then
+      some (c, sumc c.1 rest, av u c.1 c.2.2.2 a, av u c.1 c.2.2.2 b, cn c.1 a, cn c.1 b)
+    else none
+def pCutEval (u : Bool) (k z : Nat) (ka kb : Bool) (pc : PCutV) : Bool :=
+  let c := pc.1
+  let sr := pc.2.1
+  let ava := pc.2.2.1
+  let avb := pc.2.2.2.1
+  let ca := pc.2.2.2.2.1
+  let cb := pc.2.2.2.2.2
+  (!ka || ava) && (!kb || avb) &&
+  (bif av u c.1 c.2.2.2 z then
+    Nat.blt (Nat.add k c.2.2.1) (Nat.add c.2.1 (Nat.add (Nat.add sr (cn c.1 z)) (Nat.add (bif ka then ca else 0) (bif kb then cb else 0))))
+  else ava && avb &&
+    Nat.blt (Nat.add (Nat.add k c.2.2.1) 1) (Nat.add c.2.1 (Nat.add (Nat.add sr (cn c.1 z)) (Nat.add (bif ka then ca else 0) (bif kb then cb else 0)))))
+theorem pCutEval_sound {u k rest a b z ka kb} {shCuts : List CutV}
+    (h : (prepCuts u shCuts rest a b).any (pCutEval u k z ka kb) = true) :
+    ∃ c ∈ shCuts, cutEval u k rest a b z ka kb c = true := by
+  obtain ⟨pc, hmem, hpe⟩ := List.any_eq_true.mp h
+  simp only [prepCuts, List.mem_filterMap] at hmem
+  obtain ⟨c, hc, hfm⟩ := hmem
+  cases hall : rest.all (av u c.1 c.2.2.2)
+  · rw [hall, Bool.cond_false] at hfm; cases hfm
+  · rw [hall, Bool.cond_true] at hfm
+    have heq := Option.some.inj hfm
+    subst heq
+    refine ⟨c, hc, ?_⟩
+    unfold cutEval
+    rw [hall, Bool.true_and]
+    dsimp only [pCutEval] at hpe
+    have hka : keepB u c.1 c.2.2.2 ka a = (!ka || av u c.1 c.2.2.2 a) := by cases ka <;> rfl
+    have hkb : keepB u c.1 c.2.2.2 kb b = (!kb || av u c.1 c.2.2.2 b) := by cases kb <;> rfl
+    have hca : keepC c.1 ka a = (bif ka then cn c.1 a else 0) := by cases ka <;> rfl
+    have hcb : keepC c.1 kb b = (bif kb then cn c.1 b else 0) := by cases kb <;> rfl
+    rw [hka, hkb, hca, hcb]
+    exact hpe
 def KWOwn (S : Finset Sig) (T : Sig) (owns : Sig → Row → Row → Prop) : Prop :=
   (∀ p n, bit p T = true → bit n T = false → ∃ v, owns v p n) ∧
   (∀ v p n, owns v p n → v ∈ S ∧ bit p v = true ∧ bit n v = false) ∧
@@ -1754,7 +1827,1194 @@ theorem kw_sound {T k : Nat} {l : List Nat} (nd : (l.map W).Nodup) (size : l.len
     rw [bit_W,bit_W] at v
     rw [v.1,v.2] at h3
     exact Bool.noConfusion h3
-
+def KWIndep (S : Finset Sig) (T : Sig) (P : Finset Sig) : Prop :=
+  ∃ own : Sig → Row → Row → Prop,
+    (∀ v p n, own v p n → v ∈ P ∧ bit p v = true ∧ bit n v = false) ∧
+    (∀ v w p n, own v p n → own w p n → v = w) ∧
+    (∀ v p n p' n', own v p n → own v p' n' → own v p n') ∧
+    (∀ v ∈ P, ∀ p n, bit p T = true → bit n T = false →
+      bit p v = true → bit n v = false →
+      (∀ u ∈ S, u ≠ v → ¬(bit p u = true ∧ bit n u = false)) → own v p n)
+def KWCover (m : Nat) (S : Finset Sig) (T : Sig) : Prop :=
+  ∃ col : Sig → Fin m, ∀ c : Fin m, KWIndep S T (S.filter fun v => col v = c)
+theorem kwIndep_singleton (S : Finset Sig) (T a : Sig) : KWIndep S T {a} := by
+  refine ⟨fun v p n => v = a ∧ bit p a = true ∧ bit n a = false, ?_, ?_, ?_, ?_⟩
+  · rintro v p n ⟨rfl, hp, hn⟩; exact ⟨by simp, hp, hn⟩
+  · rintro v w p n ⟨rfl, _⟩ ⟨rfl, _⟩; rfl
+  · rintro v p n p' n' ⟨rfl, hp, _⟩ ⟨_, _, hn'⟩; exact ⟨rfl, hp, hn'⟩
+  · intro v hv p n _ _ hp hn _; rw [Finset.mem_singleton.mp hv] at *; exact ⟨rfl, hp, hn⟩
+private lemma mono_bin_no_sep {d : Nat} (d01 : d = 0 ∨ d = 1) {a b : Sig} {p n : Row}
+    (ha : ¬(bit p a = true ∧ bit n a = false)) (hb : ¬(bit p b = true ∧ bit n b = false)) :
+    ¬(bit p (bin d a b) = true ∧ bit n (bin d a b) = false) := by
+  rw [bit_bin, bit_bin]
+  rcases d01 with rfl | rfl <;>
+    cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;> simp_all
+private lemma kwIndep_drop {T a b : Sig} {U P : Finset Sig} {d : Nat} (d01 : d = 0 ∨ d = 1)
+    (haP : a ∉ P) (hbP : b ∉ P)
+    (h : KWIndep (insert (bin d a b) U) T P) :
+    KWIndep (insert a (insert b U)) T P := by
+  obtain ⟨own, hval, huniq, hrect, hcov⟩ := h
+  refine ⟨own, hval, huniq, hrect, ?_⟩
+  intro v hv p n hpT hnT hpv hnv honly
+  apply hcov v hv p n hpT hnT hpv hnv
+  intro u hu huv
+  rcases Finset.mem_insert.mp hu with rfl | huU
+  · apply mono_bin_no_sep d01
+    · exact honly a (by simp) (fun h => haP (h ▸ hv))
+    · exact honly b (by simp) (fun h => hbP (h ▸ hv))
+  · exact honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem huU)) huv
+private lemma kwIndep_subset {S P Q : Finset Sig} {T : Sig} (hQP : Q ⊆ P) (h : KWIndep S T P) : KWIndep S T Q := by
+  obtain ⟨own, hval, huniq, hrect, hcov⟩ := h
+  refine ⟨fun v p n => v ∈ Q ∧ own v p n, ?_, ?_, ?_, ?_⟩
+  · rintro v p n ⟨hvQ, ho⟩; exact ⟨hvQ, (hval v p n ho).2⟩
+  · rintro v w p n ⟨_, ho1⟩ ⟨_, ho2⟩; exact huniq v w p n ho1 ho2
+  · rintro v p n p' n' ⟨hvQ, ho1⟩ ⟨_, ho2⟩; exact ⟨hvQ, hrect v p n p' n' ho1 ho2⟩
+  · intro v hvQ p n hpT hnT hpv hnv honly; exact ⟨hvQ, hcov v (hQP hvQ) p n hpT hnT hpv hnv honly⟩
+private lemma kwIndep_fork2 {T a b : Sig} {U P' : Finset Sig} {d k : Nat} (d01 : d = 0 ∨ d = 1)
+    (hab : a ≠ b) (haU : a ∉ U) (hbU : b ∉ U)
+    (hP' : P' ⊆ insert (bin d a b) U) (hzP' : bin d a b ∈ P')
+    (tail : Live false T k (insert (bin d a b) U))
+    (h : KWIndep (insert (bin d a b) U) T P') :
+    KWIndep (insert a (insert b U)) T (insert a (insert b (P'.erase (bin d a b)))) := by
+  classical
+  obtain ⟨own', hval', huniq', hrect', hcov'⟩ := h
+  have hPU : P'.erase (bin d a b) ⊆ U := by
+    intro v hv; obtain ⟨hnz, hvP⟩ := Finset.mem_erase.mp hv
+    exact (Finset.mem_insert.mp (hP' hvP)).resolve_left hnz
+  let pick : Row → Row → Sig := fun p n => if d = 0 then (if bit n a = false then a else b) else (if bit p a = true then a else b)
+  have pick_not : ∀ p n, pick p n ∉ P'.erase (bin d a b) := by
+    intro p n hm; have := hPU hm; simp only [pick] at this
+    split at this <;> split at this <;> contradiction
+  let own : Sig → Row → Row → Prop := fun v p n =>
+    (v ∈ P'.erase (bin d a b) ∧ own' v p n) ∨ (own' (bin d a b) p n ∧ v = pick p n)
+  refine ⟨own, ?_, ?_, ?_, ?_⟩
+  · intro v p n ho
+    rcases ho with ⟨hv, ho⟩ | ⟨ho, rfl⟩
+    · exact ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hv), (hval' v p n ho).2⟩
+    · obtain ⟨_, hpz, hnz⟩ := hval' (bin d a b) p n ho
+      rw [bit_bin] at hpz hnz
+      refine ⟨by simp only [pick]; split <;> split <;> simp, ?_⟩
+      simp only [pick]
+      rcases d01 with rfl | rfl <;>
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+        simp [pa, na, pb, nb'] at hpz hnz ⊢
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, rfl⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, rfl⟩
+    · exact huniq' v w p n ho1 ho2
+    · exact absurd (huniq' v (bin d a b) p n ho1 ho2 ▸ hv) (Finset.notMem_erase (bin d a b) P')
+    · exact absurd (huniq' (bin d a b) w p n ho1 ho2 ▸ hw) (Finset.notMem_erase (bin d a b) P')
+    · rfl
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, e1⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, e2⟩
+    · exact Or.inl ⟨hv, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ hv) (pick_not p' n')
+    · exact absurd (e1 ▸ hw) (pick_not p n)
+    · refine Or.inr ⟨hrect' (bin d a b) p n p' n' ho1 ho2, ?_⟩
+      simp only [pick] at e1 e2 ⊢
+      by_cases hd0 : d = 0
+      · rw [if_pos hd0] at e2 ⊢; exact e2
+      · rw [if_neg hd0] at e1 ⊢; exact e1
+  · intro v hv p n hpT hnT hpv hnv honly
+    rcases Finset.mem_insert.mp hv with hva | hv1
+    · subst v; have hnoU : ∀ u ∈ U, ¬(bit p u = true ∧ bit n u = false) := fun u hu =>
+        honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu)) (fun h => haU (h ▸ hu))
+      obtain ⟨w, hw, hpw, hnw⟩ := mono_row_difference tail rfl hpT hnT
+      have hwz : w = bin d a b := (Finset.mem_insert.mp hw).resolve_right (fun hu => hnoU w hu ⟨hpw, hnw⟩)
+      subst hwz
+      have hoz : own' (bin d a b) p n := hcov' (bin d a b) hzP' p n hpT hnT hpw hnw
+        (fun u hu huz => hnoU u ((Finset.mem_insert.mp hu).resolve_left huz))
+      refine Or.inr ⟨hoz, ?_⟩
+      simp only [pick]; rcases d01 with rfl | rfl <;> simp [hpv, hnv]
+    · rcases Finset.mem_insert.mp hv1 with hvb | hv2
+      · subst v; have hnoU : ∀ u ∈ U, ¬(bit p u = true ∧ bit n u = false) := fun u hu =>
+          honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu)) (fun h => hbU (h ▸ hu))
+        have hnoa : ¬(bit p a = true ∧ bit n a = false) := honly a (by simp) hab
+        obtain ⟨w, hw, hpw, hnw⟩ := mono_row_difference tail rfl hpT hnT
+        have hwz : w = bin d a b := (Finset.mem_insert.mp hw).resolve_right (fun hu => hnoU w hu ⟨hpw, hnw⟩)
+        subst hwz
+        have hoz : own' (bin d a b) p n := hcov' (bin d a b) hzP' p n hpT hnT hpw hnw
+          (fun u hu huz => hnoU u ((Finset.mem_insert.mp hu).resolve_left huz))
+        refine Or.inr ⟨hoz, ?_⟩
+        rw [bit_bin] at hpw hnw
+        simp only [pick]
+        rcases d01 with rfl | rfl <;>
+          cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+          simp [pa, na, pb, nb'] at hpw hnw hnoa ⊢
+      · refine Or.inl ⟨hv2, ?_⟩
+        have hvU : v ∈ U := hPU hv2
+        apply hcov' v (Finset.mem_of_mem_erase hv2) p n hpT hnT hpv hnv
+        intro u hu huv
+        rcases Finset.mem_insert.mp hu with rfl | huU
+        · exact mono_bin_no_sep d01 (honly a (by simp) (fun h => haU (h ▸ hvU))) (honly b (by simp) (fun h => hbU (h ▸ hvU)))
+        · exact honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem huU)) huv
+private lemma kwIndep_fork1 {T a b : Sig} {U P' : Finset Sig} {d k : Nat} (d01 : d = 0 ∨ d = 1)
+    (hab : a ≠ b) (hbU : b ∉ U)
+    (hP' : P' ⊆ insert (bin d a b) U) (hzP' : bin d a b ∈ P')
+    (tail : Live false T k (insert (bin d a b) U))
+    (h : KWIndep (insert (bin d a b) U) T P') :
+    KWIndep (insert a (insert b U)) T (insert b ((P'.erase (bin d a b)).erase a)) := by
+  classical
+  obtain ⟨own', hval', huniq', hrect', hcov'⟩ := h
+  let Q := (P'.erase (bin d a b)).erase a
+  have hQU : Q ⊆ U := by
+    intro v hv
+    obtain ⟨hnz, hvP⟩ := Finset.mem_erase.mp (Finset.mem_of_mem_erase hv)
+    exact (Finset.mem_insert.mp (hP' hvP)).resolve_left hnz
+  have hbQ : b ∉ Q := fun hb => hbU (hQU hb)
+  let pickB : Row → Row → Prop := fun p n => if d = 0 then bit n a = true else bit p a = false
+  let own : Sig → Row → Row → Prop := fun v p n =>
+    (v ∈ Q ∧ own' v p n) ∨ (own' (bin d a b) p n ∧ v = b ∧ pickB p n)
+  refine ⟨own, ?_, ?_, ?_, ?_⟩
+  · intro v p n ho
+    rcases ho with ⟨hv, ho⟩ | ⟨ho, hveq, hpb⟩
+    · exact ⟨Finset.mem_insert_of_mem hv, (hval' v p n ho).2⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' (bin d a b) p n ho
+      rw [bit_bin] at hpz hnz
+      refine ⟨Finset.mem_insert_self _ _, ?_⟩
+      simp only [pickB] at hpb
+      rcases d01 with h0 | h1
+      · rw [h0] at hpz hnz hpb
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+          simp [pa, na, pb, nb'] at hpz hnz hpb ⊢
+      · rw [h1] at hpz hnz hpb
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+          simp [pa, na, pb, nb'] at hpz hnz hpb ⊢
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, hv, _⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, hw, _⟩
+    · exact huniq' v w p n ho1 ho2
+    · have hv' : v ∈ P'.erase (bin d a b) := Finset.mem_of_mem_erase hv
+      rw [huniq' v (bin d a b) p n ho1 ho2] at hv'; exact absurd hv' (Finset.notMem_erase (bin d a b) P')
+    · have hw' : w ∈ P'.erase (bin d a b) := Finset.mem_of_mem_erase hw
+      rw [←huniq' (bin d a b) w p n ho1 ho2] at hw'; exact absurd hw' (Finset.notMem_erase (bin d a b) P')
+    · rw [hv, hw]
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, e1, hpb1⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, e2, hpb2⟩
+    · exact Or.inl ⟨hv, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ hv) hbQ
+    · exact absurd (e1 ▸ hw) hbQ
+    · refine Or.inr ⟨hrect' (bin d a b) p n p' n' ho1 ho2, e1, ?_⟩
+      simp only [pickB] at hpb1 hpb2 ⊢
+      by_cases hd0 : d = 0
+      · rw [if_pos hd0] at hpb2 ⊢; exact hpb2
+      · rw [if_neg hd0] at hpb1 ⊢; exact hpb1
+  · intro v hv p n hpT hnT hpv hnv honly
+    rcases Finset.mem_insert.mp hv with hvb | hvQ
+    · subst v; have hnoU : ∀ u ∈ U, ¬(bit p u = true ∧ bit n u = false) := fun u hu =>
+        honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu)) (fun h => hbU (h ▸ hu))
+      have hnoa : ¬(bit p a = true ∧ bit n a = false) := honly a (by simp) hab
+      obtain ⟨w, hw, hpw, hnw⟩ := mono_row_difference tail rfl hpT hnT
+      have hwz : w = bin d a b := (Finset.mem_insert.mp hw).resolve_right (fun hu => hnoU w hu ⟨hpw, hnw⟩)
+      subst hwz
+      have hoz : own' (bin d a b) p n := hcov' (bin d a b) hzP' p n hpT hnT hpw hnw
+        (fun u hu huz => hnoU u ((Finset.mem_insert.mp hu).resolve_left huz))
+      refine Or.inr ⟨hoz, rfl, ?_⟩
+      rw [bit_bin] at hpw hnw
+      simp only [pickB]
+      rcases d01 with rfl | rfl <;>
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+        simp [pa, na, pb, nb'] at hpw hnw hnoa ⊢
+    · refine Or.inl ⟨hvQ, ?_⟩
+      have hvU : v ∈ U := hQU hvQ
+      have hva : v ≠ a := (Finset.mem_erase.mp hvQ).1
+      apply hcov' v (Finset.mem_of_mem_erase (Finset.mem_of_mem_erase hvQ)) p n hpT hnT hpv hnv
+      intro u hu huv
+      rcases Finset.mem_insert.mp hu with rfl | huU
+      · exact mono_bin_no_sep d01 (honly a (by simp) hva.symm) (honly b (by simp) (fun h => hbU (h ▸ hvU)))
+      · exact honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem huU)) huv
+theorem kwCover_live {T : Sig} {k : Nat} {S : Finset Sig} (run : Live false T k S) :
+    KWCover (k + 2 - S.card) S T := by
+  classical
+  induction run using Live.ind with
+  | stop hp =>
+    refine ⟨fun _ => ⟨0, by simp⟩, fun c => ?_⟩
+    have hc0 : c.val = 0 := by have := c.isLt; simp at this; omega
+    have hfilt : ({T} : Finset Sig).filter (fun _ => (⟨0, by simp⟩ : Fin (0 + 2 - ({T} : Finset Sig).card)) = c) = {T} := by
+      ext v; simp [Fin.ext_iff, hc0]
+    rw [hfilt]; exact kwIndep_singleton {T} T T
+  | @binary k U a b d hd ha hb hab hfresh tail ih =>
+    have hzU : bin d a b ∉ U := fun h => hfresh (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+    have d01 : d = 0 ∨ d = 1 := by rcases hd with h | ⟨h, _⟩; omega; exact Bool.noConfusion h
+    have hcard' : (insert (bin d a b) U).card = U.card + 1 := Finset.card_insert_of_notMem hzU
+    have hsz : (insert (bin d a b) U).card ≤ k + 1 := live_size tail
+    obtain ⟨col', hcol'⟩ := ih
+    have hm'_eq : k + 2 - (insert (bin d a b) U).card = k + 1 - U.card := by omega
+    by_cases haU : a ∈ U <;> by_cases hbU : b ∈ U
+    · have hS : insert a (insert b U) = U := by rw [Finset.insert_eq_of_mem hbU, Finset.insert_eq_of_mem haU]
+      have hcardS : (insert a (insert b U)).card = U.card := by rw [hS]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = a then ⟨k + 2 - (insert (bin d a b) U).card, by omega⟩
+        else if v = b then ⟨k + 2 - (insert (bin d a b) U).card + 1, by omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      by_cases hca : c.val = k + 2 - (insert (bin d a b) U).card
+      · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {a} := by
+          ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hca]
+          constructor
+          · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+            · exact h1
+            · dsimp at hv; omega
+            · dsimp at hv; have := (col' v).isLt; omega
+          · rintro rfl; simp
+        rw [hfilt]; exact kwIndep_singleton _ T a
+      · by_cases hcb : c.val = k + 2 - (insert (bin d a b) U).card + 1
+        · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {b} := by
+            ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hcb]
+            constructor
+            · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+              · dsimp at hv; omega
+              · exact h2
+              · dsimp at hv; have := (col' v).isLt; omega
+            · rintro rfl; simp [hab.symm]
+          rw [hfilt]; exact kwIndep_singleton _ T b
+        · have hclt : c.val < k + 2 - (insert (bin d a b) U).card := by have := c.isLt; omega
+          let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, hclt⟩
+          let P := (insert a (insert b U)).filter (fun v => col v = c)
+          have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+            intro v hv; simp only [P, Finset.mem_filter, col, Fin.ext_iff, c'] at hv ⊢
+            obtain ⟨hvS, hvcol⟩ := hv
+            have hva : v ≠ a := by rintro rfl; simp at hvcol; exact hca hvcol.symm
+            have hvb : v ≠ b := by rintro rfl; simp [hab.symm] at hvcol; exact hcb hvcol.symm
+            simp only [hva, hvb, ↓reduceIte] at hvcol
+            exact ⟨Finset.mem_insert_of_mem (hS ▸ hvS), hvcol⟩
+          have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, ↓reduceIte, Fin.ext_iff] at hm; exact hca hm.2.symm
+          have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, hab.symm, ↓reduceIte, Fin.ext_iff] at hm; exact hcb hm.2.symm
+          exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+    · have hcardS : (insert a (insert b U)).card = U.card + 1 := by
+        rw [Finset.insert_eq_of_mem (Finset.mem_insert_of_mem haU), Finset.card_insert_of_notMem hbU]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = a then ⟨k + 2 - (insert (bin d a b) U).card, by omega⟩
+        else if v = b then ⟨(col' (bin d a b)).val, by have := (col' (bin d a b)).isLt; omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      by_cases hca : c.val = k + 2 - (insert (bin d a b) U).card
+      · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {a} := by
+          ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hca]
+          constructor
+          · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+            · exact h1
+            · dsimp at hv; have := (col' (bin d a b)).isLt; omega
+            · dsimp at hv; have := (col' v).isLt; omega
+          · rintro rfl; simp
+        rw [hfilt]; exact kwIndep_singleton _ T a
+      · have hclt : c.val < k + 2 - (insert (bin d a b) U).card := by have := c.isLt; omega
+        let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, hclt⟩
+        by_cases hcz : col' (bin d a b) = c'
+        · have hczv : (col' (bin d a b)).val = c.val := Fin.ext_iff.mp hcz
+          have hfilt : (insert a (insert b U)).filter (fun v => col v = c) =
+              insert b ((((insert (bin d a b) U).filter (fun v => col' v = c')).erase (bin d a b)).erase a) := by
+            ext v
+            simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_erase, col, Fin.ext_iff, c']
+            constructor
+            · rintro ⟨hvS, hvcol⟩
+              by_cases hva : v = a
+              · subst hva; simp at hvcol; exact absurd hvcol.symm hca
+              · by_cases hvb : v = b
+                · exact Or.inl hvb
+                · simp only [hva, hvb, ↓reduceIte] at hvcol
+                  have hvU : v ∈ U := by rcases hvS with rfl | rfl | h; exact absurd rfl hva; exact absurd rfl hvb; exact h
+                  exact Or.inr ⟨hva, fun h => hzU (h ▸ hvU), Or.inr hvU, hvcol⟩
+            · rintro (rfl | ⟨hva, hvz, hv', hvcol⟩)
+              · exact ⟨Or.inr (Or.inl rfl), by simp [hab.symm, hczv]⟩
+              · have hvU : v ∈ U := hv'.resolve_left hvz
+                have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+                exact ⟨Or.inr (Or.inr hvU), by simp [hva, hvb, hvcol]⟩
+          rw [hfilt]
+          exact kwIndep_fork1 d01 hab hbU (Finset.filter_subset _ _) (Finset.mem_filter.mpr ⟨by simp, hcz⟩) tail (hcol' c')
+        · let P := (insert a (insert b U)).filter (fun v => col v = c)
+          have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+            intro v hv; simp only [P, Finset.mem_filter, col, Fin.ext_iff, c'] at hv ⊢
+            obtain ⟨hvS, hvcol⟩ := hv
+            have hva : v ≠ a := by rintro rfl; simp at hvcol; exact hca hvcol.symm
+            have hvb : v ≠ b := by rintro rfl; simp [hab.symm] at hvcol; exact hcz (Fin.ext hvcol)
+            simp only [hva, hvb, ↓reduceIte] at hvcol
+            have hvU : v ∈ U := by rcases Finset.mem_insert.mp hvS with rfl | h; exact absurd rfl hva; exact (Finset.mem_insert.mp h).resolve_left hvb
+            exact ⟨Finset.mem_insert_of_mem hvU, hvcol⟩
+          have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, ↓reduceIte, Fin.ext_iff] at hm; exact hca hm.2.symm
+          have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, hab.symm, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+          exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+    · have hcomm : bin d a b = bin d b a := by rcases d01 with rfl | rfl <;> simp [bin, BitVec.and_comm, BitVec.or_comm]
+      have hcardS : (insert a (insert b U)).card = U.card + 1 := by
+        rw [Finset.insert_eq_of_mem hbU, Finset.card_insert_of_notMem haU]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = b then ⟨k + 2 - (insert (bin d a b) U).card, by omega⟩
+        else if v = a then ⟨(col' (bin d a b)).val, by have := (col' (bin d a b)).isLt; omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      by_cases hcb : c.val = k + 2 - (insert (bin d a b) U).card
+      · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {b} := by
+          ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hcb]
+          constructor
+          · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+            · exact h1
+            · dsimp at hv; have := (col' (bin d a b)).isLt; omega
+            · dsimp at hv; have := (col' v).isLt; omega
+          · rintro rfl; simp
+        rw [hfilt]; exact kwIndep_singleton _ T b
+      · have hclt : c.val < k + 2 - (insert (bin d a b) U).card := by have := c.isLt; omega
+        let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, hclt⟩
+        by_cases hcz : col' (bin d a b) = c'
+        · have hczv : (col' (bin d a b)).val = c.val := Fin.ext_iff.mp hcz
+          have hfilt : (insert a (insert b U)).filter (fun v => col v = c) =
+              insert a ((((insert (bin d a b) U).filter (fun v => col' v = c')).erase (bin d a b)).erase b) := by
+            ext v
+            simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_erase, col, Fin.ext_iff, c']
+            constructor
+            · rintro ⟨hvS, hvcol⟩
+              by_cases hvb : v = b
+              · subst hvb; simp at hvcol; exact absurd hvcol.symm hcb
+              · by_cases hva : v = a
+                · exact Or.inl hva
+                · simp only [hvb, hva, ↓reduceIte] at hvcol
+                  have hvU : v ∈ U := by rcases hvS with rfl | rfl | h; exact absurd rfl hva; exact absurd rfl hvb; exact h
+                  exact Or.inr ⟨hvb, fun h => hzU (h ▸ hvU), Or.inr hvU, hvcol⟩
+            · rintro (rfl | ⟨hvb, hvz, hv', hvcol⟩)
+              · exact ⟨Or.inl rfl, by simp [hab, hczv]⟩
+              · have hvU : v ∈ U := hv'.resolve_left hvz
+                have hva : v ≠ a := fun h => haU (h ▸ hvU)
+                exact ⟨Or.inr (Or.inr hvU), by simp [hvb, hva, hvcol]⟩
+          rw [hfilt, Finset.insert_comm a b U]
+          have hmem' : bin d b a ∈ (insert (bin d b a) U).filter (fun v => col' v = c') := by
+            rw [←hcomm]; exact Finset.mem_filter.mpr ⟨by simp, hcz⟩
+          have htail' : Live false T k (insert (bin d b a) U) := by rw [←hcomm]; exact tail
+          have hcc' : KWIndep (insert (bin d b a) U) T ((insert (bin d b a) U).filter (fun v => col' v = c')) := by
+            rw [←hcomm]; exact hcol' c'
+          have h1 := kwIndep_fork1 d01 hab.symm haU (Finset.filter_subset _ _) hmem' htail' hcc'
+          rw [←hcomm] at h1; exact h1
+        · let P := (insert a (insert b U)).filter (fun v => col v = c)
+          have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+            intro v hv; simp only [P, Finset.mem_filter, col, Fin.ext_iff, c'] at hv ⊢
+            obtain ⟨hvS, hvcol⟩ := hv
+            have hvb : v ≠ b := by rintro rfl; simp at hvcol; exact hcb hvcol.symm
+            have hva : v ≠ a := by rintro rfl; simp [hab] at hvcol; exact hcz (Fin.ext hvcol)
+            simp only [hvb, hva, ↓reduceIte] at hvcol
+            have hvU : v ∈ U := by rcases Finset.mem_insert.mp hvS with rfl | h; exact absurd rfl hva; exact (Finset.mem_insert.mp h).resolve_left hvb
+            exact ⟨Finset.mem_insert_of_mem hvU, hvcol⟩
+          have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, ↓reduceIte, Fin.ext_iff] at hm; exact hcb hm.2.symm
+          have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, hab, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+          exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+    · have hcardS : (insert a (insert b U)).card = U.card + 2 := by
+        rw [Finset.card_insert_of_notMem (by simp [hab, haU]), Finset.card_insert_of_notMem hbU]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = a ∨ v = b then ⟨(col' (bin d a b)).val, by have := (col' (bin d a b)).isLt; omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, by have := c.isLt; omega⟩
+      by_cases hcz : col' (bin d a b) = c'
+      · have hczv : (col' (bin d a b)).val = c.val := Fin.ext_iff.mp hcz
+        have hfilt : (insert a (insert b U)).filter (fun v => col v = c) =
+            insert a (insert b (((insert (bin d a b) U).filter (fun v => col' v = c')).erase (bin d a b))) := by
+          ext v
+          simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_erase, col, Fin.ext_iff, c']
+          constructor
+          · rintro ⟨hvS, hvcol⟩
+            by_cases hva : v = a
+            · exact Or.inl hva
+            · by_cases hvb : v = b
+              · exact Or.inr (Or.inl hvb)
+              · simp only [hva, hvb, or_self, ↓reduceIte] at hvcol
+                have hvU : v ∈ U := by rcases hvS with rfl | rfl | h; exact absurd rfl hva; exact absurd rfl hvb; exact h
+                exact Or.inr (Or.inr ⟨fun h => hzU (h ▸ hvU), Or.inr hvU, hvcol⟩)
+          · rintro (rfl | rfl | ⟨hvz, hv', hvcol⟩)
+            · exact ⟨Or.inl rfl, by simp [hczv]⟩
+            · exact ⟨Or.inr (Or.inl rfl), by simp [hczv]⟩
+            · have hvU : v ∈ U := hv'.resolve_left hvz
+              have hva : v ≠ a := fun h => haU (h ▸ hvU)
+              have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+              exact ⟨Or.inr (Or.inr hvU), by simp [hva, hvb, hvcol]⟩
+        rw [hfilt]
+        exact kwIndep_fork2 d01 hab haU hbU (Finset.filter_subset _ _) (Finset.mem_filter.mpr ⟨by simp, hcz⟩) tail (hcol' c')
+      · let P := (insert a (insert b U)).filter (fun v => col v = c)
+        have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, true_or, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+        have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, or_true, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+        have hPU : P ⊆ U := by
+          intro v hv; have hvS := (Finset.mem_filter.mp hv).1
+          exact ((Finset.mem_insert.mp hvS).resolve_left (fun h => haP (h ▸ hv)) |> Finset.mem_insert.mp).resolve_left (fun h => hbP (h ▸ hv))
+        have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+          intro v hv
+          have hvU := hPU hv
+          have hva : v ≠ a := fun h => haU (h ▸ hvU)
+          have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+          have hvcol := (Finset.mem_filter.mp hv).2
+          simp only [col, hva, hvb, or_self, ↓reduceIte, Fin.ext_iff] at hvcol
+          exact Finset.mem_filter.mpr ⟨Finset.mem_insert_of_mem hvU, Fin.ext hvcol⟩
+        exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+def kwEdgeF (l : List Nat) (q : KwD) : Option (Nat × Nat) :=
+  let a := findW l q.1 q.2.2.1
+  let b := findW l q.1 q.2.2.2.2.1
+  bif only l q.1 q.2.2.1 a && only l q.2.2.2.1 q.2.1 a &&
+      only l q.1 q.2.2.2.2.1 b && only l q.2.2.2.2.2 q.2.1 b && !(Nat.beq a b) then
+    some (a, b)
+  else none
+private lemma only_in_live {l : List Nat} {T k p n a : Nat}
+    (run : Live false (W T) k (l.map W).toFinset)
+    (h : only l p n a = true) (tp : T.testBit p = true) (tn : T.testBit n = false) :
+    ∃ (hp : p < 64) (hn : n < 64), W a ∈ (l.map W).toFinset ∧
+      bit ⟨p, hp⟩ (W a) = true ∧ bit ⟨n, hn⟩ (W a) = false ∧
+      ∀ u ∈ (l.map W).toFinset, u ≠ W a → ¬(bit ⟨p, hp⟩ u = true ∧ bit ⟨n, hn⟩ u = false) := by
+  simp only [only, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h
+  obtain ⟨⟨hp, hn⟩, hl⟩ := h
+  obtain ⟨v, hv, hpv, hnv⟩ := mono_row_difference run rfl (r := ⟨p, hp⟩) (s := ⟨n, hn⟩)
+    (by rw [bit_W]; exact tp) (by rw [bit_W]; exact tn)
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hv)
+  rw [bit_W] at hpv hnv
+  have hxa : x = a := by
+    rcases hl x hx with (h | h) | h
+    · rw [h] at hpv; exact Bool.noConfusion hpv
+    · rw [h] at hnv; exact Bool.noConfusion hnv
+    · exact Nat.eq_of_beq_eq_true h
+  subst hxa
+  refine ⟨hp, hn, hv, by rw [bit_W]; exact hpv, by rw [bit_W]; exact hnv, ?_⟩
+  intro u hu hne ⟨hpu, hnu⟩
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hu)
+  rw [bit_W] at hpu hnu
+  rcases hl y hy with (h | h) | h
+  · rw [h] at hpu; exact Bool.noConfusion hpu
+  · rw [h] at hnu; exact Bool.noConfusion hnu
+  · exact hne (by rw [Nat.eq_of_beq_eq_true h])
+private lemma kwEdgeF_diff {T k m : Nat} {l : List Nat} (lt : ∀ x ∈ l, x < 2^64)
+    (run : Live false (W T) k (l.map W).toFinset)
+    {col : Sig → Fin m} (hcol : ∀ c : Fin m, KWIndep (l.map W).toFinset (W T) ((l.map W).toFinset.filter fun v => col v = c))
+    {q : KwD} (hT : kwOK T q = true) {a b : Nat} (he : kwEdgeF l q = some (a, b)) :
+    col (W a) ≠ col (W b) := by
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩ := hT
+  dsimp only [kwEdgeF] at he
+  cases hchk : (only l q.1 q.2.2.1 (findW l q.1 q.2.2.1) && only l q.2.2.2.1 q.2.1 (findW l q.1 q.2.2.1) &&
+      only l q.1 q.2.2.2.2.1 (findW l q.1 q.2.2.2.2.1) && only l q.2.2.2.2.2 q.2.1 (findW l q.1 q.2.2.2.2.1) &&
+      !(Nat.beq (findW l q.1 q.2.2.1) (findW l q.1 q.2.2.2.2.1)))
+  · rw [hchk, Bool.cond_false] at he; cases he
+  · rw [hchk, Bool.cond_true] at he
+    have ha_eq : a = findW l q.1 q.2.2.1 := (Prod.mk.inj (Option.some.inj he)).1.symm
+    have hb_eq : b = findW l q.1 q.2.2.2.2.1 := (Prod.mk.inj (Option.some.inj he)).2.symm
+    subst ha_eq; subst hb_eq
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hchk
+    obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, hne⟩ := hchk
+    obtain ⟨hp, hna, haM, hpa1, hna1, ho1⟩ := only_in_live run h1 t1 t5
+    obtain ⟨hpa, hn, _, hpa2, hna2, ho2⟩ := only_in_live run h2 t2 t4
+    obtain ⟨_, hnb, hbM, hpb1, hnb1, ho3⟩ := only_in_live run h3 t1 t6
+    obtain ⟨hpb, _, _, hpb2, hnb2, ho4⟩ := only_in_live run h4 t3 t4
+    intro hceq
+    let c := col (W (findW l q.1 q.2.2.1))
+    obtain ⟨own, _, huniq, hrect, hcov⟩ := hcol c
+    have haP : W (findW l q.1 q.2.2.1) ∈ (l.map W).toFinset.filter (fun v => col v = c) := Finset.mem_filter.mpr ⟨haM, rfl⟩
+    have hbP : W (findW l q.1 q.2.2.2.2.1) ∈ (l.map W).toFinset.filter (fun v => col v = c) := Finset.mem_filter.mpr ⟨hbM, hceq.symm⟩
+    have oa1 := hcov _ haP ⟨q.1, hp⟩ ⟨q.2.2.1, hna⟩ (by rw [bit_W]; exact t1) (by rw [bit_W]; exact t5) hpa1 hna1 ho1
+    have oa2 := hcov _ haP ⟨q.2.2.2.1, hpa⟩ ⟨q.2.1, hn⟩ (by rw [bit_W]; exact t2) (by rw [bit_W]; exact t4) hpa2 hna2 ho2
+    have oa := hrect _ _ _ _ _ oa1 oa2
+    have ob1 := hcov _ hbP ⟨q.1, hp⟩ ⟨q.2.2.2.2.1, hnb⟩ (by rw [bit_W]; exact t1) (by rw [bit_W]; exact t6) hpb1 hnb1 ho3
+    have ob2 := hcov _ hbP ⟨q.2.2.2.2.2, hpb⟩ ⟨q.2.1, hn⟩ (by rw [bit_W]; exact t3) (by rw [bit_W]; exact t4) hpb2 hnb2 ho4
+    have ob := hrect _ _ _ _ _ ob1 ob2
+    have hW := huniq _ _ _ _ oa ob
+    have fw : ∀ p n, findW l p n < 2^64 := by
+      intro p n; unfold findW
+      cases hf : l.find? (fun x => Nat.testBit x p && !(Nat.testBit x n)) with
+      | none => exact Nat.two_pow_pos 64
+      | some x => exact lt x (List.mem_of_find?_eq_some hf)
+    have heq := W_inj (fw _ _) (fw _ _) hW
+    rw [heq, Nat.beq_refl] at hne; exact Bool.noConfusion hne
+def kwK3 (kwAt : Nat → KwD) (l : List Nat) (e0 e1 e2 : Nat) : Bool :=
+  match kwEdgeF l (kwAt e0), kwEdgeF l (kwAt e1), kwEdgeF l (kwAt e2) with
+  | some (a, b), some (b', c), some (c', a') =>
+    Nat.beq b b' && Nat.beq c c' && Nat.beq a a'
+  | _, _, _ => false
+theorem kwK3_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
+    (nd : (l.map W).Nodup) (size : l.length = k) (lt : ∀ x ∈ l, x < 2^64)
+    {e0 e1 e2 : Nat} (h0 : kwOK T (kwAt e0) = true) (h1 : kwOK T (kwAt e1) = true) (h2 : kwOK T (kwAt e2) = true)
+    (h : kwK3 kwAt l e0 e1 e2 = true) : Impossible false (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have hcard : (l.map W).toFinset.card = k := by rw [List.toFinset_card_of_nodup nd, List.length_map, size]
+  have hle : k' + 2 - (l.map W).toFinset.card ≤ 2 := by omega
+  obtain ⟨col, hcol⟩ := kwCover_live run
+  unfold kwK3 at h
+  cases r0 : kwEdgeF l (kwAt e0) with
+  | none => rw [r0] at h; cases h
+  | some p0 =>
+    cases r1 : kwEdgeF l (kwAt e1) with
+    | none => rw [r0, r1] at h; cases h
+    | some p1 =>
+      cases r2 : kwEdgeF l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h
+        simp only [Bool.and_eq_true] at h
+        have d0 := kwEdgeF_diff lt run hcol h0 r0
+        have d1 := kwEdgeF_diff lt run hcol h1 r1
+        have d2 := kwEdgeF_diff lt run hcol h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1.1] at d1
+        rw [←Nat.eq_of_beq_eq_true h.1.2, ←Nat.eq_of_beq_eq_true h.2] at d2
+        have c0 := (col (W p0.1)).isLt; have c1 := (col (W p0.2)).isLt; have c2 := (col (W p1.2)).isLt
+        have n0 : (col (W p0.1)).val ≠ (col (W p0.2)).val := fun e => d0 (Fin.ext e)
+        have n1 : (col (W p0.2)).val ≠ (col (W p1.2)).val := fun e => d1 (Fin.ext e)
+        have n2 : (col (W p1.2)).val ≠ (col (W p0.1)).val := fun e => d2 (Fin.ext e)
+        omega
+def kwK4 (kwAt : Nat → KwD) (l : List Nat) (e0 e1 e2 e3 e4 e5 : Nat) : Bool :=
+  match kwEdgeF l (kwAt e0), kwEdgeF l (kwAt e1), kwEdgeF l (kwAt e2),
+        kwEdgeF l (kwAt e3), kwEdgeF l (kwAt e4), kwEdgeF l (kwAt e5) with
+  | some (a, b), some (a1, c), some (a2, d), some (b1, c1), some (b2, d1), some (c2, d2) =>
+    Nat.beq a a1 && Nat.beq a a2 && Nat.beq b b1 && Nat.beq b b2 && Nat.beq c c1 && Nat.beq c c2 && Nat.beq d d1 && Nat.beq d d2
+  | _, _, _, _, _, _ => false
+theorem kwK4_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
+    (nd : (l.map W).Nodup) (size : l.length + 1 = k) (lt : ∀ x ∈ l, x < 2^64)
+    {e0 e1 e2 e3 e4 e5 : Nat}
+    (h0 : kwOK T (kwAt e0) = true) (h1 : kwOK T (kwAt e1) = true) (h2 : kwOK T (kwAt e2) = true)
+    (h3 : kwOK T (kwAt e3) = true) (h4 : kwOK T (kwAt e4) = true) (h5 : kwOK T (kwAt e5) = true)
+    (h : kwK4 kwAt l e0 e1 e2 e3 e4 e5 = true) : Impossible false (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have hcard : (l.map W).toFinset.card + 1 = k := by rw [List.toFinset_card_of_nodup nd, List.length_map, size]
+  have hle : k' + 2 - (l.map W).toFinset.card ≤ 3 := by omega
+  obtain ⟨col, hcol⟩ := kwCover_live run
+  unfold kwK4 at h
+  cases r0 : kwEdgeF l (kwAt e0) with
+  | none => rw [r0] at h; cases h
+  | some p0 =>
+  cases r1 : kwEdgeF l (kwAt e1) with
+  | none => rw [r0, r1] at h; cases h
+  | some p1 =>
+  cases r2 : kwEdgeF l (kwAt e2) with
+  | none => rw [r0, r1, r2] at h; cases h
+  | some p2 =>
+  cases r3 : kwEdgeF l (kwAt e3) with
+  | none => rw [r0, r1, r2, r3] at h; cases h
+  | some p3 =>
+  cases r4 : kwEdgeF l (kwAt e4) with
+  | none => rw [r0, r1, r2, r3, r4] at h; cases h
+  | some p4 =>
+  cases r5 : kwEdgeF l (kwAt e5) with
+  | none => rw [r0, r1, r2, r3, r4, r5] at h; cases h
+  | some p5 =>
+    rw [r0, r1, r2, r3, r4, r5] at h
+    simp only [Bool.and_eq_true] at h
+    have d0 := kwEdgeF_diff lt run hcol h0 r0
+    have d1 := kwEdgeF_diff lt run hcol h1 r1
+    have d2 := kwEdgeF_diff lt run hcol h2 r2
+    have d3 := kwEdgeF_diff lt run hcol h3 r3
+    have d4 := kwEdgeF_diff lt run hcol h4 r4
+    have d5 := kwEdgeF_diff lt run hcol h5 r5
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.1.1.1] at d1
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.1.1.2] at d2
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.1.2, ←Nat.eq_of_beq_eq_true h.1.1.1.2] at d3
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.2, ←Nat.eq_of_beq_eq_true h.1.2] at d4
+    rw [←Nat.eq_of_beq_eq_true h.1.1.2, ←Nat.eq_of_beq_eq_true h.2] at d5
+    have ca := (col (W p0.1)).isLt; have cb := (col (W p0.2)).isLt
+    have cc := (col (W p1.2)).isLt; have cd := (col (W p2.2)).isLt
+    have nab : (col (W p0.1)).val ≠ (col (W p0.2)).val := fun e => d0 (Fin.ext e)
+    have nac : (col (W p0.1)).val ≠ (col (W p1.2)).val := fun e => d1 (Fin.ext e)
+    have nad : (col (W p0.1)).val ≠ (col (W p2.2)).val := fun e => d2 (Fin.ext e)
+    have nbc : (col (W p0.2)).val ≠ (col (W p1.2)).val := fun e => d3 (Fin.ext e)
+    have nbd : (col (W p0.2)).val ≠ (col (W p2.2)).val := fun e => d4 (Fin.ext e)
+    have ncd : (col (W p1.2)).val ≠ (col (W p2.2)).val := fun e => d5 (Fin.ext e)
+    omega
+def KWOwnU (S : Finset Sig) (T : Sig) (pol : Sig → Bool) (owns : Sig → Row → Row → Prop) : Prop :=
+  (∀ p n, bit p T = true → bit n T = false → ∃ v, owns v p n) ∧
+  (∀ v p n, owns v p n → v ∈ S ∧ bit p v = pol v ∧ bit n v = !(pol v)) ∧
+  (∀ v w p n, owns v p n → owns w p n → v = w) ∧
+  (∀ v p n p' n', owns v p n → owns v p' n' → owns v p n')
+def KWRoomsU (S : Finset Sig) (T : Sig) : Prop :=
+  ∃ pol owns, KWOwnU S T pol owns
+def uPolA (d : Nat) (pz : Bool) : Bool := if d = 3 then !pz else pz
+def uPolB (d : Nat) (pz : Bool) : Bool := if d = 2 then !pz else pz
+def uPickA (d : Nat) (pz : Bool) (a : Sig) (p n : Row) : Prop :=
+  if d = 0 then (if pz then bit n a = false else bit p a = false)
+  else if d = 1 then (if pz then bit p a = true else bit n a = true)
+  else if d = 2 then (if pz then bit n a = false else bit p a = false)
+  else (if pz then bit n a = true else bit p a = true)
+private lemma uPickA_valid {d : Nat} (hd : d < 4) (pz : Bool) (a b : Sig) (p n : Row)
+    (hpz : bit p (bin d a b) = pz) (hnz : bit n (bin d a b) = !pz) :
+    (uPickA d pz a p n → bit p a = uPolA d pz ∧ bit n a = !(uPolA d pz)) ∧
+    (¬uPickA d pz a p n → bit p b = uPolB d pz ∧ bit n b = !(uPolB d pz)) := by
+  rw [bit_bin] at hpz hnz
+  have h4 : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 := by omega
+  rcases h4 with rfl | rfl | rfl | rfl <;>
+    cases pz <;> cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+    simp [uPickA, uPolA, uPolB, pa, na, pb, nb'] at hpz hnz ⊢
+private lemma uPickA_rect {d : Nat} (pz : Bool) (a : Sig) (p n p' n' : Row) :
+    (uPickA d pz a p n → uPickA d pz a p' n' → uPickA d pz a p n') ∧
+    (¬uPickA d pz a p n → ¬uPickA d pz a p' n' → ¬uPickA d pz a p n') := by
+  unfold uPickA
+  split_ifs <;> exact ⟨fun h1 h2 => by assumption, fun h1 h2 => by assumption⟩
+theorem kwLeafU (T : Sig) : KWRoomsU {T} T := by
+  refine ⟨fun _ => true, fun v p n => v = T ∧ bit p T = true ∧ bit n T = false, ?_, ?_, ?_, ?_⟩
+  · intro p n hp hn; exact ⟨T, rfl, hp, hn⟩
+  · rintro v p n ⟨rfl, hp, hn⟩; exact ⟨by simp, hp, hn⟩
+  · rintro v w p n ⟨rfl, _⟩ ⟨rfl, _⟩; rfl
+  · rintro v p n p' n' ⟨rfl, hp, _⟩ ⟨_, _, hn'⟩; exact ⟨rfl, hp, hn'⟩
+theorem kwForkU {T : Sig} {U : Finset Sig} {a b : Sig} {d : Nat} (hd : d < 4)
+    (hab : a ≠ b) (ha : a ∉ U) (hb : b ∉ U) (hz : bin d a b ∉ U)
+    (H : KWRoomsU (insert (bin d a b) U) T) : KWRoomsU (insert a (insert b U)) T := by
+  classical
+  obtain ⟨pol', own', htot', hval', huniq', hrect'⟩ := H
+  let z := bin d a b
+  let pz := pol' z
+  let pol : Sig → Bool := fun v => if v = a then uPolA d pz else if v = b then uPolB d pz else pol' v
+  let own : Sig → Row → Row → Prop := fun v p n =>
+    (v ∈ U ∧ own' v p n) ∨
+    (own' z p n ∧ ((v = a ∧ uPickA d pz a p n) ∨ (v = b ∧ ¬uPickA d pz a p n)))
+  refine ⟨pol, own, ?_, ?_, ?_, ?_⟩
+  · intro p n hp hn
+    obtain ⟨v, hv⟩ := htot' p n hp hn
+    rcases Finset.mem_insert.mp (hval' v p n hv).1 with rfl | hvU
+    · by_cases hpa : uPickA d pz a p n
+      · exact ⟨a, Or.inr ⟨hv, Or.inl ⟨rfl, hpa⟩⟩⟩
+      · exact ⟨b, Or.inr ⟨hv, Or.inr ⟨rfl, hpa⟩⟩⟩
+    · exact ⟨v, Or.inl ⟨hvU, hv⟩⟩
+  · intro v p n ho
+    rcases ho with ⟨hvU, ho⟩ | ⟨ho, ⟨hveq, hpa⟩ | ⟨hveq, hpa⟩⟩
+    · have hva : v ≠ a := fun h => ha (h ▸ hvU)
+      have hvb : v ≠ b := fun h => hb (h ▸ hvU)
+      obtain ⟨_, hpv, hnv⟩ := hval' v p n ho
+      exact ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hvU), by simp [pol, hva, hvb, hpv, hnv]⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' z p n ho
+      have hv := (uPickA_valid hd pz a b p n hpz hnz).1 hpa
+      exact ⟨by simp, by simp [pol, hv.1, hv.2]⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' z p n ho
+      have hv := (uPickA_valid hd pz a b p n hpz hnz).2 hpa
+      exact ⟨by simp, by simp [pol, hab.symm, hv.1, hv.2]⟩
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hvU, ho1⟩ | ⟨ho1, ⟨hv, hpa1⟩ | ⟨hv, hpa1⟩⟩ <;>
+      rcases h2 with ⟨hwU, ho2⟩ | ⟨ho2, ⟨hw, hpa2⟩ | ⟨hw, hpa2⟩⟩
+    · exact huniq' v w p n ho1 ho2
+    · have e := huniq' v z p n ho1 ho2; rw [e] at hvU; exact absurd hvU hz
+    · have e := huniq' v z p n ho1 ho2; rw [e] at hvU; exact absurd hvU hz
+    · have e := huniq' z w p n ho1 ho2; rw [←e] at hwU; exact absurd hwU hz
+    · rw [hv, hw]
+    · exact absurd hpa1 hpa2
+    · have e := huniq' z w p n ho1 ho2; rw [←e] at hwU; exact absurd hwU hz
+    · exact absurd hpa2 hpa1
+    · rw [hv, hw]
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hvU, ho1⟩ | ⟨ho1, ⟨e1, hpa1⟩ | ⟨e1, hpa1⟩⟩ <;>
+      rcases h2 with ⟨hwU, ho2⟩ | ⟨ho2, ⟨e2, hpa2⟩ | ⟨e2, hpa2⟩⟩
+    · exact Or.inl ⟨hvU, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ hvU) ha
+    · exact absurd (e2 ▸ hvU) hb
+    · exact absurd (e1 ▸ hwU) ha
+    · exact Or.inr ⟨hrect' z p n p' n' ho1 ho2, Or.inl ⟨e1, (uPickA_rect pz a p n p' n').1 hpa1 hpa2⟩⟩
+    · exact absurd (e1.symm.trans e2) hab
+    · exact absurd (e1 ▸ hwU) hb
+    · exact absurd (e1.symm.trans e2) hab.symm
+    · exact Or.inr ⟨hrect' z p n p' n' ho1 ho2, Or.inr ⟨e1, (uPickA_rect pz a p n p' n').2 hpa1 hpa2⟩⟩
+theorem kwTightU {T : Sig} {k : Nat} {S : Finset Sig} (run : Live true T k S) (tight : S.card = k + 1) :
+    KWRoomsU S T := by
+  induction k generalizing S with
+  | zero =>
+    obtain ⟨rfl, _⟩ := run
+    exact kwLeafU T
+  | succ k ih =>
+    obtain ⟨U, a, b, d, hd, rfl, _, _, hab, hfresh, tail⟩ := run
+    have fresh : bin d a b ∉ U := fun h => hfresh (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+    have li := live_size tail
+    rw [Finset.card_insert_of_notMem fresh] at li
+    have le1 := Finset.card_insert_le a (insert b U)
+    have le2 := Finset.card_insert_le b U
+    have ha : a ∉ U := by intro h; rw [Finset.insert_eq_of_mem (Finset.mem_insert_of_mem h : a ∈ insert b U)] at tight; omega
+    have hb : b ∉ U := by intro h; rw [Finset.insert_eq_of_mem h] at tight le1; omega
+    have eq : (insert (bin d a b) U).card = k + 1 := by rw [Finset.card_insert_of_notMem fresh]; omega
+    have hd4 : d < 4 := by rcases hd with h | ⟨_, h⟩ <;> omega
+    exact kwForkU hd4 hab ha hb fresh (ih tail eq)
+def KWSplitU (S : Finset Sig) (T : Sig) : Prop :=
+  ∃ (A : Finset Sig) (g : Sig), A ⊆ S ∧ KWRoomsU A g ∧
+    ∃ (pol0 : Sig → Bool) (own0 : Sig → Row → Row → Prop),
+      (∀ v p n, own0 v p n → v ∈ S \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v)) ∧
+      (∀ v w p n, own0 v p n → own0 w p n → v = w) ∧
+      (∀ v p n p' n', own0 v p n → own0 v p' n' → own0 v p n') ∧
+      (∀ p n, bit p T = true → bit n T = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+private lemma kwSplitU_keep {T a b : Sig} {U : Finset Sig} {d : Nat} (hd : d < 4)
+    (hab : a ≠ b) (haU : a ∈ U) (hbU : b ∉ U) (hzU : bin d a b ∉ U)
+    (H : KWRoomsU (insert (bin d a b) U) T) : KWSplitU (insert a (insert b U)) T := by
+  classical
+  obtain ⟨pol', own', htot', hval', huniq', hrect'⟩ := H
+  let z := bin d a b
+  let pz := pol' z
+  have hS : insert a (insert b U) = insert b U := Finset.insert_eq_of_mem (Finset.mem_insert_of_mem haU)
+  refine ⟨{a}, a, by simp, kwLeafU a, fun v => if v = b then uPolB d pz else pol' v,
+    fun v p n => (v ∈ U.erase a ∧ own' v p n) ∨ (own' z p n ∧ v = b ∧ ¬uPickA d pz a p n), ?_, ?_, ?_, ?_⟩
+  · intro v p n ho
+    rcases ho with ⟨hv, ho⟩ | ⟨ho, hveq, hnb⟩
+    · obtain ⟨hva, hvU⟩ := Finset.mem_erase.mp hv
+      have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+      obtain ⟨_, hpv, hnv⟩ := hval' v p n ho
+      exact ⟨Finset.mem_sdiff.mpr ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hvU), by simp [hva]⟩, by simp [hvb, hpv, hnv]⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' z p n ho
+      have hv := (uPickA_valid hd pz a b p n hpz hnz).2 hnb
+      exact ⟨Finset.mem_sdiff.mpr ⟨by simp, by simp [hab.symm]⟩, by simp [hv.1, hv.2]⟩
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, hv, _⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, hw, _⟩
+    · exact huniq' v w p n ho1 ho2
+    · have hvU : v ∈ U := Finset.mem_of_mem_erase hv; rw [huniq' v z p n ho1 ho2] at hvU; exact absurd hvU hzU
+    · have hwU : w ∈ U := Finset.mem_of_mem_erase hw; rw [←huniq' z w p n ho1 ho2] at hwU; exact absurd hwU hzU
+    · rw [hv, hw]
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, rfl, hnb1⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, e2, hnb2⟩
+    · exact Or.inl ⟨hv, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ Finset.mem_of_mem_erase hv) hbU
+    · exact absurd (Finset.mem_of_mem_erase hw) hbU
+    · exact Or.inr ⟨hrect' z p n p' n' ho1 ho2, rfl, (uPickA_rect pz a p n p' n').2 hnb1 hnb2⟩
+  · intro p n hpT hnT
+    obtain ⟨v, hv⟩ := htot' p n hpT hnT
+    rcases Finset.mem_insert.mp (hval' v p n hv).1 with rfl | hvU
+    · by_cases hpa : uPickA d pz a p n
+      · right; obtain ⟨_, hpz, hnz⟩ := hval' z p n hv
+        have ha1 := (uPickA_valid hd pz a b p n hpz hnz).1 hpa
+        rw [ha1.1, ha1.2]; cases uPolA d pz <;> simp
+      · left; exact ⟨b, Or.inr ⟨hv, rfl, hpa⟩⟩
+    · by_cases hva : v = a
+      · subst hva; right; obtain ⟨_, hpv, hnv⟩ := hval' v p n hv
+        rw [hpv, hnv]; cases pol' v <;> simp
+      · left; exact ⟨v, Or.inl ⟨Finset.mem_erase.mpr ⟨hva, hvU⟩, hv⟩⟩
+theorem kwSplitU_live {T : Sig} {k : Nat} {S : Finset Sig} (run : Live true T k S) (hcard : S.card = k) :
+    KWSplitU S T := by
+  classical
+  induction k generalizing S with
+  | zero =>
+    obtain ⟨rfl, _⟩ := run
+    simp at hcard
+  | succ k ih =>
+    obtain ⟨U, a, b, d, hd, rfl, _, _, hab, hfresh, tail⟩ := run
+    have hzU : bin d a b ∉ U := fun h => hfresh (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+    have hd4 : d < 4 := by rcases hd with h | ⟨_, h⟩ <;> omega
+    have hcard' : (insert (bin d a b) U).card = U.card + 1 := Finset.card_insert_of_notMem hzU
+    have li := live_size tail
+    by_cases haU : a ∈ U
+    · by_cases hbU : b ∈ U
+      · rw [Finset.insert_eq_of_mem hbU, Finset.insert_eq_of_mem haU] at hcard; omega
+      · rw [Finset.insert_eq_of_mem (Finset.mem_insert_of_mem haU), Finset.card_insert_of_notMem hbU] at hcard
+        exact kwSplitU_keep hd4 hab haU hbU hzU (kwTightU tail (by omega))
+    · by_cases hbU : b ∈ U
+      · rw [Finset.insert_eq_of_mem hbU, Finset.card_insert_of_notMem haU] at hcard
+        have hfl := flip_flip hd
+        have hfl4 : flipOp d < 4 := by rcases hfl.1 with h | ⟨_, h⟩ <;> omega
+        have hbf : bin d a b = bin (flipOp d) b a := bin_flip hd a b
+        have hzU' : bin (flipOp d) b a ∉ U := by rw [←hbf]; exact hzU
+        have htail' : Live true T k (insert (bin (flipOp d) b a) U) := by rw [←hbf]; exact tail
+        have hcard'' : (insert (bin (flipOp d) b a) U).card = k + 1 := by rw [←hbf]; omega
+        rw [Finset.insert_comm a b U]
+        exact kwSplitU_keep hfl4 hab.symm hbU haU hzU' (kwTightU htail' hcard'')
+      · rw [Finset.card_insert_of_notMem (by simp [hab, haU]), Finset.card_insert_of_notMem hbU] at hcard
+        obtain ⟨A, g, hAS', hAg, pol0, own0, hval0, huniq0, hrect0, hcov0⟩ := ih tail (by omega)
+        set z := bin d a b
+        by_cases hzA : z ∈ A
+        · let A' := insert a (insert b (A.erase z))
+          have hAEU : A.erase z ⊆ U := by
+            intro v hv; obtain ⟨hvz, hvA⟩ := Finset.mem_erase.mp hv
+            exact (Finset.mem_insert.mp (hAS' hvA)).resolve_left hvz
+          have hAeq : insert z (A.erase z) = A := Finset.insert_erase hzA
+          have hAg0 : KWRoomsU (insert (bin d a b) (A.erase z)) g := by change KWRoomsU (insert z (A.erase z)) g; rw [hAeq]; exact hAg
+          have hAg' : KWRoomsU A' g := kwForkU hd4 hab (fun h => haU (hAEU h)) (fun h => hbU (hAEU h))
+            (Finset.notMem_erase z A) hAg0
+          have hsdiff : insert a (insert b U) \ A' = insert z U \ A := by
+            ext v; simp only [A', Finset.mem_sdiff, Finset.mem_insert, Finset.mem_erase, not_or]
+            constructor
+            · rintro ⟨rfl | rfl | hvU, hva, hvb, hvA⟩
+              · exact absurd rfl hva
+              · exact absurd rfl hvb
+              · exact ⟨Or.inr hvU, fun h => hvA ⟨fun e => hzU (e ▸ hvU), h⟩⟩
+            · rintro ⟨rfl | hvU, hvA⟩
+              · exact absurd hzA hvA
+              · exact ⟨Or.inr (Or.inr hvU), fun e => haU (e ▸ hvU), fun e => hbU (e ▸ hvU), fun h => hvA h.2⟩
+          refine ⟨A', g, ?_, hAg', pol0, own0, ?_, huniq0, hrect0, hcov0⟩
+          · intro v hv; rcases Finset.mem_insert.mp hv with rfl | hv1; simp
+            rcases Finset.mem_insert.mp hv1 with rfl | hv2; simp
+            exact Finset.mem_insert_of_mem (Finset.mem_insert_of_mem (hAEU hv2))
+          · intro v p n ho; rw [hsdiff]; exact hval0 v p n ho
+        · have hAU : A ⊆ U := fun v hv => (Finset.mem_insert.mp (hAS' hv)).resolve_left (fun e => hzA (e ▸ hv))
+          have haA : a ∉ A := fun h => haU (hAU h)
+          have hbA : b ∉ A := fun h => hbU (hAU h)
+          let pz := pol0 z
+          let pol : Sig → Bool := fun v => if v = a then uPolA d pz else if v = b then uPolB d pz else pol0 v
+          let own : Sig → Row → Row → Prop := fun v p n =>
+            (v ∈ U \ A ∧ own0 v p n) ∨
+            (own0 z p n ∧ ((v = a ∧ uPickA d pz a p n) ∨ (v = b ∧ ¬uPickA d pz a p n)))
+          refine ⟨A, g, fun v hv => Finset.mem_insert_of_mem (Finset.mem_insert_of_mem (hAU hv)), hAg,
+            pol, own, ?_, ?_, ?_, ?_⟩
+          · intro v p n ho
+            rcases ho with ⟨hvUA, ho⟩ | ⟨ho, ⟨hveq, hpa⟩ | ⟨hveq, hpa⟩⟩
+            · obtain ⟨hvU, hvA⟩ := Finset.mem_sdiff.mp hvUA
+              have hva : v ≠ a := fun h => haU (h ▸ hvU)
+              have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+              obtain ⟨_, hpv, hnv⟩ := hval0 v p n ho
+              exact ⟨Finset.mem_sdiff.mpr ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hvU), hvA⟩, by simp [pol, hva, hvb, hpv, hnv]⟩
+            · subst v
+              obtain ⟨_, hpz, hnz⟩ := hval0 z p n ho
+              have hv := (uPickA_valid hd4 pz a b p n hpz hnz).1 hpa
+              exact ⟨Finset.mem_sdiff.mpr ⟨by simp, haA⟩, by simp [pol, hv.1, hv.2]⟩
+            · subst v
+              obtain ⟨_, hpz, hnz⟩ := hval0 z p n ho
+              have hv := (uPickA_valid hd4 pz a b p n hpz hnz).2 hpa
+              exact ⟨Finset.mem_sdiff.mpr ⟨by simp, hbA⟩, by simp [pol, hab.symm, hv.1, hv.2]⟩
+          · intro v w p n h1 h2
+            rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, ⟨hv, hpa1⟩ | ⟨hv, hpa1⟩⟩ <;>
+              rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, ⟨hw, hpa2⟩ | ⟨hw, hpa2⟩⟩
+            · exact huniq0 v w p n ho1 ho2
+            · have hvU : v ∈ U := (Finset.mem_sdiff.mp hv).1; rw [huniq0 v z p n ho1 ho2] at hvU; exact absurd hvU hzU
+            · have hvU : v ∈ U := (Finset.mem_sdiff.mp hv).1; rw [huniq0 v z p n ho1 ho2] at hvU; exact absurd hvU hzU
+            · have hwU : w ∈ U := (Finset.mem_sdiff.mp hw).1; rw [←huniq0 z w p n ho1 ho2] at hwU; exact absurd hwU hzU
+            · rw [hv, hw]
+            · exact absurd hpa1 hpa2
+            · have hwU : w ∈ U := (Finset.mem_sdiff.mp hw).1; rw [←huniq0 z w p n ho1 ho2] at hwU; exact absurd hwU hzU
+            · exact absurd hpa2 hpa1
+            · rw [hv, hw]
+          · intro v p n p' n' h1 h2
+            rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, ⟨e1, hpa1⟩ | ⟨e1, hpa1⟩⟩ <;>
+              rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, ⟨e2, hpa2⟩ | ⟨e2, hpa2⟩⟩
+            · exact Or.inl ⟨hv, hrect0 v p n p' n' ho1 ho2⟩
+            · exact absurd (e2 ▸ (Finset.mem_sdiff.mp hv).1) haU
+            · exact absurd (e2 ▸ (Finset.mem_sdiff.mp hv).1) hbU
+            · exact absurd (e1 ▸ (Finset.mem_sdiff.mp hw).1) haU
+            · exact Or.inr ⟨hrect0 z p n p' n' ho1 ho2, Or.inl ⟨e1, (uPickA_rect pz a p n p' n').1 hpa1 hpa2⟩⟩
+            · exact absurd (e1.symm.trans e2) hab
+            · exact absurd (e1 ▸ (Finset.mem_sdiff.mp hw).1) hbU
+            · exact absurd (e1.symm.trans e2) hab.symm
+            · exact Or.inr ⟨hrect0 z p n p' n' ho1 ho2, Or.inr ⟨e1, (uPickA_rect pz a p n p' n').2 hpa1 hpa2⟩⟩
+          · intro p n hpT hnT
+            rcases hcov0 p n hpT hnT with ⟨v, hv⟩ | hg
+            · obtain ⟨hvSA, _, _⟩ := hval0 v p n hv
+              obtain ⟨hvS', hvA⟩ := Finset.mem_sdiff.mp hvSA
+              rcases Finset.mem_insert.mp hvS' with rfl | hvU
+              · by_cases hpa : uPickA d pz a p n
+                · exact Or.inl ⟨a, Or.inr ⟨hv, Or.inl ⟨rfl, hpa⟩⟩⟩
+                · exact Or.inl ⟨b, Or.inr ⟨hv, Or.inr ⟨rfl, hpa⟩⟩⟩
+              · exact Or.inl ⟨v, Or.inl ⟨Finset.mem_sdiff.mpr ⟨hvU, hvA⟩, hv⟩⟩
+            · exact Or.inr hg
+def onlyU (l : List Nat) (p n a : Nat) : Bool :=
+  Nat.blt p 64 && Nat.blt n 64 && l.all (fun x => (Nat.testBit x p == Nat.testBit x n) || Nat.beq x a)
+def findWU (l : List Nat) (p n : Nat) : Nat :=
+  (l.find? (fun x => Nat.testBit x p != Nat.testBit x n)).getD 0
+def kwPolU (l : List Nat) (q : KwD) : Option Nat :=
+  let a := findWU l q.1 q.2.2.1
+  bif onlyU l q.1 q.2.2.1 a && onlyU l q.2.2.2.1 q.2.1 a && (Nat.testBit a q.1 != Nat.testBit a q.2.2.2.1) then
+    some a
+  else none
+def kwEdgeU (l : List Nat) (q : KwD) : Option (Nat × Nat) :=
+  let a := findWU l q.1 q.2.2.1
+  let b := findWU l q.1 q.2.2.2.2.1
+  bif onlyU l q.1 q.2.2.1 a && onlyU l q.2.2.2.1 q.2.1 a && (Nat.testBit a q.1 == Nat.testBit a q.2.2.2.1) &&
+      onlyU l q.1 q.2.2.2.2.1 b && onlyU l q.2.2.2.2.2 q.2.1 b && (Nat.testBit b q.1 == Nat.testBit b q.2.2.2.2.2) &&
+      !(Nat.beq a b) then
+    some (a, b)
+  else none
+def kwListU (l : List Nat) (q : KwD) : Bool :=
+  bif Nat.beq q.1 q.2.2.2.2.2 && Nat.beq q.2.1 q.2.2.2.2.1 then (kwPolU l q).isSome
+  else (kwEdgeU l q).isSome
+private lemma onlyU_own {l : List Nat} {T p n a : Nat} {pol : Sig → Bool} {own : Sig → Row → Row → Prop}
+    (H : KWOwnU (l.map W).toFinset (W T) pol own)
+    (h : onlyU l p n a = true) (tp : T.testBit p = true) (tn : T.testBit n = false) :
+    ∃ (hp : p < 64) (hn : n < 64), own (W a) ⟨p, hp⟩ ⟨n, hn⟩ := by
+  simp only [onlyU, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨hp, hn⟩, hl⟩ := h
+  refine ⟨hp, hn, ?_⟩
+  obtain ⟨v, hv⟩ := H.1 ⟨p, hp⟩ ⟨n, hn⟩ (by rw [bit_W]; exact tp) (by rw [bit_W]; exact tn)
+  obtain ⟨hm, h1, h2⟩ := H.2.1 v _ _ hv
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hm)
+  rw [bit_W] at h1 h2
+  rcases hl x hx with heq | hxa
+  · rw [h1, h2] at heq; cases pol (W x) <;> simp at heq
+  · rw [Nat.eq_of_beq_eq_true hxa] at hv; exact hv
+private lemma findWU_lt {l : List Nat} (lt : ∀ x ∈ l, x < 2^64) (p n : Nat) : findWU l p n < 2^64 := by
+  unfold findWU
+  cases hf : l.find? (fun x => Nat.testBit x p != Nat.testBit x n) with
+  | none => exact Nat.two_pow_pos 64
+  | some x => exact lt x (List.mem_of_find?_eq_some hf)
+theorem kwU0_sound {T k : Nat} {l : List Nat} (nd : (l.map W).Nodup) (size : l.length = k + 1)
+    (lt : ∀ x ∈ l, x < 2^64) (q : KwD) (hT : kwOK T q = true) (h : kwListU l q = true) :
+    Impossible true (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have lb := live_size run
+  rw [List.toFinset_card_of_nodup nd, List.length_map] at lb
+  obtain ⟨pol, own, H⟩ := kwTightU run (by rw [List.toFinset_card_of_nodup nd, List.length_map]; omega)
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩ := hT
+  dsimp only [kwListU] at h
+  cases hsent : (Nat.beq q.1 q.2.2.2.2.2 && Nat.beq q.2.1 q.2.2.2.2.1)
+  · rw [hsent, Bool.cond_false] at h
+    dsimp only [kwEdgeU] at h
+    cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+        (Nat.testBit (findWU l q.1 q.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1) &&
+        onlyU l q.1 q.2.2.2.2.1 (findWU l q.1 q.2.2.2.2.1) && onlyU l q.2.2.2.2.2 q.2.1 (findWU l q.1 q.2.2.2.2.1) &&
+        (Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.2.2.2.2.2) &&
+        !(Nat.beq (findWU l q.1 q.2.2.1) (findWU l q.1 q.2.2.2.2.1)))
+    · rw [hchk, Bool.cond_false] at h; cases h
+    · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hchk
+      obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, _⟩, h3⟩, h4⟩, _⟩, hne⟩ := hchk
+      obtain ⟨_, _, oa1⟩ := onlyU_own H h1 t1 t5
+      obtain ⟨_, _, oa2⟩ := onlyU_own H h2 t2 t4
+      obtain ⟨_, _, ob1⟩ := onlyU_own H h3 t1 t6
+      obtain ⟨_, _, ob2⟩ := onlyU_own H h4 t3 t4
+      have ee := H.2.2.1 _ _ _ _ (H.2.2.2 _ _ _ _ _ oa1 oa2) (H.2.2.2 _ _ _ _ _ ob1 ob2)
+      have heq := W_inj (findWU_lt lt _ _) (findWU_lt lt _ _) ee
+      rw [heq, Nat.beq_refl] at hne; exact Bool.noConfusion hne
+  · rw [hsent, Bool.cond_true] at h
+    dsimp only [kwPolU] at h
+    cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+        (Nat.testBit (findWU l q.1 q.2.2.1) q.1 != Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1))
+    · rw [hchk, Bool.cond_false] at h; cases h
+    · simp only [Bool.and_eq_true, bne_iff_ne] at hchk
+      obtain ⟨⟨h1, h2⟩, hdiff⟩ := hchk
+      obtain ⟨hp1, _, oa1⟩ := onlyU_own H h1 t1 t5
+      obtain ⟨hp2, _, oa2⟩ := onlyU_own H h2 t2 t4
+      have v1 := (H.2.1 _ _ _ oa1).2.1
+      have v2 := (H.2.1 _ _ _ oa2).2.1
+      rw [bit_W] at v1 v2
+      exact hdiff (v1.trans v2.symm)
+private lemma onlyU_split {l : List Nat} {T p n a : Nat} {A : Finset Sig} {g : Sig}
+    {polA : Sig → Bool} {ownA : Sig → Row → Row → Prop}
+    {pol0 : Sig → Bool} {own0 : Sig → Row → Row → Prop}
+    (hAS : A ⊆ (l.map W).toFinset)
+    (hAg : KWOwnU A g polA ownA)
+    (hval0 : ∀ v p n, own0 v p n → v ∈ (l.map W).toFinset \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v))
+    (hcov0 : ∀ p n, bit p (W T) = true → bit n (W T) = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+    (h : onlyU l p n a = true) (tp : T.testBit p = true) (tn : T.testBit n = false) :
+    ∃ (hp : p < 64) (hn : n < 64),
+      (W a ∈ (l.map W).toFinset \ A ∧ own0 (W a) ⟨p, hp⟩ ⟨n, hn⟩) ∨
+      (W a ∈ A ∧ ((bit ⟨p, hp⟩ g = true ∧ bit ⟨n, hn⟩ g = false ∧ ownA (W a) ⟨p, hp⟩ ⟨n, hn⟩) ∨
+                  (bit ⟨p, hp⟩ g = false ∧ bit ⟨n, hn⟩ g = true ∧ ownA (W a) ⟨n, hn⟩ ⟨p, hp⟩))) := by
+  simp only [onlyU, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨hp, hn⟩, hl⟩ := h
+  refine ⟨hp, hn, ?_⟩
+  have huniq : ∀ v ∈ (l.map W).toFinset, bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v → v = W a := by
+    intro v hv hne
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hv)
+    rw [bit_W, bit_W] at hne
+    rcases hl x hx with heq | hxa
+    · exact absurd heq hne
+    · rw [Nat.eq_of_beq_eq_true hxa]
+  rcases hcov0 ⟨p, hp⟩ ⟨n, hn⟩ (by rw [bit_W]; exact tp) (by rw [bit_W]; exact tn) with ⟨v, hv⟩ | hg
+  · obtain ⟨hvSA, h1, h2⟩ := hval0 v _ _ hv
+    have hne : bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v := by rw [h1, h2]; cases pol0 v <;> simp
+    have hva : v = W a := huniq v (Finset.mem_sdiff.mp hvSA).1 hne
+    subst hva; exact Or.inl ⟨hvSA, hv⟩
+  · cases hpg : bit ⟨p, hp⟩ g <;> cases hng : bit ⟨n, hn⟩ g
+    · exact absurd (hpg.trans hng.symm) hg
+    · obtain ⟨v, hv⟩ := hAg.1 ⟨n, hn⟩ ⟨p, hp⟩ hng hpg
+      obtain ⟨hvA, h1, h2⟩ := hAg.2.1 v _ _ hv
+      have hne : bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v := by rw [h1, h2]; cases polA v <;> simp
+      have hva : v = W a := huniq v (hAS hvA) hne
+      subst hva; exact Or.inr ⟨hvA, Or.inr ⟨rfl, rfl, hv⟩⟩
+    · obtain ⟨v, hv⟩ := hAg.1 ⟨p, hp⟩ ⟨n, hn⟩ hpg hng
+      obtain ⟨hvA, h1, h2⟩ := hAg.2.1 v _ _ hv
+      have hne : bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v := by rw [h1, h2]; cases polA v <;> simp
+      have hva : v = W a := huniq v (hAS hvA) hne
+      subst hva; exact Or.inr ⟨hvA, Or.inl ⟨rfl, rfl, hv⟩⟩
+    · exact absurd (hpg.trans hng.symm) hg
+private lemma kwPolU_in_A {l : List Nat} {T a : Nat} {A : Finset Sig} {g : Sig}
+    {polA : Sig → Bool} {ownA : Sig → Row → Row → Prop}
+    {pol0 : Sig → Bool} {own0 : Sig → Row → Row → Prop}
+    (hAS : A ⊆ (l.map W).toFinset)
+    (hAg : KWOwnU A g polA ownA)
+    (hval0 : ∀ v p n, own0 v p n → v ∈ (l.map W).toFinset \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v))
+    (hcov0 : ∀ p n, bit p (W T) = true → bit n (W T) = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+    {q : KwD} (hT : kwOK T q = true) (hp : kwPolU l q = some a) : W a ∈ A := by
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, _⟩, t4⟩, t5⟩, _⟩ := hT
+  dsimp only [kwPolU] at hp
+  cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+      (Nat.testBit (findWU l q.1 q.2.2.1) q.1 != Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1))
+  · rw [hchk, Bool.cond_false] at hp; cases hp
+  · rw [hchk, Bool.cond_true] at hp
+    have ha_eq : a = findWU l q.1 q.2.2.1 := (Option.some.inj hp).symm
+    subst ha_eq
+    simp only [Bool.and_eq_true, bne_iff_ne] at hchk
+    obtain ⟨⟨h1, h2⟩, hdiff⟩ := hchk
+    obtain ⟨hp1, _, r1⟩ := onlyU_split hAS hAg hval0 hcov0 h1 t1 t5
+    obtain ⟨hp2, _, r2⟩ := onlyU_split hAS hAg hval0 hcov0 h2 t2 t4
+    rcases r1 with ⟨hSA1, ho1⟩ | ⟨hA1, _⟩
+    · rcases r2 with ⟨_, ho2⟩ | ⟨hA2, _⟩
+      · have v1 := (hval0 _ _ _ ho1).2.1
+        have v2 := (hval0 _ _ _ ho2).2.1
+        rw [bit_W] at v1 v2
+        exact False.elim (hdiff (v1.trans v2.symm))
+      · exact hA2
+    · exact hA1
+private lemma kwEdgeU_diff {l : List Nat} {T a b : Nat} {A : Finset Sig} {g : Sig}
+    {polA : Sig → Bool} {ownA : Sig → Row → Row → Prop}
+    {pol0 : Sig → Bool} {own0 : Sig → Row → Row → Prop}
+    (lt : ∀ x ∈ l, x < 2^64)
+    (hAS : A ⊆ (l.map W).toFinset)
+    (hAg : KWOwnU A g polA ownA)
+    (hval0 : ∀ v p n, own0 v p n → v ∈ (l.map W).toFinset \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v))
+    (huniq0 : ∀ v w p n, own0 v p n → own0 w p n → v = w)
+    (hrect0 : ∀ v p n p' n', own0 v p n → own0 v p' n' → own0 v p n')
+    (hcov0 : ∀ p n, bit p (W T) = true → bit n (W T) = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+    {q : KwD} (hT : kwOK T q = true) (he : kwEdgeU l q = some (a, b)) :
+    (W a ∈ A) ↔ (W b ∉ A) := by
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩ := hT
+  dsimp only [kwEdgeU] at he
+  cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+      (Nat.testBit (findWU l q.1 q.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1) &&
+      onlyU l q.1 q.2.2.2.2.1 (findWU l q.1 q.2.2.2.2.1) && onlyU l q.2.2.2.2.2 q.2.1 (findWU l q.1 q.2.2.2.2.1) &&
+      (Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.2.2.2.2.2) &&
+      !(Nat.beq (findWU l q.1 q.2.2.1) (findWU l q.1 q.2.2.2.2.1)))
+  · rw [hchk, Bool.cond_false] at he; cases he
+  · rw [hchk, Bool.cond_true] at he
+    have ha_eq : a = findWU l q.1 q.2.2.1 := (Prod.mk.inj (Option.some.inj he)).1.symm
+    have hb_eq : b = findWU l q.1 q.2.2.2.2.1 := (Prod.mk.inj (Option.some.inj he)).2.symm
+    subst ha_eq; subst hb_eq
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hchk
+    obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, hpa_eq⟩, h3⟩, h4⟩, hpb_eq⟩, hne⟩ := hchk
+    have hWne : W (findWU l q.1 q.2.2.1) ≠ W (findWU l q.1 q.2.2.2.2.1) := by
+      intro ee; have := W_inj (findWU_lt lt _ _) (findWU_lt lt _ _) ee
+      rw [this, Nat.beq_refl] at hne; exact Bool.noConfusion hne
+    obtain ⟨hp, hna, ra1⟩ := onlyU_split hAS hAg hval0 hcov0 h1 t1 t5
+    obtain ⟨hpa, hn, ra2⟩ := onlyU_split hAS hAg hval0 hcov0 h2 t2 t4
+    obtain ⟨_, hnb, rb1⟩ := onlyU_split hAS hAg hval0 hcov0 h3 t1 t6
+    obtain ⟨hpb, _, rb2⟩ := onlyU_split hAS hAg hval0 hcov0 h4 t3 t4
+    have hA_claim : ∀ (x : Nat) (hxA : W x ∈ A) (hxe : Nat.testBit x q.1 = Nat.testBit x q.2.2.2.1)
+        (r1 : (bit ⟨q.1, hp⟩ g = true ∧ bit ⟨q.2.2.1, hna⟩ g = false ∧ ownA (W x) ⟨q.1, hp⟩ ⟨q.2.2.1, hna⟩) ∨
+              (bit ⟨q.1, hp⟩ g = false ∧ bit ⟨q.2.2.1, hna⟩ g = true ∧ ownA (W x) ⟨q.2.2.1, hna⟩ ⟨q.1, hp⟩))
+        (r2 : (bit ⟨q.2.2.2.1, hpa⟩ g = true ∧ bit ⟨q.2.1, hn⟩ g = false ∧ ownA (W x) ⟨q.2.2.2.1, hpa⟩ ⟨q.2.1, hn⟩) ∨
+              (bit ⟨q.2.2.2.1, hpa⟩ g = false ∧ bit ⟨q.2.1, hn⟩ g = true ∧ ownA (W x) ⟨q.2.1, hn⟩ ⟨q.2.2.2.1, hpa⟩)),
+        (bit ⟨q.1, hp⟩ g = true ∧ ownA (W x) ⟨q.1, hp⟩ ⟨q.2.1, hn⟩) ∨
+        (bit ⟨q.1, hp⟩ g = false ∧ ownA (W x) ⟨q.2.1, hn⟩ ⟨q.1, hp⟩) := by
+      intro x _ hxe r1 r2
+      rcases r1 with ⟨hpg, _, o1⟩ | ⟨hpg, _, o1⟩ <;> rcases r2 with ⟨_, _, o2⟩ | ⟨_, _, o2⟩
+      · exact Or.inl ⟨hpg, hAg.2.2.2 _ _ _ _ _ o1 o2⟩
+      · have v1 := (hAg.2.1 _ _ _ o1).2.1; have v2 := (hAg.2.1 _ _ _ o2).2.2
+        rw [bit_W] at v1 v2; rw [hxe, v2] at v1; cases polA (W x) <;> simp at v1
+      · have v1 := (hAg.2.1 _ _ _ o1).2.2; have v2 := (hAg.2.1 _ _ _ o2).2.1
+        rw [bit_W] at v1 v2; rw [hxe, v2] at v1; cases polA (W x) <;> simp at v1
+      · exact Or.inr ⟨hpg, hAg.2.2.2 _ _ _ _ _ o2 o1⟩
+    constructor
+    · intro haA hbA
+      rcases ra1 with ⟨hSA, _⟩ | ⟨_, ra1'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 haA
+      rcases ra2 with ⟨hSA, _⟩ | ⟨_, ra2'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 haA
+      rcases rb1 with ⟨hSA, _⟩ | ⟨_, rb1'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 hbA
+      rcases rb2 with ⟨hSA, _⟩ | ⟨_, rb2'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 hbA
+      have ha_o := hA_claim _ haA hpa_eq ra1' ra2'
+      have hb_o : (bit ⟨q.1, hp⟩ g = true ∧ ownA (W (findWU l q.1 q.2.2.2.2.1)) ⟨q.1, hp⟩ ⟨q.2.1, hn⟩) ∨
+                  (bit ⟨q.1, hp⟩ g = false ∧ ownA (W (findWU l q.1 q.2.2.2.2.1)) ⟨q.2.1, hn⟩ ⟨q.1, hp⟩) := by
+        rcases rb1' with ⟨hpg, _, o1⟩ | ⟨hpg, _, o1⟩ <;> rcases rb2' with ⟨_, _, o2⟩ | ⟨_, _, o2⟩
+        · exact Or.inl ⟨hpg, hAg.2.2.2 _ _ _ _ _ o1 o2⟩
+        · have v1 := (hAg.2.1 _ _ _ o1).2.1; have v2 := (hAg.2.1 _ _ _ o2).2.2
+          rw [bit_W] at v1 v2; rw [hpb_eq, v2] at v1; cases polA (W (findWU l q.1 q.2.2.2.2.1)) <;> simp at v1
+        · have v1 := (hAg.2.1 _ _ _ o1).2.2; have v2 := (hAg.2.1 _ _ _ o2).2.1
+          rw [bit_W] at v1 v2; rw [hpb_eq, v2] at v1; cases polA (W (findWU l q.1 q.2.2.2.2.1)) <;> simp at v1
+        · exact Or.inr ⟨hpg, hAg.2.2.2 _ _ _ _ _ o2 o1⟩
+      rcases ha_o with ⟨hg1, oa⟩ | ⟨hg1, oa⟩ <;> rcases hb_o with ⟨hg2, ob⟩ | ⟨hg2, ob⟩
+      · exact hWne (hAg.2.2.1 _ _ _ _ oa ob)
+      · rw [hg1] at hg2; cases hg2
+      · rw [hg1] at hg2; cases hg2
+      · exact hWne (hAg.2.2.1 _ _ _ _ oa ob)
+    · intro hbNA
+      by_contra haNA
+      rcases ra1 with ⟨_, oa1⟩ | ⟨hA, _⟩
+      · rcases ra2 with ⟨_, oa2⟩ | ⟨hA, _⟩
+        · rcases rb1 with ⟨_, ob1⟩ | ⟨hA, _⟩
+          · rcases rb2 with ⟨_, ob2⟩ | ⟨hA, _⟩
+            · exact hWne (huniq0 _ _ _ _ (hrect0 _ _ _ _ _ oa1 oa2) (hrect0 _ _ _ _ _ ob1 ob2))
+            · exact hbNA hA
+          · exact hbNA hA
+        · exact haNA hA
+      · exact haNA hA
+def kwU1 (kwAt : Nat → KwD) (l : List Nat) (e0 e1 e2 : Nat) : Bool :=
+  let q0 := kwAt e0
+  bif Nat.beq q0.1 q0.2.2.2.2.2 && Nat.beq q0.2.1 q0.2.2.2.2.1 then
+    match kwPolU l q0, kwPolU l (kwAt e1), kwEdgeU l (kwAt e2) with
+    | some a, some b, some (a', b') => Nat.beq a a' && Nat.beq b b'
+    | _, _, _ => false
+  else
+    match kwEdgeU l q0, kwEdgeU l (kwAt e1), kwEdgeU l (kwAt e2) with
+    | some (a, b), some (b', c), some (c', a') => Nat.beq b b' && Nat.beq c c' && Nat.beq a a'
+    | _, _, _ => false
+theorem kwU1_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
+    (nd : (l.map W).Nodup) (size : l.length = k) (lt : ∀ x ∈ l, x < 2^64)
+    {e0 e1 e2 : Nat} (h0 : kwOK T (kwAt e0) = true) (h1 : kwOK T (kwAt e1) = true) (h2 : kwOK T (kwAt e2) = true)
+    (h : kwU1 kwAt l e0 e1 e2 = true) : Impossible true (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have lb := live_size run
+  have hcard : (l.map W).toFinset.card = k := by rw [List.toFinset_card_of_nodup nd, List.length_map, size]
+  have hk_cases : k' + 1 = k ∨ k' = k := by omega
+  rcases hk_cases with htight | heq
+  ·
+    obtain ⟨pol, own, H⟩ := kwTightU run (by omega)
+    have hKWS : KWSplitU (l.map W).toFinset (W T) := by
+      refine ⟨∅, zero, Finset.empty_subset _, ⟨fun _ => true, fun _ _ _ => False, ?_, ?_, ?_, ?_⟩,
+        pol, own, ?_, H.2.2.1, H.2.2.2, ?_⟩
+      · intro p n hp _; rw [bit_zero] at hp; cases hp
+      · intro _ _ _ h; exact False.elim h
+      · intro _ _ _ _ h; exact False.elim h
+      · intro _ _ _ _ _ h; exact False.elim h
+      · intro v p n ho; obtain ⟨hv, h1, h2⟩ := H.2.1 v p n ho; exact ⟨by simp [hv], h1, h2⟩
+      · intro p n hp hn; exact Or.inl (H.1 p n hp hn)
+    obtain ⟨A, g, hAS, ⟨polA, ownA, hAg⟩, pol0, own0, hval0, huniq0, hrect0, hcov0⟩ := hKWS
+    dsimp only [kwU1] at h
+    cases hsent : (Nat.beq (kwAt e0).1 (kwAt e0).2.2.2.2.2 && Nat.beq (kwAt e0).2.1 (kwAt e0).2.2.2.2.1)
+    · rw [hsent, Bool.cond_false] at h
+      cases r0 : kwEdgeU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some p0 =>
+      cases r1 : kwEdgeU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some p1 =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have d0 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h0 r0
+        have d1 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h1 r1
+        have d2 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1.1] at d1
+        rw [←Nat.eq_of_beq_eq_true h.1.2, ←Nat.eq_of_beq_eq_true h.2] at d2
+        tauto
+    · rw [hsent, Bool.cond_true] at h
+      cases r0 : kwPolU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some a =>
+      cases r1 : kwPolU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some b =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have ha := kwPolU_in_A hAS hAg hval0 hcov0 h0 r0
+        have hb := kwPolU_in_A hAS hAg hval0 hcov0 h1 r1
+        have de := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1, ←Nat.eq_of_beq_eq_true h.2] at de
+        tauto
+  · obtain ⟨A, g, hAS, ⟨polA, ownA, hAg⟩, pol0, own0, hval0, huniq0, hrect0, hcov0⟩ := kwSplitU_live run (by omega)
+    dsimp only [kwU1] at h
+    cases hsent : (Nat.beq (kwAt e0).1 (kwAt e0).2.2.2.2.2 && Nat.beq (kwAt e0).2.1 (kwAt e0).2.2.2.2.1)
+    · rw [hsent, Bool.cond_false] at h
+      cases r0 : kwEdgeU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some p0 =>
+      cases r1 : kwEdgeU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some p1 =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have d0 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h0 r0
+        have d1 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h1 r1
+        have d2 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1.1] at d1
+        rw [←Nat.eq_of_beq_eq_true h.1.2, ←Nat.eq_of_beq_eq_true h.2] at d2
+        tauto
+    · rw [hsent, Bool.cond_true] at h
+      cases r0 : kwPolU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some a =>
+      cases r1 : kwPolU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some b =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have ha := kwPolU_in_A hAS hAg hval0 hcov0 h0 r0
+        have hb := kwPolU_in_A hAS hAg hval0 hcov0 h1 r1
+        have de := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1, ←Nat.eq_of_beq_eq_true h.2] at de
+        tauto
 def hiM : Nat → Nat
   | 0 => 0x2222222222222222
   | 1 => 0x0c0c0c0c0c0c0c0c
@@ -1861,7 +3121,6 @@ theorem perm_sound {u T k} (l : List Nat) (hT : symOK T l = true) (s : List Nat)
     simp only [List.mem_toFinset, List.mem_map, Finset.mem_image, exists_exists_and_eq_and, hW]
   rw [this]
   exact r2
-
 abbrev StD := List Nat × List (List Nat)
 def picks : List Nat → List (Nat × List Nat)
   | [] => []
@@ -1904,7 +3163,6 @@ theorem pairs_ok {l : List Nat} {a b : Nat} (ha : a ∈ l) (hb : b ∈ l) (hab :
         · simp only [pairs,List.mem_append,List.mem_map]
           exact Or.inr ⟨p,hp,rfl⟩
         · exact ((List.Perm.swap x p.2.1 p.2.2).cons p.1).trans ((List.Perm.swap x p.1 _).trans (q.cons x))
-
 def mem1 (z : Nat) (l : List Nat) : Bool := l.any fun x => Nat.beq x z
 def beqL : List Nat → List Nat → Bool
   | [],[] => true
@@ -1938,7 +3196,6 @@ theorem kid_fin (rest : List Nat) (a b z : Nat) (ka kb : Bool) :
     ((kidN rest a b z ka kb).map W).toFinset = (kidW rest a b z ka kb).toFinset := by
   ext v
   cases ka <;> cases kb <;> simp [kidN,kidW,kept,mem_ins] <;> aesop
-
 def keeps : List (Bool × Bool) := [(true,true),(true,false),(false,true),(false,false)]
 def bl (b : Bool) : Nat := bif b then 1 else 0
 def span (f : Nat → Bool) : Nat → Nat → Bool
@@ -1951,24 +3208,24 @@ theorem span_ok {f : Nat → Bool} : ∀ {m lo : Nat}, span f m lo = true → �
     by_cases he : i = lo
     · subst he; exact h.1
     · exact span_ok h.2 i (by omega) (by omega)
+abbrev sp (f : Nat → Bool) (m lo : Nat) : Prop := ∀ j, lo ≤ j → j < lo + m → f j = true
 theorem range_split {P : Nat → Prop} {a b c : Nat}
     (h1 : ∀ i, a ≤ i → i < b → P i) (h2 : ∀ i, b ≤ i → i < c → P i) :
     ∀ i, a ≤ i → i < c → P i := fun i ha hc =>
   if h : i < b then h1 i ha h else h2 i (by omega) hc
-
 def mkCutF (u : Bool) (zAt : Nat → SliceD) (c : Nat × List (Nat × Nat × Nat)) : CutV :=
   let s := zAt c.1
   (s.1, s.2.1, c.2.length, mkPool u (initPool s.1 s.2.2) c.2)
-
 structure FTabs where
   nCuts : Nat
   cutAt : Nat → CutV
-  posRows : List Nat
+  posRows : List (Nat × Nat)
   nKws : Nat
   kwAt : Nat → KwD
+  nKcs : Nat
+  kcAt : Nat → List Nat
   nPerms : Nat
   permAt : Nat → List Nat
-
 def sortN (l : List Nat) : List Nat := l.foldr ins []
 theorem mem_sortN {v : Nat} {l : List Nat} : v ∈ sortN l ↔ v ∈ l := by
   induction l with
@@ -1977,53 +3234,113 @@ theorem mem_sortN {v : Nat} {l : List Nat} : v ∈ sortN l ↔ v ∈ l := by
     change v ∈ ins x (sortN xs) ↔ _
     rw [mem_ins,ih]
     simp
-
+inductive BTree (α : Type) where
+  | l (vs : List α)
+  | n (a b : BTree α)
+abbrev TL {α : Type} (vs : List α) : BTree α := BTree.l vs
+abbrev TN {α : Type} (a b : BTree α) : BTree α := BTree.n a b
+def BTree.go {α : Type} : BTree α → Nat → List α
+  | .l vs, _ => vs
+  | .n a b, k => bif Nat.beq (k % 2) 0 then a.go (k / 2) else b.go (k / 2)
+def BTree.get {α : Type} (d : α) (t : BTree α) (i : Nat) : α :=
+  (t.go (i / 8)).getD (i % 8) d
+def kcCheck (u : Bool) (k : Nat) (kwAt : Nat → KwD) (kd : List Nat) : List Nat → Bool
+  | [e0, e1, e2] => Nat.beq kd.length k && (bif u then kwU1 kwAt kd e0 e1 e2 else kwK3 kwAt kd e0 e1 e2)
+  | [e0, e1, e2, e3, e4, e5] => !u && Nat.beq (Nat.add kd.length 1) k && kwK4 kwAt kd e0 e1 e2 e3 e4 e5
+  | _ => false
 def hintOK (u : Bool) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
     (rest : List Nat) (a b z : Nat) (ka kb : Bool) (i : Nat) : Bool :=
   bif Nat.blt i 2000 then
     Nat.blt i t.nCuts && cutEval u k rest a b z ka kb (t.cutAt i)
   else bif Nat.blt i 10000 then
     let j := i - 2000
-    !u && Nat.blt j t.nKws && Nat.beq (kidN rest a b z ka kb).length (k+1) && kwList (kidN rest a b z ka kb) (t.kwAt j)
+    let kd := kidN rest a b z ka kb
+    Nat.blt j t.nKws && Nat.beq kd.length (k+1) && (bif u then kwListU kd (t.kwAt j) else kwList kd (t.kwAt j))
+  else bif Nat.blt i 30000 then
+    let j := i - 10000
+    let kd := kidN rest a b z ka kb
+    Nat.blt j t.nKcs && kcCheck u k t.kwAt kd (t.kcAt j)
   else
-    let code := i - 10000
-    let pi := code % 64
-    let nj := code / 64
-    Nat.blt pi t.nPerms && Nat.blt nj nextN && beqL (sortN ((kidN rest a b z ka kb).map (permN (t.permAt pi)))) (nextAt nj)
-
-def kidOK (u : Bool) (T : Nat) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
-    (rest : List Nat) (hints : List Nat) (a b z : Nat) (kk : Bool × Bool) : Bool :=
-  Nat.blt k (Nat.add (Nat.add rest.length (Nat.add (bl kk.1) (bl kk.2))) 0) ||
-  hints.any (hintOK u k nextN nextAt t rest a b z kk.1 kk.2) ||
-  sepAuto u T t.posRows rest a b z kk.1 kk.2
-
-def opsOf (u : Bool) : List Nat := bif u then [0,1,2,3] else [0,1]
-def pairOK (u : Bool) (T : Nat) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs) (s : List Nat)
-    (p : Nat × Nat × List Nat) (hints : List Nat) : Bool :=
-  (opsOf u).all fun o =>
-    let z := nb o p.1 p.2.1
-    mem1 z s || Nat.beq z 0 || Nat.beq z full ||
-      keeps.all (kidOK u T k nextN nextAt t p.2.2 hints p.1 p.2.1 z)
-def allZip (f : Nat × Nat × List Nat → List Nat → Bool) : List (Nat × Nat × List Nat) → List (List Nat) → Bool
-  | [],_ => true
-  | p::ps,[] => f p [] && allZip f ps []
-  | p::ps,h::hs => f p h && allZip f ps hs
-theorem allZip_ok {f ps hs} (h : allZip f ps hs = true) : ∀ p ∈ ps, ∃ x, f p x = true := by
-  induction ps generalizing hs with
+    let code := i - 30000
+    let pi := code % t.nPerms
+    let nj := code / t.nPerms
+    Nat.blt pi t.nPerms && Nat.blt nj nextN &&
+      let pl := t.permAt pi
+      let kd := kidN rest a b z ka kb
+      beqL (bif pl.isEmpty then kd else sortN (kd.map (permN pl))) (nextAt nj)
+def unpackW (swAt : Nat → Nat) : Nat → Nat → List Nat → List Nat
+  | 0, _, acc => acc
+  | n + 1, x, acc =>
+    let v := x % 4096
+    bif Nat.beq v 0 then acc else swAt (v - 1) :: unpackW swAt n (x / 4096) acc
+def getW (swAt : Nat → Nat) (p : Nat × Nat) : List Nat :=
+  unpackW swAt 5 p.1 (unpackW swAt 5 p.2 [])
+def unpackSh1 : Nat → Nat → List Nat
+  | 0, _ => []
+  | n + 1, x =>
+    let v := x % 4096
+    bif Nat.beq v 0 then [] else (v - 1) :: unpackSh1 n (x / 4096)
+def takeSh : List Nat → List Nat × List Nat
+  | [] => ([], [])
+  | w :: ws =>
+    let h := unpackSh1 5 w
+    bif w.testBit 60 then
+      let r := takeSh ws
+      (h ++ r.1, r.2)
+    else (h, ws)
+def unpackSp : List Nat → List (Nat × Nat × Nat)
+  | [] => []
+  | w :: ws =>
+    let v0 := w % 1073741824
+    let v1 := (w / 1073741824) % 1073741824
+    let h0 := v0 / 2048
+    let h1 := v1 / 2048
+    let rest := unpackSp ws
+    let r1 := bif Nat.beq h1 0 then rest else (v1 % 64, (v1 / 64) % 32, h1 - 1) :: rest
+    bif Nat.beq h0 0 then r1 else (v0 % 64, (v0 / 64) % 32, h0 - 1) :: r1
+def splitIdx (idx : Nat) : List (Nat × Nat × Nat) → List (Nat × Nat) × List (Nat × Nat × Nat)
+  | [] => ([], [])
+  | (p, cid, h) :: xs =>
+    bif Nat.beq p idx then
+      let r := splitIdx idx xs
+      ((cid, h) :: r.1, r.2)
+    else ([], (p, cid, h) :: xs)
+def allPairsIdx (f : Nat × Nat × List Nat → List (Nat × Nat) → Bool) :
+    Nat → List (Nat × Nat × List Nat) → List (Nat × Nat × Nat) → Bool
+  | _, [], _ => true
+  | idx, p :: ps, sp =>
+    let r := splitIdx idx sp
+    f p r.1 && allPairsIdx f (idx + 1) ps r.2
+theorem allPairsIdx_ok {f idx ps sp} (h : allPairsIdx f idx ps sp = true) :
+    ∀ p ∈ ps, ∃ hs, f p hs = true := by
+  induction ps generalizing idx sp with
   | nil => intro p hp; cases hp
   | cons q ps ih =>
     intro p hp
-    cases hs with
-    | nil =>
-      simp only [allZip,Bool.and_eq_true] at h
-      rcases List.mem_cons.mp hp with rfl | hp
-      · exact ⟨_,h.1⟩
-      · exact ih h.2 p hp
-    | cons x hs =>
-      simp only [allZip,Bool.and_eq_true] at h
-      rcases List.mem_cons.mp hp with rfl | hp
-      · exact ⟨_,h.1⟩
-      · exact ih h.2 p hp
+    simp only [allPairsIdx, Bool.and_eq_true] at h
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ⟨_, h.1⟩
+    · exact ih h.2 p hp
+def keepsIdx : List (Bool × Bool × Nat) := [(true,true,0),(true,false,1),(false,true,2),(false,false,3)]
+def kidOK (u : Bool) (k rlen : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
+    (pCuts : List PCutV) (pRest : List (Nat × Nat × Nat)) (rest : List Nat) (hints : List (Nat × Nat))
+    (a b z oBase : Nat) (kk : Bool × Bool × Nat) : Bool :=
+  Nat.blt k (Nat.add rlen (Nat.add (bl kk.1) (bl kk.2.1))) ||
+  hints.any (fun ch => (Nat.beq ch.1 0 || Nat.beq ch.1 (Nat.add oBase kk.2.2)) &&
+    hintOK u k nextN nextAt t rest a b z kk.1 kk.2.1 ch.2) ||
+  pCuts.any (pCutEval u k z kk.1 kk.2.1) ||
+  pRest.any (fun r => sepFast u r.2.1 r.2.2 a b z kk.1 kk.2.1)
+def opsOf (u : Bool) : List Nat := bif u then [0,1,2,3] else [0,1]
+def pairOK (u : Bool) (T : Nat) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
+    (shCuts : List CutV) (s : List Nat) (p : Nat × Nat × List Nat) (hints : List (Nat × Nat)) : Bool :=
+  let rlen := p.2.2.length
+  let pRest := sepPair u T t.posRows p.2.2
+  let pCuts := prepCuts u shCuts p.2.2 p.1 p.2.1
+  (opsOf u).all fun o =>
+    let z := nb o p.1 p.2.1
+    mem1 z s || Nat.beq z 0 || Nat.beq z full ||
+      let oBase := Nat.add (Nat.mul o 4) 1
+      keepsIdx.all (kidOK u k rlen nextN nextAt t pCuts pRest p.2.2 hints p.1 p.2.1 z oBase)
 def asc : List Nat → Bool
   | [] => true
   | [x] => Nat.blt x (2^64)
@@ -2056,24 +3373,24 @@ theorem asc_nodup {l : List Nat} (h : asc l = true) : l.Nodup ∧ (l.map W).Nodu
   refine nd.map_on ?_
   intro x hx y hy e
   exact W_inj (h2 x hx) (h2 y hy) e
-
 def stOKF (u : Bool) (T : Nat) (t : FTabs) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat)
-    (s : List Nat) (hs : List (List Nat)) : Bool :=
-  asc s && !(mem1 T s) && allZip (pairOK u T k nextN nextAt t s) (pairs s) hs
-
+    (s : List Nat) (hs : List Nat) : Bool :=
+  let sh := takeSh hs
+  let shCuts := (sh.1.filter (fun i => Nat.blt i t.nCuts)).map t.cutAt
+  asc s && !(mem1 T s) && allPairsIdx (pairOK u T k nextN nextAt t shCuts s) 0 (pairs s) (unpackSp sh.2)
 abbrev FTabsP (u : Bool) (R : List Nat) (T : Nat) (t : FTabs) : Prop :=
   (∀ i < t.nCuts, CutP u R T (t.cutAt i)) ∧
   t.posRows.all (posOK T) = true ∧
   (∀ i < t.nKws, kwOK T (t.kwAt i) = true) ∧
+  (∀ i < t.nKcs, (t.kcAt i).all (fun e => Nat.blt e t.nKws) = true) ∧
   (∀ i < t.nPerms, symOK T (t.permAt i) = true)
 theorem FTabsP.c {u R T t} (h : FTabsP u R T t) : ∀ i < t.nCuts, CutP u R T (t.cutAt i) := h.1
 theorem FTabsP.s {u R T t} (h : FTabsP u R T t) : t.posRows.all (posOK T) = true := h.2.1
 theorem FTabsP.k {u R T t} (h : FTabsP u R T t) : ∀ i < t.nKws, kwOK T (t.kwAt i) = true := h.2.2.1
-theorem FTabsP.p {u R T t} (h : FTabsP u R T t) : ∀ i < t.nPerms, symOK T (t.permAt i) = true := h.2.2.2
-
+theorem FTabsP.kc {u R T t} (h : FTabsP u R T t) : ∀ i < t.nKcs, (t.kcAt i).all (fun e => Nat.blt e t.nKws) = true := h.2.2.2.1
+theorem FTabsP.p {u R T t} (h : FTabsP u R T t) : ∀ i < t.nPerms, symOK T (t.permAt i) = true := h.2.2.2.2
 def LevelNF (u : Bool) (T k n : Nat) (stAt : Nat → List Nat) : Prop :=
   ∀ j < n, Impossible u (W T) k ((stAt j).map W).toFinset
-
 theorem cutsGoodF {u R T nZ nC} {zAt : Nat → SliceD} {cAt : Nat → Nat × List (Nat × Nat × Nat)}
     (hZ : ∀ i < nZ, SliceN u R T (zAt i))
     (hC : span (fun i => Nat.blt (cAt i).1 nZ) nC 0 = true) :
@@ -2089,7 +3406,6 @@ theorem cutsGoodF {u R T nZ nC} {zAt : Nat → SliceD} {cAt : Nat → Nat × Lis
   obtain ⟨bank,b1,b2⟩ := mkPool_ok (cAt i).2 (Reach.start (u:=u) (roots:=roots.map observe)) ps
   refine ⟨f,roots,bank,dom,nc,?_,b2,lo⟩
   simpa [mkCutF] using b1
-
 theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht : FTabsP u R T t)
     (hn : LevelNF u T k nextN nextAt)
     (h : stOKF u T t k nextN nextAt s hs = true) : Impossible u (W T) (k+1) (s.map W).toFinset := by
@@ -2128,8 +3444,7 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
       · exact Bool.noConfusion h
     · rfl
   obtain ⟨p,hp,perm,ho⟩ := pairs_ok ham hcm hac
-  obtain ⟨x,hx⟩ := allZip_ok hz p hp
-
+  obtain ⟨x,hx⟩ := allPairsIdx_ok hz p hp
   have core : ∀ (o : Nat) (ja jb : Bool), allowed u o → W (nb o p.1 p.2.1) = bin d (W a) (W c) →
       (p.2.2.length + (bl ja + bl jb) ≤ k) →
       Impossible u (W T) k (kidW p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).toFinset := by
@@ -2153,7 +3468,14 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
       apply hprop.2
       rw [←hW,Nat.eq_of_beq_eq_true hf]
       exact W_full
-    have hk := List.all_eq_true.mp hf (ja,jb) (by cases ja <;> cases jb <;> simp [keeps])
+    have hki : ∃ ki, (ja, jb, ki) ∈ keepsIdx := by
+      cases ja <;> cases jb
+      · exact ⟨3, by simp [keepsIdx]⟩
+      · exact ⟨2, by simp [keepsIdx]⟩
+      · exact ⟨1, by simp [keepsIdx]⟩
+      · exact ⟨0, by simp [keepsIdx]⟩
+    obtain ⟨ki, hkim⟩ := hki
+    have hk := List.all_eq_true.mp hf (ja, jb, ki) hkim
     simp only [kidOK,Bool.or_eq_true] at hk
     have ndp : ((p.1::p.2.1::p.2.2).map W).Nodup := (perm.map W).nodup_iff.mpr ndW
     simp only [List.map_cons,List.nodup_cons,List.mem_cons,not_or] at ndp
@@ -2162,7 +3484,7 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
       have n2 : W p.1 ∉ kept jb (W p.2.1) (p.2.2.map W) := by
         cases jb
         · exact ndp.1.2
-        · simp only [kept,if_true,List.mem_cons,not_or]
+        · simp only [kept,ite_true,List.mem_cons,not_or]
           exact ndp.1
       refine List.nodup_cons.mpr ⟨?_,kept_nd ja _ _ n1 n2⟩
       intro hm
@@ -2175,12 +3497,15 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
           · rw [h]; simp
           · simp [h]
       exact (perm.map W).mem_iff.mp sub
-    rcases hk with (hk | hk) | hk
+    rcases hk with ((hk | hk) | hk) | hk
     · exfalso
       rw [Nat.blt_eq] at hk
-      have : k < p.2.2.length + (bl ja + bl jb) + 0 := hk
+      have : k < p.2.2.length + (bl ja + bl jb) := hk
       omega
-    · obtain ⟨i,_,hi⟩ := List.any_eq_true.mp hk
+    · obtain ⟨ch,_,hch⟩ := List.any_eq_true.mp hk
+      have hi := (Bool.and_eq_true _ _ |>.mp hch).2
+      let i := ch.2
+      change hintOK u k nextN nextAt t p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb i = true at hi
       unfold hintOK at hi
       have sub : ∀ x ∈ kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb, x < 2^64 := by
         intro x hx
@@ -2191,7 +3516,7 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
           · exact Or.inl hx
           · right
             rw [pm]
-            cases ja <;> cases jb <;> simp only [cond_true,cond_false,mem_ins] at hx <;> tauto
+            cases ja <;> cases jb <;> simp only [Bool.cond_true,Bool.cond_false,mem_ins] at hx <;> tauto
         rcases hx' with rfl | hx'
         · have l1 : p.1 < 2^64 := lt _ ((pm _).mpr (Or.inl rfl))
           have l2 : p.2.1 < 2^64 := lt _ ((pm _).mpr (Or.inr (Or.inl rfl)))
@@ -2200,49 +3525,108 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
           cases Nat.beq o 0 <;> cases Nat.beq o 1 <;> cases Nat.beq o 2 <;>
             first | exact la | exact Nat.or_lt_two_pow l1 l2 | exact Nat.xor_lt_two_pow l1 la | exact Nat.xor_lt_two_pow l2 la
         · exact lt x hx'
+      have nd' : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).Nodup := by
+        apply List.dedup_eq_self.mp
+        apply (List.dedup_sublist _).eq_of_length
+        have c1 : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).toFinset.card = (kidW p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).length := by
+          rw [kid_fin,List.toFinset_card_of_nodup nk]
+        rw [List.card_toFinset] at c1
+        rw [c1,List.length_map]
+        have il : ∀ (z : Nat) (l : List Nat), (ins z l).length = l.length + 1 := by
+          intro z l
+          induction l with
+          | nil => rfl
+          | cons x xs ih =>
+            unfold ins
+            cases Nat.ble z x
+            · rw [Bool.cond_false,List.length_cons,ih,List.length_cons]
+            · rfl
+        unfold kidN kidW
+        cases ja <;> cases jb <;> simp [kept,il]
       cases h1 : Nat.blt i 2000
-      · rw [h1,cond_false] at hi
+      · rw [h1,Bool.cond_false] at hi
         cases h2 : Nat.blt i 10000
-        · rw [h2,cond_false] at hi
+        · rw [h2,Bool.cond_false] at hi
+          cases h3 : Nat.blt i 30000
+          · rw [h3,Bool.cond_false] at hi
+            simp only [Bool.and_eq_true, Nat.blt_eq] at hi
+            obtain ⟨⟨hpi, hnj⟩, he⟩ := hi
+            rw [←kid_fin]
+            cases hpl : (t.permAt ((i - 30000) % t.nPerms)).isEmpty
+            · rw [hpl, Bool.cond_false] at he
+              apply perm_sound (t.permAt ((i - 30000) % t.nPerms)) (ht.p _ hpi)
+              have : (((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map (permN (t.permAt ((i - 30000) % t.nPerms)))).map W).toFinset = ((nextAt ((i - 30000) / t.nPerms)).map W).toFinset := by
+                rw [←beqL_ok he]
+                ext v
+                simp only [List.mem_toFinset,List.mem_map,mem_sortN]
+              rw [this]
+              exact hn _ hnj
+            · rw [hpl, Bool.cond_true] at he
+              rw [beqL_ok he]
+              exact hn _ hnj
+          · rw [h3,Bool.cond_true] at hi
+            simp only [Bool.and_eq_true, Nat.blt_eq] at hi
+            obtain ⟨hlt_kc, hkc⟩ := hi
+            have hall := List.all_eq_true.mp (ht.kc _ hlt_kc)
+            rw [←kid_fin]
+            cases hkl : t.kcAt (i - 10000) with
+            | nil => rw [hkl] at hkc; cases hkc
+            | cons e0 l1 =>
+              cases l1 with
+              | nil => rw [hkl] at hkc; cases hkc
+              | cons e1 l2 =>
+                cases l2 with
+                | nil => rw [hkl] at hkc; cases hkc
+                | cons e2 l3 =>
+                  cases l3 with
+                  | nil =>
+                    rw [hkl] at hkc hall
+                    simp only [kcCheck, Bool.and_eq_true] at hkc
+                    have sz := Nat.eq_of_beq_eq_true hkc.1
+                    have he0 := ht.k e0 (Nat.blt_eq.mp (hall e0 (by simp)))
+                    have he1 := ht.k e1 (Nat.blt_eq.mp (hall e1 (by simp)))
+                    have he2 := ht.k e2 (Nat.blt_eq.mp (hall e2 (by simp)))
+                    cases u
+                    · exact kwK3_sound nd' sz sub he0 he1 he2 hkc.2
+                    · exact kwU1_sound nd' sz sub he0 he1 he2 hkc.2
+                  | cons e3 l4 =>
+                    cases l4 with
+                    | nil => rw [hkl] at hkc; cases hkc
+                    | cons e4 l5 =>
+                      cases l5 with
+                      | nil => rw [hkl] at hkc; cases hkc
+                      | cons e5 l6 =>
+                        cases l6 with
+                        | nil =>
+                          rw [hkl] at hkc hall
+                          simp only [kcCheck, Bool.and_eq_true, Bool.not_eq_true'] at hkc
+                          obtain ⟨⟨hu, hlen⟩, hk4⟩ := hkc
+                          have sz := Nat.eq_of_beq_eq_true hlen
+                          have he0 := ht.k e0 (Nat.blt_eq.mp (hall e0 (by simp)))
+                          have he1 := ht.k e1 (Nat.blt_eq.mp (hall e1 (by simp)))
+                          have he2 := ht.k e2 (Nat.blt_eq.mp (hall e2 (by simp)))
+                          have he3 := ht.k e3 (Nat.blt_eq.mp (hall e3 (by simp)))
+                          have he4 := ht.k e4 (Nat.blt_eq.mp (hall e4 (by simp)))
+                          have he5 := ht.k e5 (Nat.blt_eq.mp (hall e5 (by simp)))
+                          subst hu
+                          exact kwK4_sound nd' sz sub he0 he1 he2 he3 he4 he5 hk4
+                        | cons _ _ => rw [hkl] at hkc; cases hkc
+        · rw [h2,Bool.cond_true] at hi
           simp only [Bool.and_eq_true, Nat.blt_eq] at hi
-          obtain ⟨⟨hpi, hnj⟩, he⟩ := hi
-          rw [←kid_fin]
-          apply perm_sound (t.permAt ((i - 10000) % 64)) (ht.p _ hpi)
-          have : (((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map (permN (t.permAt ((i - 10000) % 64)))).map W).toFinset = ((nextAt ((i - 10000) / 64)).map W).toFinset := by
-            rw [←beqL_ok he]
-            ext v
-            simp only [List.mem_toFinset,List.mem_map,mem_sortN]
-          rw [this]
-          exact hn _ hnj
-        · rw [h2,cond_true] at hi
-          simp only [Bool.and_eq_true, Bool.not_eq_true', Nat.blt_eq] at hi
-          obtain ⟨⟨⟨hu, hlt_kw⟩, hlen⟩, hkw⟩ := hi
+          obtain ⟨⟨hlt_kw, hlen⟩, hkw⟩ := hi
           rw [←kid_fin]
           have sz := Nat.eq_of_beq_eq_true hlen
-          have nd' : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).Nodup := by
-            apply List.dedup_eq_self.mp
-            apply (List.dedup_sublist _).eq_of_length
-            have c1 : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).toFinset.card = (kidW p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).length := by
-              rw [kid_fin,List.toFinset_card_of_nodup nk]
-            rw [List.card_toFinset] at c1
-            rw [c1,List.length_map]
-            have il : ∀ (z : Nat) (l : List Nat), (ins z l).length = l.length + 1 := by
-              intro z l
-              induction l with
-              | nil => rfl
-              | cons x xs ih =>
-                unfold ins
-                cases Nat.ble z x
-                · rw [cond_false,List.length_cons,ih,List.length_cons]
-                · rfl
-            unfold kidN kidW
-            cases ja <;> cases jb <;> simp [kept,il]
-          subst hu
-          exact kw_sound nd' sz sub (t.kwAt (i - 2000)) (ht.k _ hlt_kw) hkw
-      · rw [h1,cond_true] at hi
+          cases u
+          · exact kw_sound nd' sz sub (t.kwAt (i - 2000)) (ht.k _ hlt_kw) hkw
+          · exact kwU0_sound nd' sz sub (t.kwAt (i - 2000)) (ht.k _ hlt_kw) hkw
+      · rw [h1,Bool.cond_true] at hi
         simp only [Bool.and_eq_true, Nat.blt_eq] at hi
         exact cut_sound (ht.c _ hi.1) (opk ho4) nk hi.2
-    · exact sepAuto_sound b.lt ht.s hk
+    · obtain ⟨c, hc, hce⟩ := pCutEval_sound hk
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc
+      have hlt : i < t.nCuts := Nat.blt_eq.mp (List.mem_filter.mp hi).2
+      exact cut_sound (ht.c i hlt) (opk ho4) nk hce
+    · exact sepFast_sound b.lt ht.s hk
   have rp : (((s.map W).erase (W a)).erase (W c)).Perm (p.2.2.map W) := by
     have e : (W a :: W c :: p.2.2.map W).Perm (s.map W) := by
       rcases ho with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
@@ -2278,14 +3662,12 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
       cases ka <;> cases kb <;> simp [kept,rp.mem_iff] <;> tauto
     rw [e]
     exact r
-
-theorem levelStepF {u R T E t k nextN nextAt curN} {curSt : Nat → List Nat} {curH : Nat → List (List Nat)}
+theorem levelStepF {u R T E t k nextN nextAt curN} {curSt : Nat → List Nat} {curH : Nat → List Nat}
     (hB : baseOK T R E = true) (ht : FTabsP u R T t)
     (hI : LevelNF u T k nextN nextAt)
     (h : ∀ j, 0 ≤ j → j < curN → stOKF u T t k nextN nextAt (curSt j) (curH j) = true) :
     LevelNF u T (k+1) curN curSt :=
   fun j hj => stStepF hB ht hI (h j (Nat.zero_le j) hj)
-
 theorem lowSearchF {u R T E K curN} {curSt : Nat → List Nat} (hB : baseOK T R E = true)
     (hI : LevelNF u T K curN curSt) (h0 : 0 < curN) (heq : beqL (curSt 0) (R.map xN) = true) :
     LowN u R T (K+1) := by
@@ -2294,378 +3676,38 @@ theorem lowSearchF {u R T E K curN} {curSt : Nat → List Nat} (hB : baseOK T R 
   rw [beqL_ok heq] at h
   simpa only [rootsW,List.map_map,Function.comp_def] using h
 
-
-def sw0 : Nat := 0xaaaaaaaaaaaaaaaa
-def sw1 : Nat := 0xcccccccccccccccc
-def sw2 : Nat := 0xf0f0f0f0f0f0f0f0
-def sw3 : Nat := 0xff00ff00ff00ff00
-def sw4 : Nat := 0x4c4ccccc4c4ccccc
-def sw5 : Nat := 0xffff0000ffff0000
-def sw6 : Nat := 0x4400ff004400ff00
-def sw7 : Nat := 0xc888c888c888c888
-def sw8 : Nat := 0x4444444444444444
-def sw9 : Nat := 0x8888888888888888
-def sw10 : Nat := 0x4c4c4c4c4c4c4c4c
-def sw11 : Nat := 0xa0a0a0a0a0a0a0a0
-def sw12 : Nat := 0x8800880088008800
-def sw13 : Nat := 0x4444cccc4444cccc
-def sw14 : Nat := 0xcc00cc00cc00cc00
-def sw15 : Nat := 0x4400440044004400
-def sw16 : Nat := 0x8888cccc8888cccc
-def sw17 : Nat := 0xeeaaeeaaeeaaeeaa
-def sw18 : Nat := 0xa0aaaaa0a0aaaaa
-def sw19 : Nat := 0xfcfcfcfcfcfcfcfc
-def sw20 : Nat := 0xffccffccffccffcc
-def sw21 : Nat := 0xfff0fff0fff0fff0
-def sw22 : Nat := 0xfe00fe00fe00fe
-def sw23 : Nat := 0xffaaffaaffaaffaa
-def sw24 : Nat := 0xfefefefefefefefe
-def sw25 : Nat := 0xee00ee00ee00ee
-def sw26 : Nat := 0xeeeeeeeeeeeeeeee
-def sw27 : Nat := 0x7070707070707070
-def sw28 : Nat := 0x7700770077007700
-def sw29 : Nat := 0xe0e0e0e0e0e0e0e0
-def sw30 : Nat := 0xee00ee00ee00ee00
-def sw31 : Nat := 0x2222222222222222
-def sw32 : Nat := 0xffaaaaaaffaaaaaa
-def sw33 : Nat := 0xffffffff00000000
-def sw34 : Nat := 0x3232222232322222
-def sw35 : Nat := 0xfafaaaaafafaaaaa
-def sw36 : Nat := 0x3232323222222222
-def sw37 : Nat := 0xfafafafaaaaaaaaa
-def sw38 : Nat := 0xc8c8c8c8aaaaaaaa
-def sw39 : Nat := 0xf0e0e0e0f0e0e0e0
-def sw40 : Nat := 0x5500550055005500
-def sw41 : Nat := 0x1111ffff00000000
-def sw42 : Nat := 0x1100ff001100ff00
-def sw43 : Nat := 0xeeee0000eeee0000
-def sw44 : Nat := 0x1010101010101010
-def sw45 : Nat := 0xee00ff00ee00ff00
-def sw46 : Nat := 0xee00ee0000000000
-def sw47 : Nat := 0x11001100ff00ff00
-def sw48 : Nat := 0xff000000ff000000
-def sw49 : Nat := 0xff00ff0000000000
-def sw50 : Nat := 0xee00ee00ff00ff00
-def sw51 : Nat := 0xfcfcccccfcfccccc
-def sw52 : Nat := 0xfefeeeeefefeeeee
-def sw53 : Nat := 0xe0eeeee0e0eeeee
-def sw54 : Nat := 0xfcfcfcfccccccccc
-def sw55 : Nat := 0xfefefefeeeeeeeee
-def sw56 : Nat := 0xeeeeee00eeeeee
-def sw57 : Nat := 0xf2f22222f2f22222
-def sw58 : Nat := 0xf2f2f2f222222222
-def sw59 : Nat := 0xe0e0c0c0e0e0c0c0
-def sw60 : Nat := 0xeeeecccceeeecccc
-def sw61 : Nat := 0x5050505050505050
-def sw62 : Nat := 0xbbbbaaaabbbbaaaa
-def sw63 : Nat := 0xeecceecceecceecc
-def sw64 : Nat := 0xbbaabbaaaaaaaaaa
-def sw65 : Nat := 0x3300330033003300
-def sw66 : Nat := 0x5454444454544444
-def sw67 : Nat := 0x5454545444444444
-def sw68 : Nat := 0x3322332222222222
-def sw69 : Nat := 0x1100110011001100
-def sw70 : Nat := 0xf0f00000f0f00000
-def sw71 : Nat := 0xf0f0f0f000000000
-def sw72 : Nat := 0xdd00dd00dd00dd00
-def sw73 : Nat := 0xecececececececec
-def sw74 : Nat := 0x5555ffff00000000
-def sw75 : Nat := 0x5500ff005500ff00
-def sw76 : Nat := 0x3030303030303030
-def sw77 : Nat := 0xaaaa0000aaaa0000
-def sw78 : Nat := 0xdcdcdcdcdcdcdcdc
-def sw79 : Nat := 0xaa00ff00aa00ff00
-def sw80 : Nat := 0x5555000055550000
-def sw81 : Nat := 0x50f050f050f050f0
-def sw82 : Nat := 0x55005500ff00ff00
-def sw83 : Nat := 0xaa00aa00aa00aa00
-def sw84 : Nat := 0xddccddccddccddcc
-def sw85 : Nat := 0x5500550000000000
-def sw86 : Nat := 0xaa00aa00ff00ff00
-def sw87 : Nat := 0xbabababababababa
-def sw88 : Nat := 0xcc00ff00cc00ff00
-def sw89 : Nat := 0xbbaabbaabbaabbaa
-def sw90 : Nat := 0x3300330000000000
-def sw91 : Nat := 0xcc00cc00ff00ff00
-def sw92 : Nat := 0xffaaffaaaaaaaaaa
-def sw93 : Nat := 0xffccffcccccccccc
-def sw94 : Nat := 0xeee0eae0eee0eae0
-def sw95 : Nat := 0xf000a000f000a000
-def sw96 : Nat := 0xfff0f0f0ff000000
-def sw97 : Nat := 0xfafafafa00000000
-def sw98 : Nat := 0xf8f8f8f888888888
-def sw99 : Nat := 0xff00ff00ff000000
-def sw100 : Nat := 0xff88ff88ff888888
-def sw101 : Nat := 0xff888888ff888888
-def sw102 : Nat := 0xff88ff8888888888
-def sw103 : Nat := 0xff00aa00ff00aa00
-def sw104 : Nat := 0xfefefafaeeee0000
-def sw105 : Nat := 0xf0f0e0e0f0f0e0e0
-def sw106 : Nat := 0xfafaeaea00000000
-def sw107 : Nat := 0xff00ee00ff00ee00
-def sw108 : Nat := 0xf0f0f0f0e0e0e0e0
-def sw109 : Nat := 0xff00ff00ee00ee00
-def sw110 : Nat := 0xf0e0f0e0f0e0f0e0
-def sw111 : Nat := 0xeee0eee0eee0eee0
-def sw112 : Nat := 0xffffeaeaffff0000
-def sw113 : Nat := 0xfe00fe00ee00ee00
-def sw114 : Nat := 0xfaaaaaaafaaaaaaa
-def sw115 : Nat := 0xfff0faf0fff0faf0
-def sw116 : Nat := 0xffffaaaaffff0000
-def sw117 : Nat := 0xffffffffeeee0000
-def sw118 : Nat := 0xfe00ee00fe00ee00
-def sw119 : Nat := 0xfefe0000eeee0000
-def sw120 : Nat := 0xfefe0000fefe0000
-def sw121 : Nat := 0xf0e0f0e0e0e0e0e0
-def sw122 : Nat := 0xffccccccffcccccc
-def sw123 : Nat := 0xfff00000fff00000
-def sw124 : Nat := 0xfffaaaaafffaaaaa
-def sw125 : Nat := 0xfffcccccfffccccc
-def sw126 : Nat := 0xf0f0f0f0f0f00000
-def sw127 : Nat := 0xfefefefecccccccc
-def sw128 : Nat := 0xfefecccccccccccc
-def sw129 : Nat := 0xfffffafaffff0000
-def sw130 : Nat := 0xfff0aaa0fff00000
-def sw131 : Nat := 0xeac0eac0eac0eac0
-def sw132 : Nat := 0xfffaaaaafff00000
-def sw133 : Nat := 0xeaeaeaeaeaea0000
-def sw134 : Nat := 0xff00ff00cc00cc00
-def sw135 : Nat := 0xeeeceeeceeeceeec
-def sw136 : Nat := 0xffffffffffff0000
-def sw137 : Nat := 0xfff0f0f0fff00000
-def sw138 : Nat := 0xffff8888ffff8888
-def sw139 : Nat := 0xfff08880fff08880
-def sw140 : Nat := 0xfff0fff000000000
-def sw141 : Nat := 0xfafafafa88888888
-def sw142 : Nat := 0xff88ff88ff88ff88
-def sw143 : Nat := 0xfff0fff088808880
-def sw144 : Nat := 0xfafafafafafafafa
-def sw145 : Nat := 0xf8f88888f8f88888
-def sw146 : Nat := 0xf8888888f8888888
-def sw147 : Nat := 0xf888f88888888888
-def sw148 : Nat := 0xf8f8f8f8f8f88888
-def sw149 : Nat := 0xfff88888fff88888
-def sw150 : Nat := 0xfff8fff888888888
-def sw151 : Nat := 0xffffaaaaffffaaaa
-def sw152 : Nat := 0xffffffffaaaaaaaa
-def sw153 : Nat := 0xffffccccffffcccc
-def sw154 : Nat := 0xffffffffcccccccc
-def sw155 : Nat := 0xfafafafac8c8c8c8
-def sw156 : Nat := 0xfafa0000fafa0000
-def sw157 : Nat := 0xfafaeaeafafaeaea
-def sw158 : Nat := 0xffffeeeeffffeeee
-def sw159 : Nat := 0xffffeeee00000000
-def sw160 : Nat := 0xffffffffeeeeeeee
-def sw161 : Nat := 0xfafafafaeaeaeaea
-def sw162 : Nat := 0xf000f000f000f000
-def sw163 : Nat := 0xeaeaeaea00000000
-def sw164 : Nat := 0xfafafafafafa0000
-def sw165 : Nat := 0xfaf0aa00faf0aa00
-def sw166 : Nat := 0xfaf0faf0aa00aa00
-def sw167 : Nat := 0xfcfc0000fcfc0000
-def sw168 : Nat := 0xaa88aa88aa88aa88
-def sw169 : Nat := 0xffe0ffe0ffe0ffe0
-def sw170 : Nat := 0xfe00fe00fe00fe00
-def sw171 : Nat := 0xfefefefe00000000
-def sw172 : Nat := 0xfefef0f0eeee0000
-def sw173 : Nat := 0xffee0000ffee0000
-def sw174 : Nat := 0xffeeffee00000000
-def sw175 : Nat := 0xffeeeeeeffeeeeee
-def sw176 : Nat := 0xffeeffeeeeeeeeee
-def sw177 : Nat := 0xfcccccccfccccccc
-def sw178 : Nat := 0xfeeeeeeefeeeeeee
-def sw179 : Nat := 0xfaaafaaaaaaaaaaa
-def sw180 : Nat := 0xfcccfccccccccccc
-def sw181 : Nat := 0xfeeefeeeeeeeeeee
-def sw182 : Nat := 0xfafafafafafaaaaa
-def sw183 : Nat := 0xfcfcfcfcfcfccccc
-def sw184 : Nat := 0xfefefefefefeeeee
-def sw185 : Nat := 0xc8c88888c8c88888
-def sw186 : Nat := 0xc8c8c8c888888888
-def sw187 : Nat := 0xeaeaeaeaaaaaaaaa
-def sw188 : Nat := 0xecececec00000000
-def sw189 : Nat := 0xffffffffecec0000
-def sw190 : Nat := 0xfefefcfceeeecccc
-def sw191 : Nat := 0xecececececec0000
-def sw192 : Nat := 0xeaeac0c0eaeac0c0
-def sw193 : Nat := 0xffffffffaaaa0000
-def sw194 : Nat := 0xfafafafaaaaa0000
-def sw195 : Nat := 0xeaeaeaeaeaeaeaea
-def sw196 : Nat := 0xffa0ffa0ffa0ffa0
-def sw197 : Nat := 0xffffffffcccc0000
-def sw198 : Nat := 0xfff0fff0aaa00000
-def sw199 : Nat := 0xc0c0c0c0c0c0c0c0
-def sw200 : Nat := 0xeecccccceecccccc
-def sw201 : Nat := 0xe0c0c0c0e0c0c0c0
-def sw202 : Nat := 0xeac0c0c0eac0c0c0
-def sw203 : Nat := 0xeeeeaaaaeeeeaaaa
-def sw204 : Nat := 0xececececa0a0a0a0
-def sw205 : Nat := 0xeeeeeeeeaaaaaaaa
-def sw206 : Nat := 0xfefefcfcaaaa0000
-def sw207 : Nat := 0xfffafff0aaaa0000
-def sw208 : Nat := 0xfefeccccfefecccc
-def sw209 : Nat := 0xf0f0a0a0f0f0a0a0
-def sw210 : Nat := 0xffeeccccffeecccc
-def sw211 : Nat := 0xe0e0a0a0e0e0a0a0
-def sw212 : Nat := 0xfafafafac8c80000
-def sw213 : Nat := 0xfefefafacccc0000
-def sw214 : Nat := 0xe0e0e0e0a0a0a0a0
-def sw215 : Nat := 0xfcf0eca0fcf0eca0
-def sw216 : Nat := 0xffffc8c8ffff0000
-def sw217 : Nat := 0xff00fa00ff000000
-def sw218 : Nat := 0xfefefefefefecccc
-def sw219 : Nat := 0xfaf0faf0faf0faf0
-def sw220 : Nat := 0xffaa0000ffaa0000
-def sw221 : Nat := 0xff00cc00ff00cc00
-def sw222 : Nat := 0xe0e0e0e0c0c0c0c0
-def sw223 : Nat := 0xeeeeeeeecccccccc
-def sw224 : Nat := 0xee00ee00cc00cc00
-def sw225 : Nat := 0xffffffffeecc0000
-def sw226 : Nat := 0xfefceeccfefceecc
-def sw227 : Nat := 0xfefcfefceecceecc
-def sw228 : Nat := 0xeecceecceecc0000
-def sw229 : Nat := 0xffc0ffc0ffc0ffc0
-def sw230 : Nat := 0xfcfcfcfc00000000
-def sw231 : Nat := 0xffccffcc00000000
-def sw232 : Nat := 0xeecceecccccccccc
-def sw233 : Nat := 0xeaeaeaeac0c0c0c0
-def sw234 : Nat := 0xeeaaeeaacc00cc00
-def sw235 : Nat := 0xffc0c0c0ffc0c0c0
-def sw236 : Nat := 0xfaf0eac0faf0eac0
-def sw237 : Nat := 0xfaf0faf0eac0eac0
-def sw238 : Nat := 0xfaf0faf0faf0aa00
-def sw239 : Nat := 0xee00ee00aa00aa00
-def sw240 : Nat := 0xff00ff00aa00aa00
-def sw241 : Nat := 0xfcf0fcf0eca0eca0
-def sw242 : Nat := 0xf0f0f0f0a0a0a0a0
-def sw243 : Nat := 0xffaaffaa00000000
-def sw244 : Nat := 0xea00ea00ea00ea00
-def sw245 : Nat := 0xffffffffeaea0000
-def sw246 : Nat := 0xff00ea00ff00ea00
-def sw247 : Nat := 0xffffeaea00000000
-def sw248 : Nat := 0xffffffffeaeaeaea
-def sw249 : Nat := 0xfefefafaeeeeaaaa
-def sw250 : Nat := 0xfff0fff0ccc00000
-def sw251 : Nat := 0xeaeaeaeaeaeac0c0
-def sw252 : Nat := 0xfffcfff0cccc0000
-def sw253 : Nat := 0xfefeaaaafefeaaaa
-def sw254 : Nat := 0xffeeaaaaffeeaaaa
-def sw255 : Nat := 0xfefefefeaaaaaaaa
-def sw256 : Nat := 0xf0f0c0c0f0f0c0c0
-def sw257 : Nat := 0xfefefefefefeaaaa
-def sw258 : Nat := 0xffffffffeeaa0000
-def sw259 : Nat := 0xfefaeeaafefaeeaa
-def sw260 : Nat := 0xfefafefaeeaaeeaa
-def sw261 : Nat := 0xeeaaeeaaeeaa0000
-def sw262 : Nat := 0xeeaaeeaaeeaacc00
-def sw263 : Nat := 0xfcf0fcf0fcf0cc00
-def sw264 : Nat := 0xf0f0f0f0c0c0c0c0
-def sw265 : Nat := 0xaaa0aaa0aaa0aaa0
-def sw266 : Nat := 0xffaaaaaa00000000
-def sw267 : Nat := 0xfffffffffff00000
-def sw268 : Nat := 0xfff0fff0fff00000
-def sw269 : Nat := 0xf0c0c0c0f0c0c0c0
-def sw270 : Nat := 0xffccffccffcccccc
-def sw271 : Nat := 0xffaaffaaffaaaaaa
-def sw272 : Nat := 0xfff0fff0fff0f0f0
-def sw273 : Nat := 0xfff0fff0fff0ff00
-def sw274 : Nat := 0xeecceecceecccccc
-def sw275 : Nat := 0xffffaaa0ffff0000
-def sw276 : Nat := 0xeeaaeeaaeeaaaaaa
-def sw277 : Nat := 0xfaaafaaafaaaaaaa
-def sw278 : Nat := 0xfcccfcccfccccccc
-def sw279 : Nat := 0xfecceeccfecceecc
-def sw280 : Nat := 0xfeaaeeaafeaaeeaa
-def sw281 : Nat := 0xfff0ff00f0f00000
-def sw282 : Nat := 0xfeccfecceecceecc
-def sw283 : Nat := 0xfffafafaffaaaaaa
-def sw284 : Nat := 0xfeaafeaaeeaaeeaa
-def sw285 : Nat := 0xfffcfcfcffcccccc
-def sw286 : Nat := 0xffffffff88888888
-def sw287 : Nat := 0xf0000000f0000000
-def sw288 : Nat := 0xf000f00000000000
-def sw289 : Nat := 0xe000e000e000e000
-def sw290 : Nat := 0xe0e00000e0e00000
-def sw291 : Nat := 0xe0e0e0e000000000
-def sw292 : Nat := 0xffeeffeeffeeffee
-def sw293 : Nat := 0xeeeee0e0eeeee0e0
-def sw294 : Nat := 0xeeeeee00eeeeee00
-def sw295 : Nat := 0xeeeeeeeeee00ee00
-def sw296 : Nat := 0xffffa0a0ffffa0a0
-def sw297 : Nat := 0xffffffffa0a0a0a0
-def sw298 : Nat := 0xec00ec00ec00ec00
-def sw299 : Nat := 0xecec0000ecec0000
-def sw300 : Nat := 0xffffececffffecec
-def sw301 : Nat := 0xffffffffecececec
-def sw302 : Nat := 0xffff000000000000
-def sw303 : Nat := 0xeccceccceccceccc
-def sw304 : Nat := 0xfafaf0f0fafaf0f0
-def sw305 : Nat := 0xffaaff00ffaaff00
-def sw306 : Nat := 0xcccc0000cccc0000
-def sw307 : Nat := 0xececccccececcccc
-def sw308 : Nat := 0xff00a000ff00a000
-def sw309 : Nat := 0xececececcccccccc
-def sw310 : Nat := 0xa0a0a0a000000000
-def sw311 : Nat := 0xcccccccc00000000
-def sw312 : Nat := 0xeca0eca0eca0eca0
-def sw313 : Nat := 0xececa0a0ececa0a0
-def sw314 : Nat := 0xffa0a0a0ffa0a0a0
-def sw315 : Nat := 0xfafaf0f0aaaa0000
-def sw316 : Nat := 0xffa0ffa0a0a0a0a0
-def sw317 : Nat := 0xfafac8c8fafac8c8
-def sw318 : Nat := 0xfcfcececfcfcecec
-def sw319 : Nat := 0xc8c8c8c800000000
-def sw320 : Nat := 0xffffaa00ffffaa00
-def sw321 : Nat := 0xffffffffaa00aa00
-def sw322 : Nat := 0xe0c0e0c0e0c0e0c0
-def sw323 : Nat := 0xffffeeccffffeecc
-def sw324 : Nat := 0xffffffffeecceecc
-def sw325 : Nat := 0xfafafafaf0f0f0f0
-def sw326 : Nat := 0xffaaffaaff00ff00
-def sw327 : Nat := 0xaa00aa0000000000
-def sw328 : Nat := 0xfcfcfcfca8a8a8a8
-def sw329 : Nat := 0xffaaffaacc88cc88
-def sw330 : Nat := 0xfcfcfcfcecececec
-def sw331 : Nat := 0xffccffcceecceecc
-def sw332 : Nat := 0xffaaffaaffaa0000
-def sw333 : Nat := 0xffffeaeaffffeaea
-def sw334 : Nat := 0xfcfcf0f0cccc0000
-def sw335 : Nat := 0xffc0ffc0c0c0c0c0
-def sw336 : Nat := 0xfcfcfcfcfcfc0000
-def sw337 : Nat := 0xe0a0e0a0e0a0e0a0
-def sw338 : Nat := 0xffffeeaaffffeeaa
-def sw339 : Nat := 0xffffffffeeaaeeaa
-def sw340 : Nat := 0xfcf0cc00fcf0cc00
-def sw341 : Nat := 0xfcf0fcf0cc00cc00
-def sw342 : Nat := 0xffaaffaaeeaaeeaa
-def sw343 : Nat := 0xffccffccffcc0000
-def sw344 : Nat := 0xaa00aa00aa000000
-def sw345 : Nat := 0xcc00cc00cc000000
-def sw346 : Nat := 0xf000f000f0000000
-def sw347 : Nat := 0xfa00aa00fa00aa00
-def sw348 : Nat := 0xa8a88888a8a88888
-def sw349 : Nat := 0xfc00cc00fc00cc00
-def sw350 : Nat := 0xeeeeececeeeeecec
-def sw351 : Nat := 0xf0a0a0a0f0a0a0a0
-def sw352 : Nat := 0xfa00fa00aa00aa00
-def sw353 : Nat := 0xa8a8a8a888888888
-def sw354 : Nat := 0xfc00fc00cc00cc00
-def sw355 : Nat := 0xeeeeeecceeeeeecc
-def sw356 : Nat := 0xcc00cc0000000000
-def sw357 : Nat := 0xcc88cc8888888888
-def sw358 : Nat := 0xf0a0f0a0a0a0a0a0
-def sw359 : Nat := 0xeeaaeeaaaaaaaaaa
-def sw360 : Nat := 0xf0c0f0c0c0c0c0c0
-def sw361 : Nat := 0xeeeeeeeeeecceecc
-def sw362 : Nat := 0xfffff0f0fffff0f0
-def sw363 : Nat := 0xffffff00ffffff00
-def sw364 : Nat := 0xffffffffff00ff00
-def sw365 : Nat := 0xa000a000a000a000
-def sw366 : Nat := 0xa0a00000a0a00000
-def sw367 : Nat := 0xa8a8a8a8a8a8a8a8
-def sw368 : Nat := 0xaaaaa0a0aaaaa0a0
-def sw369 : Nat := 0xaaaaaa00aaaaaa00
-def sw370 : Nat := 0xaaaaaaaaaa00aa00
+noncomputable def swT : BTree Nat := TN (TN (TN (TN (TN (
+  TL [0xaaaaaaaaaaaaaaaa,0xcccccccccccccccc,0xf0f0f0f0f0f0f0f0,0xff00ff00ff00ff00,0x8888888888888888,0xcc00cc00cc00cc00,0xffff0000ffff0000,0x4400440044004400]) (
+  TL [0xffccccccffcccccc,0xfcccccccfccccccc,0xfaaafaaaaaaaaaaa,0xfcccfccccccccccc,0xf0f0f0f0f0f00000,0xfcfcfcfcfcfccccc,0xc8c88888c8c88888,0xfe00ee00fe00ee00])) (TN (
+  TL [0xffaaffaaaaaaaaaa,0xffccffcccccccccc,0xa0a0a0a0a0a0a0a0,0xeee0eae0eee0eae0,0xf000a000f000a000,0xeeee0000eeee0000,0xff888888ff888888,0xff88ff8888888888]) (
+  TL [0xececececa0a0a0a0,0xfafaf0f0aaaa0000,0xffa0ffa0a0a0a0a0,0xfafac8c8fafac8c8,0xfcfcececfcfcecec,0xc8c8c8c800000000,0xffffaa00ffffaa00,0xfafafafaf0f0f0f0]))) (TN (TN (
+  TL [0x3300330033003300,0xfefefefeeeeeeeee,0x3232323222222222,0x5454545444444444,0x3322332222222222,0x5050505050505050,0x5500550055005500,0x1010101010101010]) (
+  TL [0xf0f0a0a0f0f0a0a0,0xf0f0f0f0a0a0a0a0,0xff00ff00aa00aa00,0xf0f0c0c0f0f0c0c0,0xfcfcfcfc00000000,0xf0f0f0f0c0c0c0c0,0xe000e000e000e000,0xe0e00000e0e00000])) (TN (
+  TL [0xfff0f0f0ff000000,0xfafafafa88888888,0xf8f88888f8f88888,0xf8f8f8f888888888,0xfff88888fff88888,0xfff8fff888888888,0xffffaaaaffffaaaa,0xffffffffaaaaaaaa]) (
+  TL [0xffffff00ffffff00,0xffffffffff00ff00,0xa000a000a000a000,0xa0a00000a0a00000,0xa0a0a0a000000000,0xcccccccc00000000,0xaa00aa0000000000,0xffffffffcccc0000])))) (TN (TN (TN (
+  TL [0xe0e0e0e0e0e0e0e0,0x2222222222222222,0xf0e0e0e0f0e0e0e0,0xffaaaaaaffaaaaaa,0xffffffff00000000,0x1111ffff00000000,0xee00ee00ee00ee00,0xff000000ff000000]) (
+  TL [0xfefefafacccc0000,0xffffc8c8ffff0000,0xfaf0faf0faf0faf0,0xffaa0000ffaa0000,0xc0c0c0c0c0c0c0c0,0xea00ea00ea00ea00,0xffffffffeaea0000,0xff00ea00ff00ea00])) (TN (
+  TL [0xf0e0f0e0f0e0f0e0,0xeee0eee0eee0eee0,0xffffeaeaffff0000,0xfe00fe00ee00ee00,0xfaaaaaaafaaaaaaa,0xfff0faf0fff0faf0,0xffffaaaaffff0000,0xffffffffeeee0000]) (
+  TL [0xfcfcf0f0cccc0000,0xcccc0000cccc0000,0xfcfcfcfcfcfc0000,0xfcf0cc00fcf0cc00,0xfafafafafafaaaaa,0xfff0fff0fff0ff00,0xffccffccffcccccc,0xa8a88888a8a88888]))) (TN (TN (
+  TL [0x3030303030303030,0xaaaa0000aaaa0000,0xdcdcdcdcdcdcdcdc,0xaa00ff00aa00ff00,0x5555000055550000,0x50f050f050f050f0,0x55005500ff00ff00,0xaa00aa00aa00aa00]) (
+  TL [0xeeeeee00eeeeee00,0xffeeffeeeeeeeeee,0xeeeeeeeeee00ee00,0xffa0ffa0ffa0ffa0,0xffffa0a0ffffa0a0,0xffffffffa0a0a0a0,0xffffececffffecec,0xffffffffecececec])) (
+  TL [0xfafafafaeaeaeaea,0xf000f000f000f000,0xfefefefecccccccc,0xeaeaeaea00000000,0xfffffafaffff0000,0xfafafafafafa0000,0xfaf0aa00faf0aa00,0xfaf0faf0aa00aa00])))) (TN (TN (TN (TN (
+  TL [0x8888cccc8888cccc,0xeeaaeeaaeeaaeeaa,0x4444444444444444,0xfcfcfcfcfcfcfcfc,0xffccffccffccffcc,0xfff0fff0fff0fff0,0xffaaffaaffaaffaa,0xeeeeeeeeeeeeeeee]) (
+  TL [0xc8c8c8c888888888,0xeaeaeaeaaaaaaaaa,0xf0e0f0e0e0e0e0e0,0xff00ff00ff000000,0xfafafafaaaaa0000,0xeaeaeaeaeaeaeaea,0xffffffffaaaa0000,0xfff0fff0aaa00000])) (TN (
+  TL [0xfafafafa00000000,0xff00aa00ff00aa00,0xfefefafaeeee0000,0xf0f0e0e0f0f0e0e0,0xfafaeaea00000000,0xff00ee00ff00ee00,0xf0f0f0f0e0e0e0e0,0xff00ff00ee00ee00]) (
+  TL [0xeecceecccccccccc,0xeaeaeaeac0c0c0c0,0xfcfcfcfca8a8a8a8,0xfcfcfcfcecececec,0xffaaffaaffaa0000,0xe0e0a0a0e0e0a0a0,0xffffeaeaffffeaea,0xffffffffeaeaeaea]))) (TN (TN (
+  TL [0x1100110011001100,0xf0f00000f0f00000,0xf0f0f0f000000000,0xff00ff0000000000,0xdd00dd00dd00dd00,0xecececececececec,0x5555ffff00000000,0x5500ff005500ff00]) (
+  TL [0xe0e0e0e000000000,0xfefefefefefefefe,0xee00ee0000000000,0xffeeffeeffeeffee,0xf0000000f0000000,0xf000f00000000000,0xfefeeeeefefeeeee,0xeeeee0e0eeeee0e0])) (TN (
+  TL [0xffffccccffffcccc,0xffffffffcccccccc,0xfafafafac8c8c8c8,0xfafafafafafafafa,0xfafaeaeafafaeaea,0xffffeeeeffffeeee,0xffffeeee00000000,0xffffffffeeeeeeee]) (
+  TL [0xa8a8a8a8a8a8a8a8,0xaaaaa0a0aaaaa0a0,0xaaaaaa00aaaaaa00,0xaaaaaaaaaa00aa00])))) (TN (TN (TN (
+  TL [0xfafaaaaafafaaaaa,0xfcfcccccfcfccccc,0xe0eeeee0e0eeeee,0xfafafafaaaaaaaaa,0xfcfcfcfccccccccc,0xeeeeee00eeeeee,0xf2f2f2f222222222,0xeecceecceecceecc]) (
+  TL [0xffffeaea00000000,0xeaeaeaeaeaeac0c0,0xaaa0aaa0aaa0aaa0,0xffaaaaaa00000000,0xfff0fff0fff00000,0xf0c0c0c0f0c0c0c0,0xffff8888ffff8888,0xffffffff88888888])) (TN (
+  TL [0xfefe0000eeee0000,0xfff0aaa0fff00000,0xeac0eac0eac0eac0,0xeaeaeaeaeaea0000,0xeeeceeeceeeceeec,0xffffffffffff0000,0xfff00000fff00000,0xfff0f0f0fff00000]) (
+  TL [0xeeeeececeeeeecec,0xfa00fa00aa00aa00,0xf0a0a0a0f0a0a0a0,0xa8a8a8a888888888,0xeeeeeecceeeeeecc,0xf0c0f0c0c0c0c0c0,0xeeeeeeeeeecceecc,0xfffff0f0fffff0f0]))) (TN (TN (
+  TL [0xddccddccddccddcc,0x5500550000000000,0xaa00aa00ff00ff00,0xbabababababababa,0xcc00ff00cc00ff00,0xbbaabbaabbaabbaa,0x3300330000000000,0xcc00cc00ff00ff00]) (
+  TL [0xffff000000000000,0xeccceccceccceccc,0xfafaf0f0fafaf0f0,0xffaaff00ffaaff00,0xececccccececcccc,0xececececcccccccc,0xeaeac0c0eaeac0c0,0xeeeeaaaaeeeeaaaa])) (
+  TL [0xaa88aa88aa88aa88,0xff00ff00cc00cc00,0xffe0ffe0ffe0ffe0,0xfe00fe00fe00fe00,0xfefe0000fefe0000,0xfefefefe00000000,0xffee0000ffee0000,0xffeeffee00000000]))))
+noncomputable def swAt (i : Nat) : Nat := swT.get 0 i
 
 def s10_T : Nat := 0xe8e8e8e8e8e8e8e8
 def s10_R : List Nat := [0, 1, 2]
@@ -2674,30 +3716,32 @@ theorem s10_B : baseOK s10_T s10_R s10_E = true := by decide +kernel
 def s10_zAt : Nat → SliceD
   | _ => (0,0,[])
 theorem s10_Y : ∀ i < 0, SliceN true s10_R s10_T (s10_zAt i) := by omega
-def s10_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
-def s10_cutAt (i : Nat) : CutV := mkCutF true s10_zAt (s10_cAt i)
-def s10_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s10_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
+noncomputable def s10_cutAt (i : Nat) : CutV := mkCutF true s10_zAt (s10_cAt i)
+noncomputable def s10_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s10_kcAt (_ : Nat) : List Nat := []
 def s10_permAt (_ : Nat) : List Nat := []
-def s10_t : FTabs := ⟨0, s10_cutAt, [3,5,6], 0, s10_kwAt, 0, s10_permAt⟩
+noncomputable def s10_t : FTabs := ⟨0, s10_cutAt, [(3,8),(5,32),(6,64)], 0, s10_kwAt, 0, s10_kcAt, 0, s10_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s10_W : FTabsP true s10_R s10_T s10_t :=
   ⟨cutsGoodF s10_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s10_T (s10_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s10_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s10_T (s10_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s10_st2 (_ : Nat) : List Nat := []
 theorem s10_I2 : LevelNF true s10_T 2 0 s10_st2 := by intro j hj; omega
-noncomputable def s10_st3 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2]
-  | _ => []
-noncomputable def s10_h3 : Nat → List (List Nat)
-  | 0 => [[],[],[]]
-  | _ => []
+noncomputable def s10_stT3 : BTree (Nat × Nat) := 
+  TL [(50339841,0)]
+noncomputable def s10_st3 (i : Nat) : List Nat := getW swAt (s10_stT3.get (0,0) i)
+noncomputable def s10_hT3 : BTree (List Nat) := 
+  TL [[]]
+noncomputable def s10_h3 (i : Nat) : List Nat := s10_hT3.get [] i
 noncomputable def s10_chk3 (j : Nat) : Bool := stOKF true s10_T s10_t 2 0 s10_st2 (s10_st3 j) (s10_h3 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s10_C3 : ∀ j, 0 ≤ j → j < 1 → s10_chk3 j = true := span_ok (by decide +kernel : span s10_chk3 1 0 = true)
+theorem s10_C3 : sp s10_chk3 1 0 := span_ok (by decide +kernel)
 theorem s10_I3 : LevelNF true s10_T 3 1 s10_st3 := levelStepF s10_B s10_W s10_I2 s10_C3
 theorem s10_L : LowN true s10_R s10_T 4 := lowSearchF s10_B s10_I3 (by omega) (by decide +kernel)
 
@@ -2712,32 +3756,34 @@ def s9_zAt : Nat → SliceD
 theorem s9_Y : ∀ i < 1, SliceN true s9_R s9_T (s9_zAt i) := by
   intro i hi; interval_cases i
   · exact s9_S0
-def s9_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | _ => (0,[])
-def s9_cutAt (i : Nat) : CutV := mkCutF true s9_zAt (s9_cAt i)
-def s9_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s9_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s9_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s9_cT.get (0,[]) i
+noncomputable def s9_cutAt (i : Nat) : CutV := mkCutF true s9_zAt (s9_cAt i)
+noncomputable def s9_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s9_kcAt (_ : Nat) : List Nat := []
 def s9_permAt (_ : Nat) : List Nat := []
-def s9_t : FTabs := ⟨1, s9_cutAt, [3,5,11,13,14], 0, s9_kwAt, 0, s9_permAt⟩
+noncomputable def s9_t : FTabs := ⟨1, s9_cutAt, [(3,8),(5,32),(14,16384),(11,2048),(13,8192)], 0, s9_kwAt, 0, s9_kcAt, 0, s9_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s9_W : FTabsP true s9_R s9_T s9_t :=
   ⟨cutsGoodF s9_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s9_T (s9_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s9_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s9_T (s9_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s9_st3 (_ : Nat) : List Nat := []
 theorem s9_I3 : LevelNF true s9_T 3 0 s9_st3 := by intro j hj; omega
-noncomputable def s9_st4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s9_h4 : Nat → List (List Nat)
-  | 0 => [[],[],[0],[],[0],[0]]
-  | _ => []
+noncomputable def s9_stT4 : BTree (Nat × Nat) := 
+  TL [(0x4003002001,0)]
+noncomputable def s9_st4 (i : Nat) : List Nat := getW swAt (s9_stT4.get (0,0) i)
+noncomputable def s9_hT4 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s9_h4 (i : Nat) : List Nat := s9_hT4.get [] i
 noncomputable def s9_chk4 (j : Nat) : Bool := stOKF true s9_T s9_t 3 0 s9_st3 (s9_st4 j) (s9_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s9_C4 : ∀ j, 0 ≤ j → j < 1 → s9_chk4 j = true := span_ok (by decide +kernel : span s9_chk4 1 0 = true)
+theorem s9_C4 : sp s9_chk4 1 0 := span_ok (by decide +kernel)
 theorem s9_I4 : LevelNF true s9_T 4 1 s9_st4 := levelStepF s9_B s9_W s9_I3 s9_C4
 theorem s9_L : LowN true s9_R s9_T 5 := lowSearchF s9_B s9_I4 (by omega) (by decide +kernel)
 
@@ -2747,14 +3793,14 @@ def s17_E : List (Nat × Nat × Nat) := [(0,10,11),(1,9,11),(2,9,13),(3,3,11),(4
 theorem s17_B : baseOK s17_T s17_R s17_E = true := by decide +kernel
 theorem s17_S0 : SliceN true s17_R s17_T (0xcccccccccccccccc,5,[0, 3, 4, 2]) := mkSlice (w:=2) s17_B s9_B s9_L (by decide +kernel)
 theorem s17_S1 : SliceN true s17_R s17_T (0xc0c0c0c0c0c0c0c0,4,[0, 3, 4]) := mkSlice (w:=6) s17_B s10_B s10_L (by decide +kernel)
-theorem s17_S2 : SliceN true s17_R s17_T (0xffff0000ffff0000,5,[0, 1, 2, 3]) := mkSlice (w:=16) s17_B s9_B s9_L (by decide +kernel)
-theorem s17_S3 : SliceN true s17_R s17_T (0xff00ff00ff00ff00,5,[0, 1, 2, 4]) := mkSlice (w:=8) s17_B s9_B s9_L (by decide +kernel)
+theorem s17_S2 : SliceN true s17_R s17_T (0xff00ff00ff00ff00,5,[0, 1, 2, 4]) := mkSlice (w:=8) s17_B s9_B s9_L (by decide +kernel)
+theorem s17_S3 : SliceN true s17_R s17_T (0xffff0000ffff0000,5,[0, 1, 2, 3]) := mkSlice (w:=16) s17_B s9_B s9_L (by decide +kernel)
 theorem s17_S4 : SliceN true s17_R s17_T (0xff000000ff000000,4,[0, 1, 2]) := mkSlice (w:=24) s17_B s10_B s10_L (by decide +kernel)
 def s17_zAt : Nat → SliceD
   | 0 => (0xcccccccccccccccc,5,[0,3,4,2])
   | 1 => (0xc0c0c0c0c0c0c0c0,4,[0,3,4])
-  | 2 => (0xffff0000ffff0000,5,[0,1,2,3])
-  | 3 => (0xff00ff00ff00ff00,5,[0,1,2,4])
+  | 2 => (0xff00ff00ff00ff00,5,[0,1,2,4])
+  | 3 => (0xffff0000ffff0000,5,[0,1,2,3])
   | 4 => (0xff000000ff000000,4,[0,1,2])
   | _ => (0,0,[])
 theorem s17_Y : ∀ i < 5, SliceN true s17_R s17_T (s17_zAt i) := by
@@ -2764,15 +3810,16 @@ theorem s17_Y : ∀ i < 5, SliceN true s17_R s17_T (s17_zAt i) := by
   · exact s17_S2
   · exact s17_S3
   · exact s17_S4
-def s17_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | 1 => (1,[])
-  | 2 => (2,[])
-  | 3 => (3,[])
-  | 4 => (4,[])
-  | _ => (0,[])
-def s17_cutAt (i : Nat) : CutV := mkCutF true s17_zAt (s17_cAt i)
-def s17_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s17_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[]),(1,[]),(2,[]),(3,[]),(4,[])]
+noncomputable def s17_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s17_cT.get (0,[]) i
+noncomputable def s17_cutAt (i : Nat) : CutV := mkCutF true s17_zAt (s17_cAt i)
+noncomputable def s17_kwT : BTree KwD := 
+  TL [(30,3,22,11,14,19),(13,26,9,30,12,27),(11,28,10,29,9,30),(30,9,28,11,26,13),(13,22,12,23,5,30),(19,28,18,29,17,30),(19,14,18,15,3,30),(30,5,22,13,14,21)]
+noncomputable def s17_kwAt (i : Nat) : KwD := s17_kwT.get (0,0,0,0,0,0) i
+noncomputable def s17_kcT : BTree (List Nat) := 
+  TL [[1,2,3]]
+noncomputable def s17_kcAt (i : Nat) : List Nat := s17_kcT.get [] i
 def s17_permAt : Nat → List Nat
   | 0 => []
   | 1 => [3]
@@ -2783,85 +3830,49 @@ def s17_permAt : Nat → List Nat
   | 6 => [1,2,3,1,2]
   | 7 => [1,2,3,1,2,1]
   | _ => []
-def s17_t : FTabs := ⟨5, s17_cutAt, [11,13,15,19,21,23,27,29,30], 0, s17_kwAt, 8, s17_permAt⟩
+noncomputable def s17_t : FTabs := ⟨5, s17_cutAt, [(13,8192),(11,2048),(19,524288),(30,0x40000000),(21,2097152),(15,32768),(27,0x8000000)], 8, s17_kwAt, 1, s17_kcAt, 8, s17_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s17_W : FTabsP true s17_R s17_T s17_t :=
   ⟨cutsGoodF s17_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s17_T (s17_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s17_T (s17_kwAt j)) 8 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s17_kcAt j).all (fun e => Nat.blt e 8)) 1 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s17_T (s17_permAt j)) 8 0 = true) i (Nat.zero_le i) hi⟩
-def s17_st3 (_ : Nat) : List Nat := []
-theorem s17_I3 : LevelNF true s17_T 3 0 s17_st3 := by intro j hj; omega
-noncomputable def s17_st4 : Nat → List Nat
-  | 0 => [sw4,sw0,sw2,sw3,sw5]
-  | 1 => [sw6,sw0,sw1,sw2,sw5]
-  | 2 => [sw0,sw7,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s17_h4 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[],[],[],[],[],[]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[]]
-  | 2 => [[],[],[],[],[],[],[],[],[],[]]
-  | _ => []
-noncomputable def s17_chk4 (j : Nat) : Bool := stOKF true s17_T s17_t 3 0 s17_st3 (s17_st4 j) (s17_h4 j)
+def s17_st4 (_ : Nat) : List Nat := []
+theorem s17_I4 : LevelNF true s17_T 4 0 s17_st4 := by intro j hj; omega
+noncomputable def s17_stT5 : BTree (Nat × Nat) := 
+  TL [(0x4003006001005,7),(0x4003002001008,7),(0x4003002001009,7),(0x400300a002001,7)]
+noncomputable def s17_st5 (i : Nat) : List Nat := getW swAt (s17_stT5.get (0,0) i)
+noncomputable def s17_hT5 : BTree (List Nat) := 
+  TL [[8195],[],[2,4101122],[0x4001002003,0xfa442c03eb909]]
+noncomputable def s17_h5 (i : Nat) : List Nat := s17_hT5.get [] i
+noncomputable def s17_chk5 (j : Nat) : Bool := stOKF true s17_T s17_t 4 0 s17_st4 (s17_st5 j) (s17_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s17_C4 : ∀ j, 0 ≤ j → j < 3 → s17_chk4 j = true := span_ok (by decide +kernel : span s17_chk4 3 0 = true)
-theorem s17_I4 : LevelNF true s17_T 4 3 s17_st4 := levelStepF s17_B s17_W s17_I3 s17_C4
-noncomputable def s17_st5 : Nat → List Nat
-  | 0 => [sw8,sw9,sw0,sw2,sw3,sw5]
-  | 1 => [sw10,sw11,sw0,sw2,sw3,sw5]
-  | 2 => [sw10,sw0,sw2,sw3,sw5]
-  | 3 => [sw12,sw0,sw1,sw2,sw3,sw5]
-  | 4 => [sw13,sw0,sw1,sw2,sw3,sw5]
-  | 5 => [sw9,sw0,sw14,sw2,sw3,sw5]
-  | 6 => [sw15,sw0,sw1,sw2,sw3,sw5]
-  | 7 => [sw16,sw0,sw1,sw2,sw3,sw5]
-  | 8 => [sw0,sw1,sw17,sw2,sw3,sw5]
-  | 9 => [sw18,sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s17_h5 : Nat → List (List Nat)
-  | 0 => [[0],[],[],[],[],[],[1],[],[],[],[],[],[],[],[]]
-  | 1 => [[0],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 2 => [[],[],[],[],[],[],[],[],[],[]]
-  | 3 => [[],[],[1,10003],[],[2,10007],[],[],[],[],[],[],[],[],[],[]]
-  | 4 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 5 => [[],[3],[1],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 6 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 7 => [[],[],[1,10071],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 8 => [[],[],[],[],[],[3],[],[],[],[10130,1],[0],[10133,2],[],[],[]]
-  | 9 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | _ => []
-noncomputable def s17_chk5 (j : Nat) : Bool := stOKF true s17_T s17_t 4 3 s17_st4 (s17_st5 j) (s17_h5 j)
+theorem s17_C5 : sp s17_chk5 4 0 := span_ok (by decide +kernel)
+theorem s17_I5 : LevelNF true s17_T 5 4 s17_st5 := levelStepF s17_B s17_W s17_I4 s17_C5
+noncomputable def s17_stT6 : BTree (Nat × Nat) := 
+  TL [(0x4003002001005,7),(0x400300200100b,7),(0x4003002006001,7)]
+noncomputable def s17_st6 (i : Nat) : List Nat := getW swAt (s17_stT6.get (0,0) i)
+noncomputable def s17_hT6 : BTree (List Nat) := 
+  TL [[0x4003002001,0xfa2e0803e8801,0xfaa30c1388c02,0xfa601003eb3c3,0xea6232803e8b85,61444299],[0x4003001002,0xea7230c03e8801,0xea743103aa3bc3,0xfa20143aa43c4],[0x5002003001,0xea9260003ea880,0xea72e0003ec280,0xea6a20c3a98881]]
+noncomputable def s17_h6 (i : Nat) : List Nat := s17_hT6.get [] i
+noncomputable def s17_chk6 (j : Nat) : Bool := stOKF true s17_T s17_t 5 4 s17_st5 (s17_st6 j) (s17_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s17_C5 : ∀ j, 0 ≤ j → j < 10 → s17_chk5 j = true := span_ok (by decide +kernel : span s17_chk5 10 0 = true)
-theorem s17_I5 : LevelNF true s17_T 5 10 s17_st5 := levelStepF s17_B s17_W s17_I4 s17_C5
-noncomputable def s17_st6 : Nat → List Nat
-  | 0 => [sw9,sw0,sw1,sw2,sw3,sw5]
-  | 1 => [sw8,sw0,sw1,sw2,sw3,sw5]
-  | 2 => [sw0,sw14,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s17_h6 : Nat → List (List Nat)
-  | 0 => [[0],[10000,0],[1,10066,10130],[10192,3,10262],[10193,2,10263],[0,10000],[1],[],[],[1],[10320,0],[10321,0],[],[],[]]
-  | 1 => [[0],[10000,0],[1],[10384,3,10454],[10385,2,10455],[10000,0],[1],[],[],[0,1],[],[],[],[],[]]
-  | 2 => [[10192,10512,10579,10384],[10320,0],[],[10324,3],[],[3],[1],[0],[4],[0,1],[0,3],[4],[1],[],[3,4]]
-  | _ => []
-noncomputable def s17_chk6 (j : Nat) : Bool := stOKF true s17_T s17_t 5 10 s17_st5 (s17_st6 j) (s17_h6 j)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s17_C6 : ∀ j, 0 ≤ j → j < 3 → s17_chk6 j = true := span_ok (by decide +kernel : span s17_chk6 3 0 = true)
+theorem s17_C6 : sp s17_chk6 3 0 := span_ok (by decide +kernel)
 theorem s17_I6 : LevelNF true s17_T 6 3 s17_st6 := levelStepF s17_B s17_W s17_I5 s17_C6
-noncomputable def s17_st7 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s17_h7 : Nat → List (List Nat)
-  | 0 => [[10000,0,10064],[10002,1,10066],[10004,3,10068],[10005,2,10069],[1],[10128,0,3],[10129,0,2],[10130,1,3],[10131,1,2],[4]]
-  | _ => []
+noncomputable def s17_stT7 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,0)]
+noncomputable def s17_st7 (i : Nat) : List Nat := getW swAt (s17_stT7.get (0,0) i)
+noncomputable def s17_hT7 : BTree (List Nat) := 
+  TL [[0x5004003001002,0xea72d003a98840,0xea76d043a99841,0xea7ad083a9a842,0xea7cd0c3a9b043,0xea841183aa0845,0xea881203aa1847]]
+noncomputable def s17_h7 (i : Nat) : List Nat := s17_hT7.get [] i
 noncomputable def s17_chk7 (j : Nat) : Bool := stOKF true s17_T s17_t 6 3 s17_st6 (s17_st7 j) (s17_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s17_C7 : ∀ j, 0 ≤ j → j < 1 → s17_chk7 j = true := span_ok (by decide +kernel : span s17_chk7 1 0 = true)
+theorem s17_C7 : sp s17_chk7 1 0 := span_ok (by decide +kernel)
 theorem s17_I7 : LevelNF true s17_T 7 1 s17_st7 := levelStepF s17_B s17_W s17_I6 s17_C7
 theorem s17_L : LowN true s17_R s17_T 8 := lowSearchF s17_B s17_I7 (by omega) (by decide +kernel)
 
@@ -2876,32 +3887,34 @@ def s12_zAt : Nat → SliceD
 theorem s12_Y : ∀ i < 1, SliceN true s12_R s12_T (s12_zAt i) := by
   intro i hi; interval_cases i
   · exact s12_S0
-def s12_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | _ => (0,[])
-def s12_cutAt (i : Nat) : CutV := mkCutF true s12_zAt (s12_cAt i)
-def s12_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s12_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s12_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s12_cT.get (0,[]) i
+noncomputable def s12_cutAt (i : Nat) : CutV := mkCutF true s12_zAt (s12_cAt i)
+noncomputable def s12_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s12_kcAt (_ : Nat) : List Nat := []
 def s12_permAt (_ : Nat) : List Nat := []
-def s12_t : FTabs := ⟨1, s12_cutAt, [3,7,11,13,14], 0, s12_kwAt, 0, s12_permAt⟩
+noncomputable def s12_t : FTabs := ⟨1, s12_cutAt, [(3,8),(13,8192),(14,16384),(7,128),(11,2048)], 0, s12_kwAt, 0, s12_kcAt, 0, s12_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s12_W : FTabsP true s12_R s12_T s12_t :=
   ⟨cutsGoodF s12_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s12_T (s12_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s12_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s12_T (s12_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s12_st3 (_ : Nat) : List Nat := []
 theorem s12_I3 : LevelNF true s12_T 3 0 s12_st3 := by intro j hj; omega
-noncomputable def s12_st4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s12_h4 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[],[0]]
-  | _ => []
+noncomputable def s12_stT4 : BTree (Nat × Nat) := 
+  TL [(0x4003002001,0)]
+noncomputable def s12_st4 (i : Nat) : List Nat := getW swAt (s12_stT4.get (0,0) i)
+noncomputable def s12_hT4 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s12_h4 (i : Nat) : List Nat := s12_hT4.get [] i
 noncomputable def s12_chk4 (j : Nat) : Bool := stOKF true s12_T s12_t 3 0 s12_st3 (s12_st4 j) (s12_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s12_C4 : ∀ j, 0 ≤ j → j < 1 → s12_chk4 j = true := span_ok (by decide +kernel : span s12_chk4 1 0 = true)
+theorem s12_C4 : sp s12_chk4 1 0 := span_ok (by decide +kernel)
 theorem s12_I4 : LevelNF true s12_T 4 1 s12_st4 := levelStepF s12_B s12_W s12_I3 s12_C4
 theorem s12_L : LowN true s12_R s12_T 5 := lowSearchF s12_B s12_I4 (by omega) (by decide +kernel)
 
@@ -2925,35 +3938,34 @@ theorem s1_Y : ∀ i < 4, SliceN true s1_R s1_T (s1_zAt i) := by
   · exact s1_S1
   · exact s1_S2
   · exact s1_S3
-def s1_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | 1 => (1,[])
-  | 2 => (2,[])
-  | 3 => (3,[])
-  | _ => (0,[])
-def s1_cutAt (i : Nat) : CutV := mkCutF true s1_zAt (s1_cAt i)
-def s1_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s1_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[]),(1,[]),(2,[]),(3,[])]
+noncomputable def s1_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s1_cT.get (0,[]) i
+noncomputable def s1_cutAt (i : Nat) : CutV := mkCutF true s1_zAt (s1_cAt i)
+noncomputable def s1_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s1_kcAt (_ : Nat) : List Nat := []
 def s1_permAt (_ : Nat) : List Nat := []
-def s1_t : FTabs := ⟨4, s1_cutAt, [7,13,19,27,29,30], 0, s1_kwAt, 0, s1_permAt⟩
+noncomputable def s1_t : FTabs := ⟨4, s1_cutAt, [(7,128),(13,8192),(19,524288),(30,0x40000000),(27,0x8000000),(29,0x20000000)], 0, s1_kwAt, 0, s1_kcAt, 0, s1_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s1_W : FTabsP true s1_R s1_T s1_t :=
   ⟨cutsGoodF s1_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s1_T (s1_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s1_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s1_T (s1_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s1_st5 (_ : Nat) : List Nat := []
 theorem s1_I5 : LevelNF true s1_T 5 0 s1_st5 := by intro j hj; omega
-noncomputable def s1_st6 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s1_h6 : Nat → List (List Nat)
-  | 0 => [[0],[1],[2],[3],[0],[0],[0],[1],[1],[2]]
-  | _ => []
+noncomputable def s1_stT6 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,0)]
+noncomputable def s1_st6 (i : Nat) : List Nat := getW swAt (s1_stT6.get (0,0) i)
+noncomputable def s1_hT6 : BTree (List Nat) := 
+  TL [[0x4003002001]]
+noncomputable def s1_h6 (i : Nat) : List Nat := s1_hT6.get [] i
 noncomputable def s1_chk6 (j : Nat) : Bool := stOKF true s1_T s1_t 5 0 s1_st5 (s1_st6 j) (s1_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s1_C6 : ∀ j, 0 ≤ j → j < 1 → s1_chk6 j = true := span_ok (by decide +kernel : span s1_chk6 1 0 = true)
+theorem s1_C6 : sp s1_chk6 1 0 := span_ok (by decide +kernel)
 theorem s1_I6 : LevelNF true s1_T 6 1 s1_st6 := levelStepF s1_B s1_W s1_I5 s1_C6
 theorem s1_L : LowN true s1_R s1_T 7 := lowSearchF s1_B s1_I6 (by omega) (by decide +kernel)
 
@@ -2977,87 +3989,81 @@ theorem s25_Y : ∀ i < 4, SliceN true s25_R s25_T (s25_zAt i) := by
   · exact s25_S1
   · exact s25_S2
   · exact s25_S3
-def s25_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | 1 => (1,[])
-  | 2 => (2,[])
-  | 3 => (3,[])
-  | _ => (0,[])
-def s25_cutAt (i : Nat) : CutV := mkCutF true s25_zAt (s25_cAt i)
-def s25_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s25_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[]),(1,[]),(2,[]),(3,[])]
+noncomputable def s25_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s25_cT.get (0,[]) i
+noncomputable def s25_cutAt (i : Nat) : CutV := mkCutF true s25_zAt (s25_cAt i)
+noncomputable def s25_kwT : BTree KwD := 
+  TL [(3,4,2,5,1,6),(3,8,2,9,1,10)]
+noncomputable def s25_kwAt (i : Nat) : KwD := s25_kwT.get (0,0,0,0,0,0) i
+noncomputable def s25_kcAt (_ : Nat) : List Nat := []
 def s25_permAt : Nat → List Nat
   | 0 => []
-  | 1 => [2]
-  | 2 => [1]
-  | 3 => [2,1]
-  | 4 => [1,2]
-  | 5 => [1,2,1]
-  | 6 => [1,0]
-  | 7 => [0,1]
-  | 8 => [0,2,1]
-  | 9 => [1,2,0,1]
-  | 10 => [0,1,2]
-  | 11 => [0,1,2,1]
+  | 1 => [1]
+  | 2 => [2,1]
+  | 3 => [1,2]
+  | 4 => [1,2,1]
+  | 5 => [1,0]
+  | 6 => [0,1]
+  | 7 => [0,2,1]
+  | 8 => [1,2,0,1]
+  | 9 => [0,1,2]
+  | 10 => [0,1,2,1]
   | _ => []
-def s25_t : FTabs := ⟨4, s25_cutAt, [3,5,6,7,9,10,12], 0, s25_kwAt, 12, s25_permAt⟩
+noncomputable def s25_t : FTabs := ⟨4, s25_cutAt, [(3,8),(5,32),(9,512),(6,64),(12,4096),(10,1024),(7,128)], 2, s25_kwAt, 0, s25_kcAt, 11, s25_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s25_W : FTabsP true s25_R s25_T s25_t :=
   ⟨cutsGoodF s25_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s25_T (s25_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
-   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s25_T (s25_permAt j)) 12 0 = true) i (Nat.zero_le i) hi⟩
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s25_T (s25_kwAt j)) 2 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s25_kcAt j).all (fun e => Nat.blt e 2)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s25_T (s25_permAt j)) 11 0 = true) i (Nat.zero_le i) hi⟩
 def s25_st2 (_ : Nat) : List Nat := []
 theorem s25_I2 : LevelNF true s25_T 2 0 s25_st2 := by intro j hj; omega
-noncomputable def s25_st3 : Nat → List Nat
-  | 0 => [sw0,sw19,sw20,sw21]
-  | 1 => [sw22,sw0,sw1,sw2]
-  | _ => []
-noncomputable def s25_h3 : Nat → List (List Nat)
-  | 0 => [[],[],[],[2],[1],[1]]
-  | 1 => [[],[],[],[],[],[]]
-  | _ => []
+noncomputable def s25_stT3 : BTree (Nat × Nat) := 
+  TL [(0xe00d00c001,0)]
+noncomputable def s25_st3 (i : Nat) : List Nat := getW swAt (s25_stT3.get (0,0) i)
+noncomputable def s25_hT3 : BTree (List Nat) := 
+  TL [[12290]]
+noncomputable def s25_h3 (i : Nat) : List Nat := s25_hT3.get [] i
 noncomputable def s25_chk3 (j : Nat) : Bool := stOKF true s25_T s25_t 2 0 s25_st2 (s25_st3 j) (s25_h3 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s25_C3 : ∀ j, 0 ≤ j → j < 2 → s25_chk3 j = true := span_ok (by decide +kernel : span s25_chk3 2 0 = true)
-theorem s25_I3 : LevelNF true s25_T 3 2 s25_st3 := levelStepF s25_B s25_W s25_I2 s25_C3
-noncomputable def s25_st4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw23,sw20]
-  | 1 => [sw0,sw1,sw2,sw24,sw3]
-  | 2 => [sw25,sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s25_h4 : Nat → List (List Nat)
-  | 0 => [[10006],[],[],[0],[],[1],[],[],[],[0]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[3,10064]]
-  | 2 => [[],[],[],[],[],[],[],[],[],[]]
-  | _ => []
-noncomputable def s25_chk4 (j : Nat) : Bool := stOKF true s25_T s25_t 3 2 s25_st3 (s25_st4 j) (s25_h4 j)
+theorem s25_C3 : sp s25_chk3 1 0 := span_ok (by decide +kernel)
+theorem s25_I3 : LevelNF true s25_T 3 1 s25_st3 := levelStepF s25_B s25_W s25_I2 s25_C3
+noncomputable def s25_stT4 : BTree (Nat × Nat) := 
+  TL [(0xd00f003002001,0)]
+noncomputable def s25_st4 (i : Nat) : List Nat := getW swAt (s25_stT4.get (0,0) i)
+noncomputable def s25_hT4 : BTree (List Nat) := 
+  TL [[8193,61452800]]
+noncomputable def s25_h4 (i : Nat) : List Nat := s25_hT4.get [] i
+noncomputable def s25_chk4 (j : Nat) : Bool := stOKF true s25_T s25_t 3 1 s25_st3 (s25_st4 j) (s25_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s25_C4 : ∀ j, 0 ≤ j → j < 3 → s25_chk4 j = true := span_ok (by decide +kernel : span s25_chk4 3 0 = true)
-theorem s25_I4 : LevelNF true s25_T 4 3 s25_st4 := levelStepF s25_B s25_W s25_I3 s25_C4
-noncomputable def s25_st5 : Nat → List Nat
-  | 0 => [sw0,sw1,sw26,sw2,sw3]
-  | _ => []
-noncomputable def s25_h5 : Nat → List (List Nat)
-  | 0 => [[0,1],[0,1],[10010,0],[10011,0],[0],[10004,1],[10005,1],[2,10064,10129],[3,10065,10128],[]]
-  | _ => []
-noncomputable def s25_chk5 (j : Nat) : Bool := stOKF true s25_T s25_t 4 3 s25_st4 (s25_st5 j) (s25_h5 j)
+theorem s25_C4 : sp s25_chk4 1 0 := span_ok (by decide +kernel)
+theorem s25_I4 : LevelNF true s25_T 4 1 s25_st4 := levelStepF s25_B s25_W s25_I3 s25_C4
+noncomputable def s25_stT5 : BTree (Nat × Nat) := 
+  TL [(0x4003010002001,0)]
+noncomputable def s25_st5 (i : Nat) : List Nat := getW swAt (s25_stT5.get (0,0) i)
+noncomputable def s25_hT5 : BTree (List Nat) := 
+  TL [[0x4003002001,0xea7670c3a9d1c2,0xea6a7183a9a1c5,0xfa402003e8807]]
+noncomputable def s25_h5 (i : Nat) : List Nat := s25_hT5.get [] i
+noncomputable def s25_chk5 (j : Nat) : Bool := stOKF true s25_T s25_t 4 1 s25_st4 (s25_st5 j) (s25_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s25_C5 : ∀ j, 0 ≤ j → j < 1 → s25_chk5 j = true := span_ok (by decide +kernel : span s25_chk5 1 0 = true)
+theorem s25_C5 : sp s25_chk5 1 0 := span_ok (by decide +kernel)
 theorem s25_I5 : LevelNF true s25_T 5 1 s25_st5 := levelStepF s25_B s25_W s25_I4 s25_C5
-noncomputable def s25_st6 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s25_h6 : Nat → List (List Nat)
-  | 0 => [[0,10000,1],[0,10002,2],[0,10003,3],[1,10007,2],[1,10008,3],[2,10009,3]]
-  | _ => []
+noncomputable def s25_stT6 : BTree (Nat × Nat) := 
+  TL [(0x4003002001,0)]
+noncomputable def s25_st6 (i : Nat) : List Nat := getW swAt (s25_stT6.get (0,0) i)
+noncomputable def s25_hT6 : BTree (List Nat) := 
+  TL [[0x4003002001,0xea645043a98940,0xea6e50c3a99942,0xea725143a9c144]]
+noncomputable def s25_h6 (i : Nat) : List Nat := s25_hT6.get [] i
 noncomputable def s25_chk6 (j : Nat) : Bool := stOKF true s25_T s25_t 5 1 s25_st5 (s25_st6 j) (s25_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s25_C6 : ∀ j, 0 ≤ j → j < 1 → s25_chk6 j = true := span_ok (by decide +kernel : span s25_chk6 1 0 = true)
+theorem s25_C6 : sp s25_chk6 1 0 := span_ok (by decide +kernel)
 theorem s25_I6 : LevelNF true s25_T 6 1 s25_st6 := levelStepF s25_B s25_W s25_I5 s25_C6
 theorem s25_L : LowN true s25_R s25_T 7 := lowSearchF s25_B s25_I6 (by omega) (by decide +kernel)
 
@@ -3072,32 +4078,34 @@ def s23_zAt : Nat → SliceD
 theorem s23_Y : ∀ i < 1, SliceN true s23_R s23_T (s23_zAt i) := by
   intro i hi; interval_cases i
   · exact s23_S0
-def s23_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | _ => (0,[])
-def s23_cutAt (i : Nat) : CutV := mkCutF true s23_zAt (s23_cAt i)
-def s23_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s23_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s23_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s23_cT.get (0,[]) i
+noncomputable def s23_cutAt (i : Nat) : CutV := mkCutF true s23_zAt (s23_cAt i)
+noncomputable def s23_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s23_kcAt (_ : Nat) : List Nat := []
 def s23_permAt (_ : Nat) : List Nat := []
-def s23_t : FTabs := ⟨1, s23_cutAt, [3,5,6,9,10,19,21,25,28], 0, s23_kwAt, 0, s23_permAt⟩
+noncomputable def s23_t : FTabs := ⟨1, s23_cutAt, [(3,8),(5,32),(9,512),(28,0x10000000),(6,64),(10,1024),(19,524288),(21,2097152),(25,33554432)], 0, s23_kwAt, 0, s23_kcAt, 0, s23_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s23_W : FTabsP true s23_R s23_T s23_t :=
   ⟨cutsGoodF s23_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s23_T (s23_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s23_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s23_T (s23_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s23_st6 (_ : Nat) : List Nat := []
 theorem s23_I6 : LevelNF true s23_T 6 0 s23_st6 := by intro j hj; omega
-noncomputable def s23_st7 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s23_h7 : Nat → List (List Nat)
-  | 0 => [[0],[0],[0],[0],[0],[0],[0],[0],[0],[0]]
-  | _ => []
+noncomputable def s23_stT7 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,0)]
+noncomputable def s23_st7 (i : Nat) : List Nat := getW swAt (s23_stT7.get (0,0) i)
+noncomputable def s23_hT7 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s23_h7 (i : Nat) : List Nat := s23_hT7.get [] i
 noncomputable def s23_chk7 (j : Nat) : Bool := stOKF true s23_T s23_t 6 0 s23_st6 (s23_st7 j) (s23_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s23_C7 : ∀ j, 0 ≤ j → j < 1 → s23_chk7 j = true := span_ok (by decide +kernel : span s23_chk7 1 0 = true)
+theorem s23_C7 : sp s23_chk7 1 0 := span_ok (by decide +kernel)
 theorem s23_I7 : LevelNF true s23_T 7 1 s23_st7 := levelStepF s23_B s23_W s23_I6 s23_C7
 theorem s23_L : LowN true s23_R s23_T 8 := lowSearchF s23_B s23_I7 (by omega) (by decide +kernel)
 
@@ -3112,32 +4120,34 @@ def s21_zAt : Nat → SliceD
 theorem s21_Y : ∀ i < 1, SliceN true s21_R s21_T (s21_zAt i) := by
   intro i hi; interval_cases i
   · exact s21_S0
-def s21_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | _ => (0,[])
-def s21_cutAt (i : Nat) : CutV := mkCutF true s21_zAt (s21_cAt i)
-def s21_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s21_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s21_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s21_cT.get (0,[]) i
+noncomputable def s21_cutAt (i : Nat) : CutV := mkCutF true s21_zAt (s21_cAt i)
+noncomputable def s21_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s21_kcAt (_ : Nat) : List Nat := []
 def s21_permAt (_ : Nat) : List Nat := []
-def s21_t : FTabs := ⟨1, s21_cutAt, [3,5,6,9,14], 0, s21_kwAt, 0, s21_permAt⟩
+noncomputable def s21_t : FTabs := ⟨1, s21_cutAt, [(3,8),(5,32),(6,64),(9,512),(14,16384)], 0, s21_kwAt, 0, s21_kcAt, 0, s21_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s21_W : FTabsP true s21_R s21_T s21_t :=
   ⟨cutsGoodF s21_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s21_T (s21_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s21_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s21_T (s21_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s21_st3 (_ : Nat) : List Nat := []
 theorem s21_I3 : LevelNF true s21_T 3 0 s21_st3 := by intro j hj; omega
-noncomputable def s21_st4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s21_h4 : Nat → List (List Nat)
-  | 0 => [[],[],[0],[],[0],[0]]
-  | _ => []
+noncomputable def s21_stT4 : BTree (Nat × Nat) := 
+  TL [(0x4003002001,0)]
+noncomputable def s21_st4 (i : Nat) : List Nat := getW swAt (s21_stT4.get (0,0) i)
+noncomputable def s21_hT4 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s21_h4 (i : Nat) : List Nat := s21_hT4.get [] i
 noncomputable def s21_chk4 (j : Nat) : Bool := stOKF true s21_T s21_t 3 0 s21_st3 (s21_st4 j) (s21_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s21_C4 : ∀ j, 0 ≤ j → j < 1 → s21_chk4 j = true := span_ok (by decide +kernel : span s21_chk4 1 0 = true)
+theorem s21_C4 : sp s21_chk4 1 0 := span_ok (by decide +kernel)
 theorem s21_I4 : LevelNF true s21_T 4 1 s21_st4 := levelStepF s21_B s21_W s21_I3 s21_C4
 theorem s21_L : LowN true s21_R s21_T 5 := lowSearchF s21_B s21_I4 (by omega) (by decide +kernel)
 
@@ -3158,70 +4168,60 @@ theorem s20_Y : ∀ i < 3, SliceN true s20_R s20_T (s20_zAt i) := by
   · exact s20_S0
   · exact s20_S1
   · exact s20_S2
-def s20_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | 1 => (1,[])
-  | 2 => (2,[])
-  | _ => (0,[])
-def s20_cutAt (i : Nat) : CutV := mkCutF true s20_zAt (s20_cAt i)
-def s20_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s20_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[]),(1,[]),(2,[])]
+noncomputable def s20_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s20_cT.get (0,[]) i
+noncomputable def s20_cutAt (i : Nat) : CutV := mkCutF true s20_zAt (s20_cAt i)
+noncomputable def s20_kwT : BTree KwD := 
+  TL [(3,12,2,13,1,14),(21,10,20,11,17,14)]
+noncomputable def s20_kwAt (i : Nat) : KwD := s20_kwT.get (0,0,0,0,0,0) i
+noncomputable def s20_kcAt (_ : Nat) : List Nat := []
 def s20_permAt : Nat → List Nat
   | 0 => []
   | _ => []
-def s20_t : FTabs := ⟨3, s20_cutAt, [3,7,11,13,14,19,21,30], 0, s20_kwAt, 1, s20_permAt⟩
+noncomputable def s20_t : FTabs := ⟨3, s20_cutAt, [(13,8192),(3,8),(14,16384),(21,2097152),(7,128),(11,2048),(19,524288),(30,0x40000000)], 2, s20_kwAt, 0, s20_kcAt, 1, s20_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s20_W : FTabsP true s20_R s20_T s20_t :=
   ⟨cutsGoodF s20_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s20_T (s20_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s20_T (s20_kwAt j)) 2 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s20_kcAt j).all (fun e => Nat.blt e 2)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s20_T (s20_permAt j)) 1 0 = true) i (Nat.zero_le i) hi⟩
 def s20_st3 (_ : Nat) : List Nat := []
 theorem s20_I3 : LevelNF true s20_T 3 0 s20_st3 := by intro j hj; omega
-noncomputable def s20_st4 : Nat → List Nat
-  | 0 => [sw27,sw0,sw1,sw3,sw5]
-  | 1 => [sw28,sw0,sw1,sw2,sw5]
-  | 2 => [sw0,sw1,sw29,sw3,sw5]
-  | 3 => [sw0,sw1,sw30,sw2,sw5]
-  | _ => []
-noncomputable def s20_h4 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[],[],[],[],[],[]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[]]
-  | 2 => [[],[],[],[],[],[],[],[],[],[]]
-  | 3 => [[],[],[],[],[],[],[],[],[],[]]
-  | _ => []
+noncomputable def s20_stT4 : BTree (Nat × Nat) := 
+  TL [(0x7004011002001,0)]
+noncomputable def s20_st4 (i : Nat) : List Nat := getW swAt (s20_stT4.get (0,0) i)
+noncomputable def s20_hT4 : BTree (List Nat) := 
+  TL [[]]
+noncomputable def s20_h4 (i : Nat) : List Nat := s20_hT4.get [] i
 noncomputable def s20_chk4 (j : Nat) : Bool := stOKF true s20_T s20_t 3 0 s20_st3 (s20_st4 j) (s20_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s20_C4 : ∀ j, 0 ≤ j → j < 4 → s20_chk4 j = true := span_ok (by decide +kernel : span s20_chk4 4 0 = true)
-theorem s20_I4 : LevelNF true s20_T 4 4 s20_st4 := levelStepF s20_B s20_W s20_I3 s20_C4
-noncomputable def s20_st5 : Nat → List Nat
-  | 0 => [sw9,sw0,sw1,sw2,sw3,sw5]
-  | 1 => [sw0,sw1,sw26,sw2,sw3,sw5]
-  | 2 => [sw31,sw0,sw1,sw2,sw3,sw5]
-  | 3 => [sw8,sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s20_h5 : Nat → List (List Nat)
-  | 0 => [[],[],[0,10000],[1,10064],[2,1],[],[],[],[],[],[],[],[],[],[]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[10128,0],[10192,1],[1,2],[],[],[]]
-  | 2 => [[],[],[],[],[1,2],[],[],[],[],[],[],[],[],[],[]]
-  | 3 => [[],[],[],[],[2,1],[],[],[],[],[],[],[],[],[],[]]
-  | _ => []
-noncomputable def s20_chk5 (j : Nat) : Bool := stOKF true s20_T s20_t 4 4 s20_st4 (s20_st5 j) (s20_h5 j)
+theorem s20_C4 : sp s20_chk4 1 0 := span_ok (by decide +kernel)
+theorem s20_I4 : LevelNF true s20_T 4 1 s20_st4 := levelStepF s20_B s20_W s20_I3 s20_C4
+noncomputable def s20_stT5 : BTree (Nat × Nat) := 
+  TL [(0x4003002001005,7),(0x4003010002001,7),(0x4003002001012,7),(0x400300200100b,7)]
+noncomputable def s20_st5 (i : Nat) : List Nat := getW swAt (s20_stT5.get (0,0) i)
+noncomputable def s20_hT5 : BTree (List Nat) := 
+  TL [[50335746,0xfa300c03e8c02],[50335746,0xfa44283a98909],[12290],[8195]]
+noncomputable def s20_h5 (i : Nat) : List Nat := s20_hT5.get [] i
+noncomputable def s20_chk5 (j : Nat) : Bool := stOKF true s20_T s20_t 4 1 s20_st4 (s20_st5 j) (s20_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s20_C5 : ∀ j, 0 ≤ j → j < 4 → s20_chk5 j = true := span_ok (by decide +kernel : span s20_chk5 4 0 = true)
+theorem s20_C5 : sp s20_chk5 4 0 := span_ok (by decide +kernel)
 theorem s20_I5 : LevelNF true s20_T 5 4 s20_st5 := levelStepF s20_B s20_W s20_I4 s20_C5
-noncomputable def s20_st6 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s20_h6 : Nat → List (List Nat)
-  | 0 => [[10000,10064,10128,10192],[0],[1],[1,2],[0],[1],[1,2],[0],[0],[1]]
-  | _ => []
+noncomputable def s20_stT6 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,0)]
+noncomputable def s20_st6 (i : Nat) : List Nat := getW swAt (s20_stT6.get (0,0) i)
+noncomputable def s20_hT6 : BTree (List Nat) := 
+  TL [[50335746,0xea645003a98840,0xea68d003a99a40]]
+noncomputable def s20_h6 (i : Nat) : List Nat := s20_hT6.get [] i
 noncomputable def s20_chk6 (j : Nat) : Bool := stOKF true s20_T s20_t 5 4 s20_st5 (s20_st6 j) (s20_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s20_C6 : ∀ j, 0 ≤ j → j < 1 → s20_chk6 j = true := span_ok (by decide +kernel : span s20_chk6 1 0 = true)
+theorem s20_C6 : sp s20_chk6 1 0 := span_ok (by decide +kernel)
 theorem s20_I6 : LevelNF true s20_T 6 1 s20_st6 := levelStepF s20_B s20_W s20_I5 s20_C6
 theorem s20_L : LowN true s20_R s20_T 7 := lowSearchF s20_B s20_I6 (by omega) (by decide +kernel)
 
@@ -3236,32 +4236,34 @@ def s27_zAt : Nat → SliceD
 theorem s27_Y : ∀ i < 1, SliceN true s27_R s27_T (s27_zAt i) := by
   intro i hi; interval_cases i
   · exact s27_S0
-def s27_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | _ => (0,[])
-def s27_cutAt (i : Nat) : CutV := mkCutF true s27_zAt (s27_cAt i)
-def s27_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s27_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s27_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s27_cT.get (0,[]) i
+noncomputable def s27_cutAt (i : Nat) : CutV := mkCutF true s27_zAt (s27_cAt i)
+noncomputable def s27_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s27_kcAt (_ : Nat) : List Nat := []
 def s27_permAt (_ : Nat) : List Nat := []
-def s27_t : FTabs := ⟨1, s27_cutAt, [3,5,6,9,14,19,21,25,26,28], 0, s27_kwAt, 0, s27_permAt⟩
+noncomputable def s27_t : FTabs := ⟨1, s27_cutAt, [(3,8),(5,32),(9,512),(26,67108864),(6,64),(19,524288),(28,0x10000000),(14,16384),(21,2097152),(25,33554432)], 0, s27_kwAt, 0, s27_kcAt, 0, s27_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s27_W : FTabsP true s27_R s27_T s27_t :=
   ⟨cutsGoodF s27_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s27_T (s27_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s27_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s27_T (s27_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s27_st6 (_ : Nat) : List Nat := []
 theorem s27_I6 : LevelNF true s27_T 6 0 s27_st6 := by intro j hj; omega
-noncomputable def s27_st7 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5]
-  | _ => []
-noncomputable def s27_h7 : Nat → List (List Nat)
-  | 0 => [[0],[0],[0],[0],[0],[0],[0],[0],[0],[0]]
-  | _ => []
+noncomputable def s27_stT7 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,0)]
+noncomputable def s27_st7 (i : Nat) : List Nat := getW swAt (s27_stT7.get (0,0) i)
+noncomputable def s27_hT7 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s27_h7 (i : Nat) : List Nat := s27_hT7.get [] i
 noncomputable def s27_chk7 (j : Nat) : Bool := stOKF true s27_T s27_t 6 0 s27_st6 (s27_st7 j) (s27_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s27_C7 : ∀ j, 0 ≤ j → j < 1 → s27_chk7 j = true := span_ok (by decide +kernel : span s27_chk7 1 0 = true)
+theorem s27_C7 : sp s27_chk7 1 0 := span_ok (by decide +kernel)
 theorem s27_I7 : LevelNF true s27_T 7 1 s27_st7 := levelStepF s27_B s27_W s27_I6 s27_C7
 theorem s27_L : LowN true s27_R s27_T 8 := lowSearchF s27_B s27_I7 (by omega) (by decide +kernel)
 
@@ -3272,30 +4274,32 @@ theorem s5_B : baseOK s5_T s5_R s5_E = true := by decide +kernel
 def s5_zAt : Nat → SliceD
   | _ => (0,0,[])
 theorem s5_Y : ∀ i < 0, SliceN true s5_R s5_T (s5_zAt i) := by omega
-def s5_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
-def s5_cutAt (i : Nat) : CutV := mkCutF true s5_zAt (s5_cAt i)
-def s5_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s5_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
+noncomputable def s5_cutAt (i : Nat) : CutV := mkCutF true s5_zAt (s5_cAt i)
+noncomputable def s5_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s5_kcAt (_ : Nat) : List Nat := []
 def s5_permAt (_ : Nat) : List Nat := []
-def s5_t : FTabs := ⟨0, s5_cutAt, [3,6,9], 0, s5_kwAt, 0, s5_permAt⟩
+noncomputable def s5_t : FTabs := ⟨0, s5_cutAt, [(3,8),(6,64),(9,512)], 0, s5_kwAt, 0, s5_kcAt, 0, s5_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s5_W : FTabsP true s5_R s5_T s5_t :=
   ⟨cutsGoodF s5_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s5_T (s5_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s5_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s5_T (s5_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s5_st2 (_ : Nat) : List Nat := []
 theorem s5_I2 : LevelNF true s5_T 2 0 s5_st2 := by intro j hj; omega
-noncomputable def s5_st3 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s5_h3 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[],[]]
-  | _ => []
+noncomputable def s5_stT3 : BTree (Nat × Nat) := 
+  TL [(0x4003002001,0)]
+noncomputable def s5_st3 (i : Nat) : List Nat := getW swAt (s5_stT3.get (0,0) i)
+noncomputable def s5_hT3 : BTree (List Nat) := 
+  TL [[]]
+noncomputable def s5_h3 (i : Nat) : List Nat := s5_hT3.get [] i
 noncomputable def s5_chk3 (j : Nat) : Bool := stOKF true s5_T s5_t 2 0 s5_st2 (s5_st3 j) (s5_h3 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s5_C3 : ∀ j, 0 ≤ j → j < 1 → s5_chk3 j = true := span_ok (by decide +kernel : span s5_chk3 1 0 = true)
+theorem s5_C3 : sp s5_chk3 1 0 := span_ok (by decide +kernel)
 theorem s5_I3 : LevelNF true s5_T 3 1 s5_st3 := levelStepF s5_B s5_W s5_I2 s5_C3
 theorem s5_L : LowN true s5_R s5_T 4 := lowSearchF s5_B s5_I3 (by omega) (by decide +kernel)
 
@@ -3326,9 +4330,9 @@ theorem s0_S19 : SliceN true s0_R s0_T (0xffff00000000,5,[0, 1, 2, 3]) := mkSlic
 theorem s0_S20 : SliceN true s0_R s0_T (0x5555000000000000,4,[1, 2, 3]) := mkSlice (w:=48) s0_B s10_B s10_L (by decide +kernel)
 theorem s0_S21 : SliceN true s0_R s0_T (0x3333000000000000,4,[0, 2, 3]) := mkSlice (w:=48) s0_B s10_B s10_L (by decide +kernel)
 theorem s0_S22 : SliceN true s0_R s0_T (0xff000000ff00,5,[0, 1, 5, 2]) := mkSlice (w:=8) s0_B s9_B s9_L (by decide +kernel)
-theorem s0_S23 : SliceN true s0_R s0_T (0xf0f0f0f00000000,5,[0, 1, 3, 4]) := mkSlice (w:=32) s0_B s9_B s9_L (by decide +kernel)
-theorem s0_S24 : SliceN true s0_R s0_T (0xf0f0000,4,[0, 1, 3]) := mkSlice (w:=16) s0_B s10_B s10_L (by decide +kernel)
-theorem s0_S25 : SliceN true s0_R s0_T (0xff0000,4,[0, 1, 2]) := mkSlice (w:=16) s0_B s10_B s10_L (by decide +kernel)
+theorem s0_S23 : SliceN true s0_R s0_T (0xf0f0000,4,[0, 1, 3]) := mkSlice (w:=16) s0_B s10_B s10_L (by decide +kernel)
+theorem s0_S24 : SliceN true s0_R s0_T (0xf0f0f0f00000000,5,[0, 1, 3, 4]) := mkSlice (w:=32) s0_B s9_B s9_L (by decide +kernel)
+theorem s0_S25 : SliceN true s0_R s0_T (16711680,4,[0, 1, 2]) := mkSlice (w:=16) s0_B s10_B s10_L (by decide +kernel)
 theorem s0_S26 : SliceN true s0_R s0_T (0xffff000000000000,7,[0, 1, 2, 3]) := mkSlice (w:=48) s0_B s25_B s25_L (by decide +kernel)
 theorem s0_S27 : SliceN true s0_R s0_T (0xf000f00,4,[0, 1, 4]) := mkSlice (w:=8) s0_B s10_B s10_L (by decide +kernel)
 theorem s0_S28 : SliceN true s0_R s0_T (0x3000300030003000,4,[0, 4, 5]) := mkSlice (w:=12) s0_B s10_B s10_L (by decide +kernel)
@@ -3357,9 +4361,9 @@ def s0_zAt : Nat → SliceD
   | 20 => (0x5555000000000000,4,[1,2,3])
   | 21 => (0x3333000000000000,4,[0,2,3])
   | 22 => (0xff000000ff00,5,[0,1,5,2])
-  | 23 => (0xf0f0f0f00000000,5,[0,1,3,4])
-  | 24 => (0xf0f0000,4,[0,1,3])
-  | 25 => (0xff0000,4,[0,1,2])
+  | 23 => (0xf0f0000,4,[0,1,3])
+  | 24 => (0xf0f0f0f00000000,5,[0,1,3,4])
+  | 25 => (16711680,4,[0,1,2])
   | 26 => (0xffff000000000000,7,[0,1,2,3])
   | 27 => (0xf000f00,4,[0,1,4])
   | 28 => (0x3000300030003000,4,[0,4,5])
@@ -3397,364 +4401,139 @@ theorem s0_Y : ∀ i < 30, SliceN true s0_R s0_T (s0_zAt i) := by
   · exact s0_S27
   · exact s0_S28
   · exact s0_S29
-def s0_cAt_0 : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | 1 => (1,[])
-  | 2 => (2,[(1,0,1)])
-  | 3 => (3,[])
-  | 4 => (4,[])
-  | 5 => (5,[(1,0,1)])
-  | 6 => (6,[])
-  | 7 => (7,[])
-  | 8 => (8,[])
-  | 9 => (9,[])
-  | 10 => (10,[])
-  | 11 => (11,[(1,0,1)])
-  | 12 => (12,[(1,0,1)])
-  | 13 => (13,[])
-  | 14 => (14,[])
-  | 15 => (15,[])
-  | 16 => (16,[(1,0,1)])
-  | 17 => (17,[(1,0,1)])
-  | 18 => (18,[(1,0,1)])
-  | 19 => (19,[])
-  | 20 => (20,[])
-  | 21 => (21,[])
-  | 22 => (22,[])
-  | 23 => (23,[])
-  | 24 => (5,[(1,0,1),(0,5,3)])
-  | 25 => (24,[])
-  | 26 => (2,[(1,0,1),(2,5,2)])
-  | 27 => (5,[])
-  | 28 => (25,[])
-  | 29 => (12,[])
-  | 30 => (0,[(0,1,3),(1,5,0)])
-  | 31 => (2,[(1,0,2),(1,0,1)])
-  | 32 => (16,[(1,0,2),(1,0,1)])
-  | 33 => (16,[(1,0,1),(2,5,2)])
-  | 34 => (26,[(1,0,1)])
-  | 35 => (0,[(0,1,4),(1,5,0)])
-  | 36 => (2,[(1,0,3),(1,0,1)])
-  | 37 => (17,[(1,0,2),(1,0,1)])
-  | 38 => (26,[(1,0,1),(1,0,2)])
-  | 39 => (17,[(1,0,1),(1,1,2)])
-  | 40 => (26,[(1,0,1),(1,1,2)])
-  | 41 => (0,[(0,1,4)])
-  | 42 => (17,[(1,0,1),(1,5,2)])
-  | 43 => (26,[(1,0,1),(1,4,2)])
-  | 44 => (0,[(0,2,3),(3,5,0)])
-  | 45 => (16,[(1,0,1),(2,5,3)])
-  | 46 => (26,[(1,0,1),(2,4,3)])
-  | 47 => (5,[(2,0,1)])
-  | 48 => (5,[(0,0,1)])
-  | 49 => (11,[])
-  | 50 => (18,[])
-  | 51 => (0,[(0,0,1)])
-  | 52 => (0,[(3,0,1)])
-  | 53 => (27,[])
-  | 54 => (0,[(3,0,2)])
-  | 55 => (16,[])
-  | 56 => (17,[])
-  | 57 => (28,[])
-  | 58 => (29,[])
-  | 59 => (0,[(0,2,3)])
-  | 60 => (0,[(0,2,3),(1,5,0)])
-  | 61 => (0,[(0,1,3)])
-  | 62 => (5,[(3,0,1)])
-  | 63 => (26,[])
-  | _ => (0,[])
-def s0_cAt_1 : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (2,[(1,0,1),(1,5,3)])
-  | 1 => (0,[(0,3,2),(1,0,5),(0,6,1)])
-  | 2 => (2,[(1,0,3),(2,5,1)])
-  | 3 => (17,[(1,0,2),(2,5,1)])
-  | 4 => (26,[(1,0,2),(2,4,1)])
-  | 5 => (26,[(1,0,2)])
-  | 6 => (2,[(1,0,3)])
-  | 7 => (17,[(1,1,2),(2,5,0)])
-  | 8 => (26,[(1,1,2),(2,4,0)])
-  | 9 => (26,[(1,1,2)])
-  | 10 => (0,[(0,2,4)])
-  | 11 => (18,[(1,0,3),(2,4,1)])
-  | 12 => (26,[(1,0,3),(2,4,1)])
-  | 13 => (18,[(1,0,3)])
-  | 14 => (26,[(1,0,3)])
-  | 15 => (18,[(1,1,3)])
-  | 16 => (26,[(1,1,3)])
-  | _ => (0,[])
-def s0_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) :=
-  match i / 64 with
-  | 0 => s0_cAt_0 (i % 64)
-  | 1 => s0_cAt_1 (i % 64)
-  | _ => (0,[])
-def s0_cutAt (i : Nat) : CutV := mkCutF true s0_zAt (s0_cAt i)
-def s0_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s0_cT : BTree (Nat × List (Nat × Nat × Nat)) := TN (TN (TN (TN (
+  TL [(0,[]),(1,[]),(2,[(1,0,1)]),(3,[]),(4,[]),(5,[(1,0,1)]),(6,[]),(7,[])]) (
+  TL [(17,[(1,0,2),(2,5,1)]),(26,[(1,0,2),(2,4,1)]),(26,[(1,0,2)]),(2,[(1,0,3)]),(17,[(1,1,2),(2,5,0)]),(26,[(1,1,2),(2,4,0)]),(26,[(1,1,2)]),(0,[(0,2,4)])])) (
+  TL [(16,[(1,0,1),(2,5,2)]),(26,[(1,0,1)]),(0,[(0,1,4),(1,5,0)]),(2,[(1,0,3),(1,0,1)]),(17,[(1,0,1),(1,0,2)]),(26,[(1,0,1),(1,0,2)]),(17,[(1,0,1),(1,1,2)]),(26,[(1,0,1),(1,1,2)])])) (TN (
+  TL [(16,[(1,0,1)]),(17,[(1,0,1)]),(18,[(1,0,1)]),(19,[]),(20,[]),(21,[]),(22,[]),(23,[])]) (
+  TL [(0,[(0,0,1)]),(0,[(3,0,1)]),(27,[]),(0,[(3,0,2)]),(16,[]),(17,[]),(28,[]),(29,[])]))) (TN (TN (TN (
+  TL [(8,[]),(9,[]),(10,[]),(11,[(1,0,1)]),(12,[(1,0,1)]),(13,[]),(14,[]),(15,[])]) (
+  TL [(18,[(1,0,3),(2,4,1)]),(26,[(1,0,3),(2,4,1)]),(18,[(1,0,3)]),(26,[(1,0,3)]),(18,[(1,1,3)]),(26,[(1,1,3)])])) (
+  TL [(0,[(0,1,4)]),(0,[(0,2,3),(3,5,0)]),(16,[(1,0,1),(2,5,3)]),(26,[(1,0,1),(2,4,3)]),(5,[(2,0,1)]),(5,[(0,0,1)]),(11,[]),(18,[])])) (TN (
+  TL [(24,[]),(5,[]),(25,[]),(12,[]),(0,[(0,1,3),(1,5,0)]),(2,[(1,0,2),(1,0,1)]),(16,[(1,0,2),(1,0,1)]),(2,[(1,0,1),(2,5,2)])]) (
+  TL [(0,[(0,2,3)]),(0,[(0,2,3),(1,5,0)]),(0,[(0,1,3)]),(26,[]),(5,[(3,0,1)]),(2,[(1,0,1),(1,5,3)]),(0,[(0,3,2),(1,0,5),(0,6,1)]),(2,[(1,0,3),(2,5,1)])])))
+noncomputable def s0_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s0_cT.get (0,[]) i
+noncomputable def s0_cutAt (i : Nat) : CutV := mkCutF true s0_zAt (s0_cAt i)
+noncomputable def s0_kwT : BTree KwD := TN (TN (
+  TL [(21,42,17,46,5,58),(60,17,56,21,52,25),(41,6,40,7,9,38),(60,6,52,7,28,38),(3,20,2,21,1,22),(22,17,20,19,18,21),(21,18,17,22,20,19),(60,9,44,25,28,41)]) (
+  TL [(22,5,6,21,20,7),(21,18,20,19,17,22),(21,6,5,22,20,7)])) (
+  TL [(22,44,20,45,6,60),(60,6,28,7,44,22),(3,36,2,37,1,38),(38,17,36,19,34,21),(37,18,33,22,36,19),(21,34,20,35,17,38),(21,10,5,26,20,11),(26,17,24,19,18,25)])
+noncomputable def s0_kwAt (i : Nat) : KwD := s0_kwT.get (0,0,0,0,0,0) i
+noncomputable def s0_kcT : BTree (List Nat) := 
+  TL [[4,5,6],[10,11,12],[13,0,14],[5,0,16],[17,0,18]]
+noncomputable def s0_kcAt (i : Nat) : List Nat := s0_kcT.get [] i
 def s0_permAt : Nat → List Nat
   | 0 => []
   | 1 => [3,4,2,3]
   | _ => []
-def s0_t : FTabs := ⟨81, s0_cutAt, [3,7,11,15,19,21,22,23,25,26,29,30,35,37,38,41,43,45,46,53,54,57,58,60], 0, s0_kwAt, 2, s0_permAt⟩
+noncomputable def s0_t : FTabs := ⟨78, s0_cutAt, [(3,8),(21,2097152),(25,33554432),(37,0x2000000000),(22,4194304),(26,67108864),(41,0x20000000000),(60,0x1000000000000000),(38,0x4000000000),(11,2048),(7,128),(19,524288),(35,0x800000000),(46,0x400000000000),(58,0x400000000000000),(53,0x20000000000000),(29,0x20000000),(57,0x200000000000000),(54,0x40000000000000),(30,0x40000000),(45,0x200000000000),(15,32768),(43,0x80000000000)], 19, s0_kwAt, 5, s0_kcAt, 2, s0_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s0_W : FTabsP true s0_R s0_T s0_t :=
   ⟨cutsGoodF s0_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s0_T (s0_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s0_T (s0_kwAt j)) 19 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s0_kcAt j).all (fun e => Nat.blt e 19)) 5 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s0_T (s0_permAt j)) 2 0 = true) i (Nat.zero_le i) hi⟩
 def s0_st5 (_ : Nat) : List Nat := []
 theorem s0_I5 : LevelNF true s0_T 5 0 s0_st5 := by intro j hj; omega
-noncomputable def s0_st6 : Nat → List Nat
-  | 0 => [sw1,sw30,sw26,sw2,sw32,sw5,sw33]
-  | 1 => [sw34,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 2 => [sw36,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 3 => [sw0,sw38,sw1,sw2,sw37,sw3,sw5]
-  | 4 => [sw0,sw1,sw39,sw3,sw32,sw5,sw33]
-  | _ => []
-noncomputable def s0_h6 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[7],[],[],[],[],[],[],[]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 2 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 3 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 4 => [[],[],[],[],[],[],[],[],[65,15],[],[],[],[],[],[],[25],[],[],[],[],[]]
-  | _ => []
+noncomputable def s0_stT6 : BTree (Nat × Nat) := 
+  TL [(0x14004013002001,86023)]
+noncomputable def s0_st6 (i : Nat) : List Nat := getW swAt (s0_stT6.get (0,0) i)
+noncomputable def s0_hT6 : BTree (List Nat) := 
+  TL [[0x1801003f]]
+noncomputable def s0_h6 (i : Nat) : List Nat := s0_hT6.get [] i
 noncomputable def s0_chk6 (j : Nat) : Bool := stOKF true s0_T s0_t 5 0 s0_st5 (s0_st6 j) (s0_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C6 : ∀ j, 0 ≤ j → j < 5 → s0_chk6 j = true := span_ok (by decide +kernel : span s0_chk6 5 0 = true)
-theorem s0_I6 : LevelNF true s0_T 6 5 s0_st6 := levelStepF s0_B s0_W s0_I5 s0_C6
-noncomputable def s0_st7 : Nat → List Nat
-  | 0 => [sw40,sw0,sw1,sw30,sw26,sw2,sw5,sw33]
-  | 1 => [sw41,sw0,sw1,sw26,sw2,sw3,sw5]
-  | 2 => [sw42,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 3 => [sw0,sw1,sw29,sw43,sw2,sw3,sw5,sw33]
-  | 4 => [sw44,sw0,sw1,sw43,sw2,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw45,sw26,sw2,sw3,sw5,sw33]
-  | 6 => [sw0,sw1,sw46,sw26,sw2,sw3,sw5,sw33]
-  | 7 => [sw47,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw30,sw26,sw2,sw48,sw5,sw33]
-  | 9 => [sw0,sw1,sw30,sw26,sw2,sw49,sw5,sw33]
-  | 10 => [sw0,sw1,sw50,sw26,sw2,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 12 => [sw1,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 13 => [sw0,sw26,sw2,sw51,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw2,sw52,sw3,sw5,sw33]
-  | 15 => [sw53,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 16 => [sw53,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 18 => [sw1,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 19 => [sw0,sw26,sw2,sw54,sw3,sw5,sw33]
-  | 20 => [sw0,sw1,sw2,sw55,sw3,sw5,sw33]
-  | 21 => [sw56,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 22 => [sw56,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 23 => [sw0,sw1,sw2,sw57,sw3,sw5,sw33]
-  | 24 => [sw31,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw2,sw58,sw3,sw5,sw33]
-  | 26 => [sw31,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw59,sw60,sw2,sw3,sw5,sw33]
-  | 28 => [sw61,sw0,sw62,sw1,sw2,sw3,sw5,sw33]
-  | 29 => [sw0,sw1,sw63,sw2,sw48,sw5,sw33]
-  | 30 => [sw0,sw64,sw1,sw2,sw3,sw5,sw33]
-  | 31 => [sw65,sw0,sw1,sw2,sw32,sw5,sw33]
-  | 32 => [sw0,sw1,sw2,sw35,sw52,sw3,sw5,sw33]
-  | 33 => [sw34,sw0,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 34 => [sw34,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 35 => [sw66,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 36 => [sw0,sw1,sw2,sw37,sw55,sw3,sw5,sw33]
-  | 37 => [sw36,sw0,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 38 => [sw36,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 39 => [sw67,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 40 => [sw68,sw0,sw1,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s0_h7 : Nat → List (List Nat)
-  | 0 => [[],[4],[0],[4,7],[],[],[],[4],[],[],[],[],[],[],[],[],[],[],[4],[],[],[],[],[],[],[],[],[]]
-  | 1 => [[],[],[9,19],[],[],[],[20,21],[21],[],[],[],[20],[],[],[],[9,7],[7,22],[7,12],[],[],[]]
-  | 2 => [[],[],[7,4,8],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[7,22],[],[],[],[],[],[],[],[]]
-  | 3 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[5,2],[],[22,7],[8,7],[],[2,5],[],[],[23,9],[],[24],[],[],[],[]]
-  | 4 => [[],[],[26],[],[],[7,8],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[23,9],[],[],[],[],[],[]]
-  | 5 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[4,8],[],[],[],[],[],[15],[7,28],[],[],[],[],[],[],[]]
-  | 6 => [[],[],[],[],[],[],[],[1,0],[],[],[],[],[],[13],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 7 => [[],[],[7,4,10],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[7,13],[],[],[],[],[],[],[],[]]
-  | 8 => [[],[],[],[],[10000],[],[],[],[],[],[15],[],[],[4],[],[8],[],[],[],[15],[7,28],[],[],[],[],[],[],[]]
-  | 9 => [[],[],[],[],[],[],[],[],[],[],[13],[],[],[4],[],[10],[],[],[],[13,7],[],[28,13],[],[],[],[],[],[]]
-  | 10 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[4,10],[],[],[],[],[],[13,7],[],[9,13],[],[],[],[],[],[]]
-  | 11 => [[3],[],[],[],[],[],[],[],[],[0,15],[],[],[],[5,3],[0,5],[],[7,8],[],[],[],[],[],[],[],[],[],[],[]]
-  | 12 => [[3],[],[0,30,10064],[],[],[],[5,31],[0,5],[],[12,32],[],[],[],[],[],[],[],[],[],[],[]]
-  | 13 => [[6],[],[1,15],[],[],[],[5,15],[1,5],[],[12,15],[],[],[],[],[],[],[],[],[],[],[]]
-  | 14 => [[],[],[15],[],[],[],[],[15],[],[],[],[5,15],[],[],[],[15,7,4],[12,15],[15,9,10],[],[],[]]
-  | 15 => [[1,0],[0,1],[5],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 16 => [[1,0],[0,1],[5],[7,4],[2,8],[9,10],[],[],[],[],[],[],[],[],[],[],[],[5,26],[12,33],[],[]]
-  | 17 => [[3],[],[],[],[],[],[3],[],[],[0,15],[],[],[],[5,3],[0,5],[],[],[9,10],[],[],[],[],[],[],[2],[],[],[]]
-  | 18 => [[3],[],[0,35,10128],[],[],[35],[5,36],[0,5],[],[],[10001,9,37],[],[13],[],[],[],[],[36,3],[],[],[37,38]]
-  | 19 => [[6],[],[1,15],[],[],[],[5,15],[1,5],[],[],[15,9],[],[],[],[],[],[],[],[],[],[39,40]]
-  | 20 => [[],[],[15],[],[],[],[],[15],[],[],[],[5,15],[],[],[],[15,7,4],[15,7,8],[15,2,10],[],[],[42,43]]
-  | 21 => [[1,0],[0,1],[7],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 22 => [[1,0],[0,1],[5,2],[7,4],[4,8],[9,10],[],[],[],[],[],[],[44],[],[],[],[12,45],[],[],[46],[]]
-  | 23 => [[3],[],[0,3],[],[],[],[],[0,5,15],[],[],[],[3],[],[],[],[4],[2,1],[9,10],[],[],[]]
-  | 24 => [[3,5],[3],[3,48],[],[3,7],[],[],[0],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 25 => [[3],[],[0,3],[],[],[3],[],[0,5,15],[],[],[10,35],[3],[3,4],[],[],[4],[7,8],[3],[],[],[10,20]]
-  | 26 => [[3,5],[3],[3,48],[],[],[3,9],[],[0],[],[],[10,35],[],[3,4],[],[],[],[],[3],[],[],[10,20]]
-  | 27 => [[],[],[],[],[],[],[],[1,3],[],[3],[],[],[],[2],[],[4,7],[],[],[3,5],[],[],[],[],[],[],[],[],[]]
-  | 28 => [[],[5,2],[],[],[],[],[],[],[],[],[],[],[],[],[5,2],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 29 => [[4],[4],[],[8,7],[],[],[4],[],[7],[7],[13],[4],[7],[7],[20],[],[7],[],[4],[],[8,7]]
-  | 30 => [[7],[15],[],[7],[],[9],[0,13],[5,2],[7],[7],[9],[],[],[],[],[7],[],[],[],[],[7]]
-  | 31 => [[7,4],[4],[4],[7,10193],[],[],[60],[],[7],[7],[],[],[0],[],[],[4],[],[],[7],[],[13]]
-  | 32 => [[],[],[],[62],[],[],[],[],[30,15],[],[],[],[],[],[5,3],[],[],[],[0],[],[],[],[7,4],[3,8],[9,19],[],[],[]]
-  | 33 => [[3,5],[],[],[0],[],[],[],[10064],[],[],[],[],[],[],[15,30],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 34 => [[0,5],[15],[5,1],[7,4],[6,1],[9,10],[15],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 35 => [[15],[0,5],[5,0],[7,4],[3,0],[9,10],[15],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 36 => [[],[],[],[62],[],[],[],[],[35,15],[],[],[],[],[],[5,3],[],[],[],[0],[],[],[64],[28,4],[10257,20],[3,10],[],[],[]]
-  | 37 => [[3,5],[],[],[0],[],[],[9,3],[10128],[],[],[],[],[],[],[15,35],[],[],[],[],[],[],[],[],[],[66],[],[],[]]
-  | 38 => [[0,5],[15],[5,1],[7,4],[7,8],[6,1],[15],[],[],[],[],[],[],[35,15],[],[],[],[],[],[],[67,68]]
-  | 39 => [[15],[0,5],[5,0],[7,4],[7,8],[3,0],[15],[],[],[],[],[],[],[],[],[],[],[],[],[],[71,72]]
-  | 40 => [[0,7],[13],[5,2],[7,1],[7,8],[9,1],[13],[],[],[],[],[],[],[],[],[13,75],[],[],[],[],[13,76]]
-  | _ => []
-noncomputable def s0_chk7 (j : Nat) : Bool := stOKF true s0_T s0_t 6 5 s0_st6 (s0_st7 j) (s0_h7 j)
+theorem s0_C6 : sp s0_chk6 1 0 := span_ok (by decide +kernel)
+theorem s0_I6 : LevelNF true s0_T 6 1 s0_st6 := levelStepF s0_B s0_W s0_I5 s0_C6
+noncomputable def s0_stT7 : BTree (Nat × Nat) := TN (TN (
+  TL [(0x3010002001016,28676),(0x3010017002001,0x15007018),(0x4019003010002,86023),(0x401a003010001,86023),(0x400300200101b,86023),(0x1c003010002001,0x15007004),(0x401c003010002,86023),(0x401d003010001,86023)]) (
+  TL [(0x4003002001023,86023),(0x4003002001024,86023),(0x4003002001025,86023)])) (
+  TL [(0x400300200101e,86023),(0x4019003002012,86023),(0x401f003002001,86023),(0x401c003002012,86023),(0x18003020002001,86023),(0x14003002001021,86023),(0x2201c003002001,0x15007004),(0x1c003002001023,0x15007004)])
+noncomputable def s0_st7 (i : Nat) : List Nat := getW swAt (s0_stT7.get (0,0) i)
+noncomputable def s0_hT7 : BTree (List Nat) := TN (TN (
+  TL [[0x101401601500a008,53271],[0x1b008009005010,4104708],[0x101e01d004006001,126989,4099010],[0xd007006002010],[0x1005008006001002,0x102000b00a009003,135181],[0x100a010006001004,12299],[0x1024006023001004,0x2602500e00a,0xfb402803ecbc2],[0x100a007006002010,163879]]) (
+  TL [[0x1001008002006010,0x1041023007009005,66],[0x1005008006010001,0x46045004009],[0x100600100200800e,0x4a04900a009003]])) (
+  TL [[0x1003006005001002,0x102a00b00a009008,0x2c02b00d],[0x100802e006004],[0x100600500b001004,0x15009008023010],[0x100a02e00600b004,0x15005023001],[0x1500e009005008],[0xe00103a005008,4109251],[0x100601002303d004,0x101500501b03e001,11,61444375],[0x101000a001006004,262179,4114951]])
+noncomputable def s0_h7 (i : Nat) : List Nat := s0_hT7.get [] i
+noncomputable def s0_chk7 (j : Nat) : Bool := stOKF true s0_T s0_t 6 1 s0_st6 (s0_st7 j) (s0_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C7_0 : ∀ j, 0 ≤ j → j < 32 → s0_chk7 j = true := span_ok (by decide +kernel : span s0_chk7 32 0 = true)
+theorem s0_C7_0 : sp s0_chk7 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C7_1 : ∀ j, 32 ≤ j → j < 41 → s0_chk7 j = true := span_ok (by decide +kernel : span s0_chk7 9 32 = true)
-private theorem s0_C7 : ∀ j, 0 ≤ j → j < 41 → s0_chk7 j = true := (range_split s0_C7_0 s0_C7_1)
-theorem s0_I7 : LevelNF true s0_T 7 41 s0_st7 := levelStepF s0_B s0_W s0_I6 s0_C7
-noncomputable def s0_st8 : Nat → List Nat
-  | 0 => [sw61,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 1 => [sw40,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 2 => [sw0,sw1,sw29,sw26,sw2,sw3,sw5,sw33]
-  | 3 => [sw44,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 4 => [sw0,sw1,sw30,sw26,sw2,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw30,sw2,sw3,sw5,sw33]
-  | 6 => [sw69,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 7 => [sw69,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw26,sw70,sw2,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw26,sw71,sw2,sw3,sw5,sw33]
-  | 10 => [sw0,sw1,sw26,sw2,sw49,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw72,sw2,sw3,sw5,sw33]
-  | 12 => [sw31,sw0,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 13 => [sw31,sw0,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33]
-  | 15 => [sw74,sw0,sw1,sw2,sw3,sw5]
-  | 16 => [sw75,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 17 => [sw76,sw77,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 18 => [sw0,sw1,sw78,sw2,sw3,sw5,sw33]
-  | 19 => [sw79,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 20 => [sw61,sw80,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 21 => [sw76,sw80,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33]
-  | 23 => [sw81,sw0,sw1,sw3,sw5,sw33]
-  | 24 => [sw82,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 25 => [sw83,sw0,sw1,sw2,sw48,sw5,sw33]
-  | 26 => [sw0,sw1,sw84,sw2,sw3,sw5,sw33]
-  | 27 => [sw85,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 28 => [sw86,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 29 => [sw65,sw40,sw0,sw1,sw2,sw5,sw33]
-  | 30 => [sw0,sw87,sw1,sw2,sw3,sw5,sw33]
-  | 31 => [sw0,sw88,sw1,sw2,sw3,sw5,sw33]
-  | 32 => [sw0,sw89,sw1,sw2,sw3,sw5,sw33]
-  | 33 => [sw90,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 34 => [sw0,sw91,sw1,sw2,sw3,sw5,sw33]
-  | 35 => [sw65,sw0,sw1,sw2,sw48,sw5,sw33]
-  | 36 => [sw0,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 37 => [sw0,sw1,sw2,sw51,sw3,sw5,sw33]
-  | 38 => [sw0,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw2,sw54,sw3,sw5,sw33]
-  | 40 => [sw0,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 41 => [sw0,sw1,sw2,sw3,sw93,sw5,sw33]
-  | _ => []
-noncomputable def s0_h8 : Nat → List (List Nat)
-  | 0 => [[2],[0,3,2],[3,0,2],[1],[4],[5,3],[5,3],[1,6],[1,6],[1,2],[],[],[],[1],[2,5],[],[],[],[5,2],[4],[7,8],[9,10],[2,4],[],[],[],[],[]]
-  | 1 => [[4],[0,4,11],[4,0,11],[4],[1],[12,4,8],[13],[1,14],[1,14],[],[1,4],[],[],[1],[],[4,15],[],[],[4],[10000,4,7],[7,8],[13],[3],[],[],[],[],[]]
-  | 2 => [[3,6],[1,0],[6],[2,5],[],[],[],[0,1],[3],[2,5],[],[],[],[2],[5],[5,4,11,18,10065],[5,8,12],[5,10,10129],[2,5],[18],[10192,25,10257],[9,23],[5,2],[5,2],[5,2],[],[],[]]
-  | 3 => [[5,6],[3],[2],[5],[5,4,18],[5,8,12],[5,10,10321],[3,6],[6],[],[],[],[],[3],[],[],[],[],[5,2],[18],[10256,15,25],[9,15,23],[],[],[],[],[],[]]
-  | 4 => [[4,14],[1,0],[14],[],[11,10000],[],[],[0,1],[4],[],[11,15],[],[],[4],[5,2],[15],[12,8],[10384,10,10449],[18],[11,15,7],[7,28],[28,13],[18],[],[],[10512,11],[10576,11],[]]
-  | 5 => [[4,11,14],[4,7,0],[4],[4,11,7],[4,7],[4,13],[7,1,0],[7],[7,11],[7],[14,13,28],[7],[7],[7],[7,10,9],[4,7],[7],[7],[7],[7,11],[7]]
-  | 6 => [[14],[4],[4],[5,2],[15,11],[12,8],[15,10,10641],[4,14],[14],[],[],[],[],[4],[],[],[],[],[18],[15,7,4,11],[7,15,28],[28,13],[11,18],[],[],[],[],[]]
-  | 7 => [[7,14],[4],[7],[7],[7],[7,10,9],[4,11,14],[4],[4],[4,7],[4,13],[7],[7],[7],[14,13,15],[4,7],[7],[7],[7],[7],[7]]
-  | 8 => [[3,6],[6],[1,10704,5,10768],[],[],[],[],[3],[0,15,5,10832],[],[],[],[],[5,15,10896,10960,11024],[5,2],[7,4],[12,16],[9,19],[5],[5,4,18],[2],[5,10,34],[],[2,5],[5,2],[12,16],[],[]]
-  | 9 => [[3,6],[6],[1,11088,5,11152],[],[],[],[3],[3],[0,15,5,11216],[],[],[],[17,41],[5,15,11280,11345,11409],[5,2],[7,4],[7,20],[10513,9,10,17],[5],[5,4,18],[5,8,12],[2],[2,5],[5,2],[2,5],[],[18],[17,34]]
-  | 10 => [[4,13,14],[13,14],[],[1,13],[],[],[],[4],[],[0,13,15],[],[],[],[9,4],[10384,7,13,15],[10576,7,4,11],[7,20],[10577,9,10,13],[5,2],[11,18],[],[18],[10],[12,8],[4],[34],[4,10],[13,34]]
-  | 11 => [[1],[1],[1],[1],[1],[1],[4,0,7],[4],[4,7],[7],[13],[4],[1],[4,7],[4,7],[4],[4],[4],[4],[4],[7]]
-  | 12 => [[3],[3,2],[1,3,47,11472],[3],[3,4],[3,8],[3,19,9],[3,6],[1,3,47,11536],[],[],[],[],[0,15],[],[],[],[],[8],[4],[3],[20],[],[3,8],[20],[4],[],[]]
-  | 13 => [[3],[3,2],[1,3,47,11600],[3],[3,4],[3,20],[3,10],[3,6],[1,3,47,11664],[],[],[],[3],[0,15],[],[],[],[10,41],[10],[4],[20],[3],[3,4],[20],[3,10],[],[4],[10,20]]
-  | 14 => [[1],[1],[1],[1],[1],[1],[1],[2],[6,4,15],[6,8,15],[6,10,9],[2],[18],[11729,7,8,15],[9,10],[2],[2],[2],[18],[9,4,10],[9,8,10]]
-  | 15 => [[1],[9,10],[9],[7,4],[7,8],[1],[1],[1],[1],[9,3],[7,4],[7,8],[4],[7],[7]]
-  | 16 => [[1],[4,0,7],[4],[1],[4,7],[4,7],[1],[1],[1],[1],[1],[4],[4,7],[7],[13],[4],[4],[4],[4,7],[4],[7]]
-  | 17 => [[3,6,5],[1,3],[3],[15,3],[4],[7],[15,10,25],[3],[0,15],[3,2,5],[3,4],[3,7],[3,21,23,9],[],[3],[],[3,7],[],[15,3],[],[],[],[],[],[],[],[],[]]
-  | 18 => [[3],[3],[3],[3],[3],[3],[3,2],[3],[4],[6,15],[6,15],[3],[3,4],[3,7,8],[3,9,10],[3],[3],[3],[4],[4],[9,23]]
-  | 19 => [[4,7,8],[7,22],[7],[7],[4,7],[7,10,9],[4,8],[4],[4,8],[4,7],[4,8],[7],[7],[7],[20],[4],[7],[7],[7],[7],[7,8]]
-  | 20 => [[3,7,5],[3],[21,3,25],[1],[4],[7,3],[20],[7,1],[6,8,7],[3,7,5],[4],[1],[7,8],[],[1,3],[],[1,7],[],[3,25],[],[8,7],[],[3,4],[],[],[],[],[8,7]]
-  | 21 => [[5,7,6],[1,11793,25],[3],[21],[7],[7],[25],[7,21],[0,15],[5,2],[7],[3],[7,21,9],[],[7,25],[],[3,7],[],[21,3],[],[15],[],[],[],[],[],[],[25]]
-  | 22 => [[1],[1],[1],[1],[1],[1],[1],[14,3,15],[7,4],[7,8],[14,10,15],[18],[7,4],[7,8],[28,10],[4],[7],[18],[7,11856,11],[7,4],[7,8]]
-  | 23 => [[1],[5,3],[4],[5,3],[5,3],[1],[1],[1],[1],[7,4],[7,8],[9,10],[7],[7,4],[7,8]]
-  | 24 => [[1],[4,0,7],[4],[1],[4,7],[4,7],[1],[1],[1],[1],[1],[4],[4,7],[7],[9,10],[4],[4],[4],[4],[4,7],[7]]
-  | 25 => [[4,7,8],[4,7,11856],[4,7,50],[4,7,16],[4,7],[4,7,20],[4,8],[4],[4,7,8],[4,7],[4,8],[7],[7],[7],[20],[7],[7],[7],[4],[7],[7,8]]
-  | 26 => [[4],[4],[4],[4],[4],[4],[4,7],[4],[4],[7,15,14],[13],[4],[4],[4,7,8],[4,9,10],[4],[4],[4],[4],[4],[7,13]]
-  | 27 => [[7,13],[7,13],[7],[7],[7],[4],[4,13],[4],[4],[4,7],[4,9],[7],[7],[7],[9],[4,7],[7],[7],[7],[7],[7]]
-  | 28 => [[4,7,10],[7,53],[7,2,27],[7],[7],[4,7,1],[4,10],[4],[4,10],[4,7],[4,10],[7],[7],[7],[9,10],[4],[7],[7],[7],[7,9],[7]]
-  | 29 => [[7,0],[4,7],[4],[7],[7],[7],[4,7,11],[7,0],[4,6],[7],[7],[4,15],[4],[4,7],[4,13],[7],[7],[14,13,15],[7],[7],[7]]
-  | 30 => [[5],[3,6],[3,5],[3,4],[3,25,11793],[3,23,9],[3,6],[5,3],[6,7,4],[6,7,8],[6,9,10],[5,3],[6],[6],[6],[4],[5,3],[5,3],[57],[9,4,23],[9,23]]
-  | 31 => [[7,22],[14,21],[7],[7],[7],[21],[7,16,0],[7],[7],[7],[7,10,9],[7],[7,21],[7],[14,19,21],[7],[7],[7],[7],[7],[7]]
-  | 32 => [[7],[4,14],[4],[4,7],[4,28,7],[4,13],[4,14],[14,5,2],[7,4],[7,14,8],[14,9,10],[14],[7,4],[7,14],[14],[4,14,57],[7],[28,4,13],[7],[7,4],[7,13,28]]
-  | 33 => [[7,11920,1],[7,13],[7],[7],[7],[7,9],[13,15],[7],[7],[7],[9],[7],[7],[7],[9],[7],[7],[7],[7],[7],[7]]
-  | 34 => [[7,53],[13,21],[7],[7],[7],[9,13],[7,17,0],[7],[7],[7],[7,4,0],[7],[7,21],[7],[9,13],[7],[7],[7],[7],[7,9],[7]]
-  | 35 => [[7,8],[7,11],[7],[7,0],[7],[7,25],[14,59],[7],[7,11984],[7],[28],[7],[7,0],[7],[14,21],[7],[7],[7],[7],[7],[7,28]]
-  | 36 => [[3,10704,10768,11536,30],[3,5],[5],[3,4],[3,7,8],[3,19,9],[5,3],[30,12048,10896,12112,12176],[7,4],[7,8],[9,19],[5,3],[4],[5,3],[5,3],[7,4],[7,8],[9,19],[7],[7,4],[7,8]]
-  | 37 => [[6,15,10832,61],[5,6],[15,1,10896,12240],[7,22],[7,21],[9,19],[5,6],[5],[6,15],[6,7,15],[6,15],[5,6],[5,6],[5,6],[5,6],[7,15,4,22],[7,15,0,6],[9,15,10,19],[7],[7,19,9],[7,19]]
-  | 38 => [[3,11088,11152,11664,35],[3,5],[5],[3,4],[3,20],[3,9,10],[5,3],[35,12304,11280,12368,12432],[28,4],[35,20,69],[9,10,69,11985],[5,3],[4,13],[5,3],[5,3],[28,4],[69],[9,70,3],[28],[9,4,10],[9,10,69]]
-  | 39 => [[6,15,11216,41],[5,6],[15,1,11280,12496],[15,53,28],[15,21,73],[9,21],[5,6],[5],[6,15],[6,15],[6,9,15],[5,6],[5,6],[5,6],[5,6],[28,15,4,53],[73],[9,15,0,6],[28],[9,21],[9,21,73]]
-  | 40 => [[4,13],[4],[4,7],[7],[4,13],[4,9,10],[9,4],[7,4],[13,0,12560],[7,20],[9,10],[4,13,77],[9,4],[7],[9],[7,4],[7],[7,4],[7,13,8],[9,10],[7,10,13,78]]
-  | 41 => [[13],[9,7],[7,13],[13],[7,13],[9,13],[9,7],[7,13],[7],[7,15,14],[9,13],[7,13,79],[9,7],[7],[9,79],[7,13],[7,80],[7,13],[7,13,8],[9,13],[7,13,80]]
-  | _ => []
-noncomputable def s0_chk8 (j : Nat) : Bool := stOKF true s0_T s0_t 7 41 s0_st7 (s0_st8 j) (s0_h8 j)
+theorem s0_C7_1 : sp s0_chk7 8 8 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C8_0 : ∀ j, 0 ≤ j → j < 32 → s0_chk8 j = true := span_ok (by decide +kernel : span s0_chk8 32 0 = true)
+theorem s0_C7_2 : sp s0_chk7 3 16 := span_ok (by decide +kernel)
+theorem s0_C7 : sp s0_chk7 19 0 := (range_split s0_C7_0 (range_split s0_C7_1 s0_C7_2))
+theorem s0_I7 : LevelNF true s0_T 7 19 s0_st7 := levelStepF s0_B s0_W s0_I6 s0_C7
+noncomputable def s0_stT8 : BTree (Nat × Nat) := TN (TN (TN (
+  TL [(0x3010002001026,0x15007004),(0x3010002001027,0x15007004),(0x3010011002001,0x15007004),(0x3010002001028,0x15007004),(0x3010017002001,0x15007004),(0x4003017002001,86023),(0x3010002001029,0x15007004),(0x4003002001029,86023)]) (
+  TL [(0x400300203e001,86023),(0x400300200103f,86023),(0x4003002040001,86023),(0x18003002001021,86023),(0x4019003002001,86023),(0x401a003002001,86023),(0x401c003002001,86023),(0x401d003002001,86023)])) (
+  TL [(0x4003002001030,86023),(0x3002001032031,0x15007004),(0x4003033002001,86023),(0x4003002001034,86023),(0x3002001035026,0x15007004),(0x3002001035031,0x15007004),(0x4003020002001,86023),(0x7004002001036,21)])) (TN (TN (
+  TL [(0x302a010002001,0x15007004),(0x302b010002001,0x15007004),(0x2c003010002001,0x15007004),(0x400302d002001,86023),(0x302a002001012,0x15007004),(0x302b002001012,0x15007004),(0x400302e002001,86023),(0x400300200102f,7)]) (
+  TL [(0x41004003002001,86023),(0x42004003002001,86023)])) (
+  TL [(0x4003002001037,86023),(0x18003002001038,86023),(0x4003039002001,86023),(0x400300200103a,86023),(0x400300200103b,86023),(0x3002001027021,86023),(0x400300203c001,86023),(0x400300203d001,86023)]))
+noncomputable def s0_st8 (i : Nat) : List Nat := getW swAt (s0_stT8.get (0,0) i)
+noncomputable def s0_hT8 : BTree (List Nat) := TN (TN (TN (
+  TL [[0x1005006004002003,0x100a009008007001,11],[0x100900c001002005,0x101000d00800f00e,4,4098067],[0x1002007004003006,0x100900c005013001,0x1900a01800b00d,0xfa4f443a9940f,4102164],[0x1013003004007006,0x100b00d009005010,0x1900a018,0xfa605003e8bc6],[0x100200f01000500c,0x100601b008013001,0xe00900d003,0xfa204403e8b84,0xfa20683a998d9],[0x100100f00c005008,0xa00b01b00200e],[0x101300c00f010005,0x100d00300601b008,0xe00b009,4099014],[0x100b00e00f005008,0x1000c00a]]) (
+  TL [[0x100e01b00f005008,0x100b00a009003006,55],[0x1000200e00a008,20488640],[0x100101600a00e008,83959859],[0x100901b00f001008,0x1603901800c,61495688],[0x1009005006008004,0x1d00a014,0xea6a70003e8800,0xfa201c3aa1ac0,0x4e2ae1c1388987],[0x1014006008010007,0x101600203b01700a,0xb001005,0x4e226083a9b980,20489090],[0x100b00a005006004,0x100e01501b023043,68,0xea7a7003a9d940,0xea9a51c3aa3ac0,0xea9ed1c1389187,0xea98e283aa8b87],[0x101600a006010007,0x100202903304701b,4101,0x4e246083a9f980,61512578]])) (
+  TL [[0xe001008002005],[0x1005006008010004,0x100101800b002007,0xa019016003],[0x100a010007005004,0x1800b009008003],[0x100b017009005008,86026],[0x1005009002004008,0x7015016018006],[0x1006018016004008,0x1003001002007010,10,4128769],[0x100f009005002008,0x101b00401300b010,12,61491410],[0x1005004006008002,0xb00a009]])) (TN (TN (
+  TL [[0x1010007004003006,0x100100201100d005,0xb01301400a008,0xea6a80803e8802,0x4e228343a9ba08,0xea72c3403ec28d,70613],[0x1007012004003006,0x1002013005008010,0xb00a015029001,0xea7a8083a9d982,0x4e248343a9fa08,0xea84c3403e928d,0x127503a9a091,0x44e6c0006bd4],[0x100a00f00800500e,0x100202200b01300c,0x3006015010001,0xfa203c03e880e,0x1a05c03e8811,18455],[0xe001008002005],[0x102d002009005004,0x100700a014003015,65537,0xea868201389a02],[0x100201500500b004,0x101000100700302d,41,0xea8e8203aa2a02],[0x100700a00b003002,0x8013010005009,4102157],[0x100900500a002008,16395]]) (
+  TL [[0x100b00a00e008005,0x4c00904b015001,61516680],[0x104e04d00a00e008,0x900f010]])) (
+  TL [[0x100a001008002005,11],[0x1030015009005008,17,61491649],[0x100f01000e008005,0xb00a009],[0xa00e005008],[0x103300a00b005008,33660931],[0x100e010001005008,0xf00700c],[0x100a005006007004,0x100b009008019018,55,4129604],[0x101101700f016008,0x1400a00b001]]))
+noncomputable def s0_h8 (i : Nat) : List Nat := s0_hT8.get [] i
+noncomputable def s0_chk8 (j : Nat) : Bool := stOKF true s0_T s0_t 7 19 s0_st7 (s0_st8 j) (s0_h8 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C8_1 : ∀ j, 32 ≤ j → j < 42 → s0_chk8 j = true := span_ok (by decide +kernel : span s0_chk8 10 32 = true)
-private theorem s0_C8 : ∀ j, 0 ≤ j → j < 42 → s0_chk8 j = true := (range_split s0_C8_0 s0_C8_1)
+theorem s0_C8_0 : sp s0_chk8 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s0_C8_1 : sp s0_chk8 8 8 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s0_C8_2 : sp s0_chk8 8 16 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s0_C8_3 : sp s0_chk8 8 24 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s0_C8_4 : sp s0_chk8 8 32 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s0_C8_5 : sp s0_chk8 2 40 := span_ok (by decide +kernel)
+theorem s0_C8 : sp s0_chk8 42 0 := (range_split s0_C8_0 (range_split s0_C8_1 (range_split s0_C8_2 (range_split s0_C8_3 (range_split s0_C8_4 s0_C8_5)))))
 theorem s0_I8 : LevelNF true s0_T 8 42 s0_st8 := levelStepF s0_B s0_W s0_I7 s0_C8
-noncomputable def s0_st9 : Nat → List Nat
-  | 0 => [sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 1 => [sw31,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 2 => [sw11,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 3 => [sw61,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 4 => [sw83,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 5 => [sw40,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 6 => [sw76,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 7 => [sw65,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 10 => [sw0,sw1,sw2,sw49,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s0_h9 : Nat → List (List Nat)
-  | 0 => [[0,1],[0],[1,2,10000],[1,11,10064],[1,16,10001],[1,17,10065],[0,1],[0],[0],[0],[0],[10128,27,2,10192],[10256,10320,11,10384,10448],[10129,29,16,10193],[10257,10321,17,10385,10449],[18],[10512,2,16],[10576,2,17],[10577,11,16],[10640,11,17],[34]]
-  | 1 => [[0],[0,1],[1,2,27],[1,11,10704],[1,16,29],[1,17,10705],[0,1],[1],[1],[1],[1],[0],[0],[0],[0],[4],[10768,3,8],[10832,3,10],[10833,4,8],[13],[20]]
-  | 2 => [[1],[1,10896,0],[1,27],[1,11,49,50,10961],[1,16,29],[1,17,11025],[1],[1,2],[1],[1],[1],[5,2],[50],[51,8,11089],[9,10],[4],[5,2],[5,2],[50],[9,4,10],[9,8,10]]
-  | 3 => [[2],[5,0,3,11152,27],[1],[4,27,11,50],[5,27,16,29],[5,27,17,11217],[1,10000,52],[1,2],[1,4],[1,25,11280],[1,23,9],[5,2,50,27],[50],[52,25,11345],[9,23],[4,50],[5,2],[5,2],[50],[9,4,23],[9,23]]
-  | 4 => [[1],[1,11408,0],[1,2,50,11472],[1,49],[1,16,29],[1,17,11537],[1],[1],[1,11],[1],[1],[50],[7,4],[7,8],[28,10],[4],[7],[28,3,10],[7,11600,49],[7,4],[7,8]]
-  | 5 => [[4,11],[7,0,4,11664,10448],[4,27,2],[1],[7,29,16],[7,11728,4,17,11793],[1,10064,54],[1,4],[1,4,11],[1,28,7],[1,13],[50],[7,4,49,11856],[7,28],[28,13],[4,49,50],[7],[28,4,13],[7],[7,4],[7,13,28]]
-  | 6 => [[5,1,6,11920,27],[0,2],[0],[5,27,11,50],[5,27,16,29],[5,27,17,11985],[0],[5,2,50,27],[50],[11088,25,11344],[9,23],[0,2],[0],[0],[0],[5,2],[5,2],[5,2],[50],[9,18,23],[9,23]]
-  | 7 => [[7,1,14,12048,10448],[0,11],[7,27,2],[0],[7,29,16],[7,12112,14,17,12177],[0],[50],[7,11,49,11856],[7,28],[28,58],[0],[0,11],[0],[0],[7,49,50],[7],[28,7,50],[7,12240,49],[7,11],[7,28]]
-  | 8 => [[61,10512,10768],[5,1,27,12304],[5,2],[7,18],[7,16],[9,19],[5,0,27,12368],[5,2],[7,18],[7,16],[9,19],[5,16],[5,27,11,50],[2],[5,27,17,63],[5,2],[2,16],[5,27,50],[7,29,50],[7,18],[7,16]]
-  | 9 => [[41,10576,10832],[5,1,27,12432],[5,2],[28,18],[63],[9,11601,17,56],[5,0,27,12496],[5,2],[28,18],[41,25,63],[9,17,56,12241],[5,17],[5,27,11,50],[5,27,16,29],[2],[5,2,50],[5,27,50],[2,17],[28],[9,50],[9,17,56,63]]
-  | 10 => [[13,10640,74],[9,7],[7,1,13,12560,11728],[7,11],[7,25],[9,13],[9,7],[7,0,13,12624,12112],[7,11],[7,25],[9,13],[7,27,2],[7,49,50],[7],[9,50],[7,17],[7,29,16],[9,11],[7,63],[11,17],[7,13,56,63]]
-  | _ => []
+noncomputable def s0_stT9 : BTree (Nat × Nat) := TN (
+  TL [(0x4003010002001,86023),(0x4003002001012,86023),(0x4003002001043,86023),(0x4003002001026,86023),(0x4003002001038,86023),(0x4003002001027,86023),(0x4003002001031,86023),(0x4003002001021,86023)]) (
+  TL [(0x400302a002001,86023),(0x400302b002001,86023),(0x402c003002001,86023)])
+noncomputable def s0_st9 (i : Nat) : List Nat := getW swAt (s0_stT9.get (0,0) i)
+noncomputable def s0_hT9 : BTree (List Nat) := TN (
+  TL [[0x101100c003002001,0x2201301c01a012,0xea66d0c3a98b42,0xea68d143a99344,0xea6ed2c3a9a84b,0xea763303a9c84c,0xea7ef303a9eb4c,0xea70d343a9b04d,0xea783383a9d04e,0xea80f383a9f34e,0xea861443aa0850,0xea8a14c3aa2052],[0x1009004005001002,0x101c01100c01a003,0x1500e00b012,0xea90f143aa3bc3,0xea961443aa4850,61497426],[0x100a006030003002,0x101a00100500900b,0x1201c01102f00c,0xeaa100c3aa69c1,0x620343aa93c5,61514573],[0x103001a003002006,0x103201901800a005,0x1c01100c004001,0x247143aaa9c1,0xea625183aac3c5,0xeab8d343aacb49],[0x102f030005008002,0x100300100b01b009,0x400c01201c011,0xeabf0083aae9c1,0xeac63483ab13c5],[0x100e01b002008005,0x101a00102f03000c,0x3401201101c003,0xea7eb043ab29c1,0xead4f143ab38c5,0xead6e303a99946],[0x103001a003001006,0x100700201901800a,0x1301201c01100c,0xeae0f143ab69c0,0xeab6d243aa9849],[0x103001b00c001008,0x100301a00200f02f,0x3801201101c,0xea7eb003ab89c0,0xeaecf143ab98c5,0xeaee3483ab5b88]]) (
+  TL [[0x101100301a008006,0x103b01400a030013,0x3c01200c001002,0xea929003aa0940,0xeaf66183abc981,57490],[0x100a01200301a006,0x102903603c01b030,0xc018001002013,0xea969003aa1940,0xeac82143abe981,0xeaf0e283abf986,0x38f3400089cd],[0x101800c00a00e008,0x100204803c012030,0x1c02f00301a001,0xeb026083aa2940,0xeb0661c3ab3b82,0x220403ab9b87,110612]])
+noncomputable def s0_h9 (i : Nat) : List Nat := s0_hT9.get [] i
 noncomputable def s0_chk9 (j : Nat) : Bool := stOKF true s0_T s0_t 8 42 s0_st8 (s0_st9 j) (s0_h9 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C9 : ∀ j, 0 ≤ j → j < 11 → s0_chk9 j = true := span_ok (by decide +kernel : span s0_chk9 11 0 = true)
+theorem s0_C9_0 : sp s0_chk9 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s0_C9_1 : sp s0_chk9 3 8 := span_ok (by decide +kernel)
+theorem s0_C9 : sp s0_chk9 11 0 := (range_split s0_C9_0 s0_C9_1)
 theorem s0_I9 : LevelNF true s0_T 9 11 s0_st9 := levelStepF s0_B s0_W s0_I8 s0_C9
-noncomputable def s0_st10 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s0_h10 : Nat → List (List Nat)
-  | 0 => [[0,10000,10064],[10128,50,10192],[10256,49,10320],[10129,55,10193],[10257,56,10321],[0,50,10384],[0,49,10448],[0,55,10385],[0,56,10449],[50],[10512,50,55],[10576,50,56],[10577,49,55],[10640,49,56],[63]]
-  | _ => []
+noncomputable def s0_stT10 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,21)]
+noncomputable def s0_st10 (i : Nat) : List Nat := getW swAt (s0_stT10.get (0,0) i)
+noncomputable def s0_hT10 : BTree (List Nat) := 
+  TL [[0x103603502f030001,60,0xea669003a98940,0xea6ed043a9a841,0xea76d083a9c842,0xea70d0c3a9b043,0xea78d103a9d044,0xea7ed183a9eb45,0xea80d203a9f347,0xea8612c3aa084a,0xea8a1343aa204c]]
+noncomputable def s0_h10 (i : Nat) : List Nat := s0_hT10.get [] i
 noncomputable def s0_chk10 (j : Nat) : Bool := stOKF true s0_T s0_t 9 11 s0_st9 (s0_st10 j) (s0_h10 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C10 : ∀ j, 0 ≤ j → j < 1 → s0_chk10 j = true := span_ok (by decide +kernel : span s0_chk10 1 0 = true)
+theorem s0_C10 : sp s0_chk10 1 0 := span_ok (by decide +kernel)
 theorem s0_I10 : LevelNF true s0_T 10 1 s0_st10 := levelStepF s0_B s0_W s0_I9 s0_C10
 theorem s0_L : LowN true s0_R s0_T 11 := lowSearchF s0_B s0_I10 (by omega) (by decide +kernel)
 
@@ -3799,32 +4578,34 @@ def s24_zAt : Nat → SliceD
 theorem s24_Y : ∀ i < 1, SliceN true s24_R s24_T (s24_zAt i) := by
   intro i hi; interval_cases i
   · exact s24_S0
-def s24_cAt : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | _ => (0,[])
-def s24_cutAt (i : Nat) : CutV := mkCutF true s24_zAt (s24_cAt i)
-def s24_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s24_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s24_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s24_cT.get (0,[]) i
+noncomputable def s24_cutAt (i : Nat) : CutV := mkCutF true s24_zAt (s24_cAt i)
+noncomputable def s24_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s24_kcAt (_ : Nat) : List Nat := []
 def s24_permAt (_ : Nat) : List Nat := []
-def s24_t : FTabs := ⟨1, s24_cutAt, [3,5,6,9,10], 0, s24_kwAt, 0, s24_permAt⟩
+noncomputable def s24_t : FTabs := ⟨1, s24_cutAt, [(3,8),(5,32),(9,512),(6,64),(10,1024)], 0, s24_kwAt, 0, s24_kcAt, 0, s24_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s24_W : FTabsP true s24_R s24_T s24_t :=
   ⟨cutsGoodF s24_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s24_T (s24_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s24_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s24_T (s24_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s24_st3 (_ : Nat) : List Nat := []
 theorem s24_I3 : LevelNF true s24_T 3 0 s24_st3 := by intro j hj; omega
-noncomputable def s24_st4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3]
-  | _ => []
-noncomputable def s24_h4 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[],[0]]
-  | _ => []
+noncomputable def s24_stT4 : BTree (Nat × Nat) := 
+  TL [(0x4003002001,0)]
+noncomputable def s24_st4 (i : Nat) : List Nat := getW swAt (s24_stT4.get (0,0) i)
+noncomputable def s24_hT4 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s24_h4 (i : Nat) : List Nat := s24_hT4.get [] i
 noncomputable def s24_chk4 (j : Nat) : Bool := stOKF true s24_T s24_t 3 0 s24_st3 (s24_st4 j) (s24_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s24_C4 : ∀ j, 0 ≤ j → j < 1 → s24_chk4 j = true := span_ok (by decide +kernel : span s24_chk4 1 0 = true)
+theorem s24_C4 : sp s24_chk4 1 0 := span_ok (by decide +kernel)
 theorem s24_I4 : LevelNF true s24_T 4 1 s24_st4 := levelStepF s24_B s24_W s24_I3 s24_C4
 theorem s24_L : LowN true s24_R s24_T 5 := lowSearchF s24_B s24_I4 (by omega) (by decide +kernel)
 
@@ -3852,6 +4633,12 @@ def s50_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,1,9)]
 theorem s50_B : baseOK s50_T s50_R s50_E = true := by decide +kernel
 theorem s50_L : LowN false s50_R s50_T 5 := lower_down s21_L
 
+def s41_T : Nat := 0xe888e888e888e888
+def s41_R : List Nat := [0, 1, 2, 3]
+def s41_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,9,13),(3,5,13)]
+theorem s41_B : baseOK s41_T s41_R s41_E = true := by decide +kernel
+theorem s41_L : LowN false s41_R s41_T 5 := lower_down s12_L
+
 def s34_T : Nat := 0xeac8eac8eac8eac8
 def s34_R : List Nat := [0, 1, 2, 3]
 def s34_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,2,6),(3,1,9)]
@@ -3877,31 +4664,31 @@ theorem s29_S5 : SliceN false s29_R s29_T (0xffff0000ffff0000,8,[0, 1, 2, 3, 5])
 theorem s29_S6 : SliceN false s29_R s29_T (0xffff0000,5,[0, 1, 2, 3]) := mkSlice (w:=16) s29_B s53_B s53_L (by decide +kernel)
 theorem s29_S7 : SliceN false s29_R s29_T (0x3300330033003300,5,[0, 4, 5, 2]) := mkSlice (w:=8) s29_B s38_B s38_L (by decide +kernel)
 theorem s29_S8 : SliceN false s29_R s29_T (0xffff000000000000,7,[0, 1, 2, 3]) := mkSlice (w:=48) s29_B s54_B s54_L (by decide +kernel)
-theorem s29_S9 : SliceN false s29_R s29_T (0x3000300030003000,4,[0, 4, 5]) := mkSlice (w:=12) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S10 : SliceN false s29_R s29_T (0xf0f0000,4,[0, 1, 3]) := mkSlice (w:=16) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S11 : SliceN false s29_R s29_T (0x5500550000000000,4,[1, 2, 4]) := mkSlice (w:=40) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S12 : SliceN false s29_R s29_T (0xff00ff00ff00ff00,8,[0, 1, 4, 5, 2]) := mkSlice (w:=8) s29_B s56_B s56_L (by decide +kernel)
-theorem s29_S13 : SliceN false s29_R s29_T (0xffff00000000,5,[0, 1, 2, 3]) := mkSlice (w:=32) s29_B s50_B s50_L (by decide +kernel)
-theorem s29_S14 : SliceN false s29_R s29_T (0xffffffff00000000,8,[0, 1, 2, 3, 4]) := mkSlice (w:=32) s29_B s56_B s56_L (by decide +kernel)
-theorem s29_S15 : SliceN false s29_R s29_T (0xf0f0f0f00000000,5,[0, 1, 3, 4]) := mkSlice (w:=32) s29_B s38_B s38_L (by decide +kernel)
-theorem s29_S16 : SliceN false s29_R s29_T (0xf000f000f000f00,5,[0, 1, 4, 5]) := mkSlice (w:=8) s29_B s50_B s50_L (by decide +kernel)
-theorem s29_S17 : SliceN false s29_R s29_T (0x5555000055550000,5,[1, 2, 3, 5]) := mkSlice (w:=16) s29_B s38_B s38_L (by decide +kernel)
-theorem s29_S18 : SliceN false s29_R s29_T (0x3333333300000000,5,[0, 2, 3, 4]) := mkSlice (w:=32) s29_B s38_B s38_L (by decide +kernel)
-theorem s29_S19 : SliceN false s29_R s29_T (0x5555000000000000,4,[1, 2, 3]) := mkSlice (w:=48) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S20 : SliceN false s29_R s29_T (0x3333000033330000,5,[0, 2, 3, 5]) := mkSlice (w:=16) s29_B s38_B s38_L (by decide +kernel)
-theorem s29_S21 : SliceN false s29_R s29_T (0x4444444444444444,4,[2, 4, 3, 5]) := mkSlice (w:=2) s29_B s34_B s34_L (by decide +kernel)
-theorem s29_S22 : SliceN false s29_R s29_T (0xf000f000f000f000,7,[0, 1, 4, 5]) := mkSlice (w:=12) s29_B s54_B s54_L (by decide +kernel)
-theorem s29_S23 : SliceN false s29_R s29_T (0xf0f0f0f0f0f0f0f,7,[0, 1, 3, 4, 5]) := mkSlice (w:=0) s29_B s49_B s49_L (by decide +kernel)
+theorem s29_S9 : SliceN false s29_R s29_T (0xff00ff00ff00ff00,8,[0, 1, 4, 5, 2]) := mkSlice (w:=8) s29_B s56_B s56_L (by decide +kernel)
+theorem s29_S10 : SliceN false s29_R s29_T (0xffff00000000,5,[0, 1, 2, 3]) := mkSlice (w:=32) s29_B s50_B s50_L (by decide +kernel)
+theorem s29_S11 : SliceN false s29_R s29_T (0xffffffff00000000,8,[0, 1, 2, 3, 4]) := mkSlice (w:=32) s29_B s56_B s56_L (by decide +kernel)
+theorem s29_S12 : SliceN false s29_R s29_T (0x5555000055550000,5,[1, 2, 3, 5]) := mkSlice (w:=16) s29_B s38_B s38_L (by decide +kernel)
+theorem s29_S13 : SliceN false s29_R s29_T (0x5555555500000000,5,[1, 2, 3, 4]) := mkSlice (w:=32) s29_B s41_B s41_L (by decide +kernel)
+theorem s29_S14 : SliceN false s29_R s29_T (0x3333333300000000,5,[0, 2, 3, 4]) := mkSlice (w:=32) s29_B s38_B s38_L (by decide +kernel)
+theorem s29_S15 : SliceN false s29_R s29_T (0x5555000000000000,4,[1, 2, 3]) := mkSlice (w:=48) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S16 : SliceN false s29_R s29_T (0x3333000033330000,5,[0, 2, 3, 5]) := mkSlice (w:=16) s29_B s38_B s38_L (by decide +kernel)
+theorem s29_S17 : SliceN false s29_R s29_T (0x4444444444444444,4,[2, 4, 3, 5]) := mkSlice (w:=2) s29_B s34_B s34_L (by decide +kernel)
+theorem s29_S18 : SliceN false s29_R s29_T (0x5500550000000000,4,[1, 2, 4]) := mkSlice (w:=40) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S19 : SliceN false s29_R s29_T (0xf000f000f000f000,7,[0, 1, 4, 5]) := mkSlice (w:=12) s29_B s54_B s54_L (by decide +kernel)
+theorem s29_S20 : SliceN false s29_R s29_T (0xf000f000f000f00,5,[0, 1, 4, 5]) := mkSlice (w:=8) s29_B s50_B s50_L (by decide +kernel)
+theorem s29_S21 : SliceN false s29_R s29_T (0xf0f0000,4,[0, 1, 3]) := mkSlice (w:=16) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S22 : SliceN false s29_R s29_T (0xf0f0f0f00000000,5,[0, 1, 3, 4]) := mkSlice (w:=32) s29_B s38_B s38_L (by decide +kernel)
+theorem s29_S23 : SliceN false s29_R s29_T (0x3000300030003000,4,[0, 4, 5]) := mkSlice (w:=12) s29_B s39_B s39_L (by decide +kernel)
 theorem s29_S24 : SliceN false s29_R s29_T (0xf0000000f0,4,[0, 1, 5]) := mkSlice (w:=4) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S25 : SliceN false s29_R s29_T (0xffff0000ffff,7,[0, 1, 5, 2, 3]) := mkSlice (w:=0) s29_B s49_B s49_L (by decide +kernel)
-theorem s29_S26 : SliceN false s29_R s29_T (0xff000000ff00,5,[0, 1, 5, 2]) := mkSlice (w:=8) s29_B s38_B s38_L (by decide +kernel)
-theorem s29_S27 : SliceN false s29_R s29_T (0xf000f0,4,[0, 1, 4]) := mkSlice (w:=4) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S28 : SliceN false s29_R s29_T (0xff0000,4,[0, 1, 2]) := mkSlice (w:=16) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S29 : SliceN false s29_R s29_T (0x3333000000000000,4,[0, 2, 3]) := mkSlice (w:=48) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S30 : SliceN false s29_R s29_T (0xf000f00,4,[0, 1, 4]) := mkSlice (w:=8) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S31 : SliceN false s29_R s29_T (0xf0000000f000,4,[0, 1, 5]) := mkSlice (w:=12) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S32 : SliceN false s29_R s29_T (0xff00000000,4,[0, 1, 2]) := mkSlice (w:=32) s29_B s39_B s39_L (by decide +kernel)
-theorem s29_S33 : SliceN false s29_R s29_T (0xf0f000000000000,4,[0, 1, 3]) := mkSlice (w:=48) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S25 : SliceN false s29_R s29_T (0xf0f0f0f0f0f0f0f,7,[0, 1, 3, 4, 5]) := mkSlice (w:=0) s29_B s49_B s49_L (by decide +kernel)
+theorem s29_S26 : SliceN false s29_R s29_T (0xffff0000ffff,7,[0, 1, 5, 2, 3]) := mkSlice (w:=0) s29_B s49_B s49_L (by decide +kernel)
+theorem s29_S27 : SliceN false s29_R s29_T (15728880,4,[0, 1, 4]) := mkSlice (w:=4) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S28 : SliceN false s29_R s29_T (16711680,4,[0, 1, 2]) := mkSlice (w:=16) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S29 : SliceN false s29_R s29_T (0xff000000ff00,5,[0, 1, 5, 2]) := mkSlice (w:=8) s29_B s38_B s38_L (by decide +kernel)
+theorem s29_S30 : SliceN false s29_R s29_T (0x3333000000000000,4,[0, 2, 3]) := mkSlice (w:=48) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S31 : SliceN false s29_R s29_T (0xf000f00,4,[0, 1, 4]) := mkSlice (w:=8) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S32 : SliceN false s29_R s29_T (0xf0000000f000,4,[0, 1, 5]) := mkSlice (w:=12) s29_B s39_B s39_L (by decide +kernel)
+theorem s29_S33 : SliceN false s29_R s29_T (0xff00000000,4,[0, 1, 2]) := mkSlice (w:=32) s29_B s39_B s39_L (by decide +kernel)
 def s29_zAt : Nat → SliceD
   | 0 => (0x3333333333333333,8,[0,2,3,4,5])
   | 1 => (0xf0f0f0f0f0f0f0f0,8,[0,1,4,5,3])
@@ -3912,31 +4699,31 @@ def s29_zAt : Nat → SliceD
   | 6 => (0xffff0000,5,[0,1,2,3])
   | 7 => (0x3300330033003300,5,[0,4,5,2])
   | 8 => (0xffff000000000000,7,[0,1,2,3])
-  | 9 => (0x3000300030003000,4,[0,4,5])
-  | 10 => (0xf0f0000,4,[0,1,3])
-  | 11 => (0x5500550000000000,4,[1,2,4])
-  | 12 => (0xff00ff00ff00ff00,8,[0,1,4,5,2])
-  | 13 => (0xffff00000000,5,[0,1,2,3])
-  | 14 => (0xffffffff00000000,8,[0,1,2,3,4])
-  | 15 => (0xf0f0f0f00000000,5,[0,1,3,4])
-  | 16 => (0xf000f000f000f00,5,[0,1,4,5])
-  | 17 => (0x5555000055550000,5,[1,2,3,5])
-  | 18 => (0x3333333300000000,5,[0,2,3,4])
-  | 19 => (0x5555000000000000,4,[1,2,3])
-  | 20 => (0x3333000033330000,5,[0,2,3,5])
-  | 21 => (0x4444444444444444,4,[2,4,3,5])
-  | 22 => (0xf000f000f000f000,7,[0,1,4,5])
-  | 23 => (0xf0f0f0f0f0f0f0f,7,[0,1,3,4,5])
+  | 9 => (0xff00ff00ff00ff00,8,[0,1,4,5,2])
+  | 10 => (0xffff00000000,5,[0,1,2,3])
+  | 11 => (0xffffffff00000000,8,[0,1,2,3,4])
+  | 12 => (0x5555000055550000,5,[1,2,3,5])
+  | 13 => (0x5555555500000000,5,[1,2,3,4])
+  | 14 => (0x3333333300000000,5,[0,2,3,4])
+  | 15 => (0x5555000000000000,4,[1,2,3])
+  | 16 => (0x3333000033330000,5,[0,2,3,5])
+  | 17 => (0x4444444444444444,4,[2,4,3,5])
+  | 18 => (0x5500550000000000,4,[1,2,4])
+  | 19 => (0xf000f000f000f000,7,[0,1,4,5])
+  | 20 => (0xf000f000f000f00,5,[0,1,4,5])
+  | 21 => (0xf0f0000,4,[0,1,3])
+  | 22 => (0xf0f0f0f00000000,5,[0,1,3,4])
+  | 23 => (0x3000300030003000,4,[0,4,5])
   | 24 => (0xf0000000f0,4,[0,1,5])
-  | 25 => (0xffff0000ffff,7,[0,1,5,2,3])
-  | 26 => (0xff000000ff00,5,[0,1,5,2])
-  | 27 => (0xf000f0,4,[0,1,4])
-  | 28 => (0xff0000,4,[0,1,2])
-  | 29 => (0x3333000000000000,4,[0,2,3])
-  | 30 => (0xf000f00,4,[0,1,4])
-  | 31 => (0xf0000000f000,4,[0,1,5])
-  | 32 => (0xff00000000,4,[0,1,2])
-  | 33 => (0xf0f000000000000,4,[0,1,3])
+  | 25 => (0xf0f0f0f0f0f0f0f,7,[0,1,3,4,5])
+  | 26 => (0xffff0000ffff,7,[0,1,5,2,3])
+  | 27 => (15728880,4,[0,1,4])
+  | 28 => (16711680,4,[0,1,2])
+  | 29 => (0xff000000ff00,5,[0,1,5,2])
+  | 30 => (0x3333000000000000,4,[0,2,3])
+  | 31 => (0xf000f00,4,[0,1,4])
+  | 32 => (0xf0000000f000,4,[0,1,5])
+  | 33 => (0xff00000000,4,[0,1,2])
   | _ => (0,0,[])
 theorem s29_Y : ∀ i < 34, SliceN false s29_R s29_T (s29_zAt i) := by
   intro i hi; interval_cases i
@@ -3974,2935 +4761,668 @@ theorem s29_Y : ∀ i < 34, SliceN false s29_R s29_T (s29_zAt i) := by
   · exact s29_S31
   · exact s29_S32
   · exact s29_S33
-def s29_cAt_0 : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (0,[])
-  | 1 => (1,[])
-  | 2 => (2,[])
-  | 3 => (3,[])
-  | 4 => (4,[])
-  | 5 => (5,[(1,0,2)])
-  | 6 => (6,[])
-  | 7 => (7,[])
-  | 8 => (5,[(1,0,3)])
-  | 9 => (8,[])
-  | 10 => (9,[])
-  | 11 => (10,[])
-  | 12 => (11,[])
-  | 13 => (5,[(1,2,3)])
-  | 14 => (12,[])
-  | 15 => (13,[])
-  | 16 => (14,[(1,0,2)])
-  | 17 => (8,[(1,0,2)])
-  | 18 => (15,[])
-  | 19 => (8,[(1,2,3)])
-  | 20 => (16,[])
-  | 21 => (17,[])
-  | 22 => (18,[])
-  | 23 => (19,[])
-  | 24 => (0,[(0,0,1)])
-  | 25 => (20,[])
-  | 26 => (21,[])
-  | 27 => (22,[])
-  | 28 => (1,[(1,0,2)])
-  | 29 => (1,[(1,0,3)])
-  | 30 => (23,[(0,0,1)])
-  | 31 => (24,[])
-  | 32 => (1,[(1,2,3)])
-  | 33 => (22,[(1,2,3)])
-  | 34 => (0,[(0,1,3)])
-  | 35 => (25,[(0,0,1)])
-  | 36 => (22,[(1,0,2)])
-  | 37 => (0,[(0,1,3),(1,5,0)])
-  | 38 => (0,[(0,1,4)])
-  | 39 => (22,[(1,0,3)])
-  | 40 => (0,[(0,1,4),(1,5,0)])
-  | 41 => (22,[(1,0,1)])
-  | 42 => (25,[(1,0,1)])
-  | 43 => (14,[(1,0,1)])
-  | 44 => (5,[(1,0,1)])
-  | 45 => (23,[(1,0,1)])
-  | 46 => (26,[])
-  | 47 => (1,[(1,0,1),(1,0,2)])
-  | 48 => (5,[(1,0,1),(1,0,2)])
-  | 49 => (27,[])
-  | 50 => (1,[(1,0,1),(1,0,3)])
-  | 51 => (14,[(1,0,1),(1,0,2)])
-  | 52 => (22,[(1,0,1),(1,0,3)])
-  | 53 => (8,[(1,0,1),(1,0,2)])
-  | 54 => (8,[(1,0,1),(1,4,2)])
-  | 55 => (0,[(0,0,2)])
-  | 56 => (28,[])
-  | 57 => (0,[(0,0,4)])
-  | 58 => (12,[(1,0,1),(1,0,2)])
-  | 59 => (1,[(1,0,1),(1,5,3)])
-  | 60 => (22,[(1,0,1),(1,0,2)])
-  | 61 => (22,[(1,0,1),(1,4,2)])
-  | 62 => (8,[(1,0,1)])
-  | 63 => (29,[])
-  | _ => (0,[])
-def s29_cAt_1 : Nat → Nat × List (Nat × Nat × Nat)
-  | 0 => (5,[(1,0,1),(1,0,3)])
-  | 1 => (0,[(0,0,2),(0,2,3)])
-  | 2 => (30,[])
-  | 3 => (1,[(1,0,1),(1,1,3)])
-  | 4 => (14,[(1,0,1),(1,1,2)])
-  | 5 => (5,[(1,1,2)])
-  | 6 => (14,[(1,1,2)])
-  | 7 => (5,[(1,1,3)])
-  | 8 => (1,[(1,0,1),(1,0,3),(1,1,3)])
-  | 9 => (8,[(1,0,1),(1,0,3)])
-  | 10 => (31,[])
-  | 11 => (25,[(1,0,1),(0,5,3)])
-  | 12 => (23,[(1,0,1),(0,5,2)])
-  | 13 => (23,[(1,0,1),(0,5,3)])
-  | 14 => (0,[(0,0,3)])
-  | 15 => (23,[])
-  | 16 => (32,[])
-  | 17 => (22,[(1,0,1),(1,1,2)])
-  | 18 => (22,[(1,0,1),(1,1,3)])
-  | 19 => (22,[(1,0,1),(1,4,3)])
-  | 20 => (25,[])
-  | 21 => (8,[(1,0,1),(1,1,2)])
-  | 22 => (8,[(1,0,1),(1,1,3)])
-  | 23 => (0,[(0,2,4)])
-  | 24 => (0,[(0,2,4),(1,5,0)])
-  | 25 => (0,[(0,0,1),(0,5,4)])
-  | 26 => (12,[(1,1,2)])
-  | 27 => (0,[(0,2,3)])
-  | 28 => (22,[(1,1,2)])
-  | 29 => (5,[(1,0,1),(1,5,3)])
-  | 30 => (12,[(1,1,2),(1,0,2)])
-  | 31 => (1,[(1,1,3)])
-  | 32 => (1,[(1,0,3),(1,1,3)])
-  | 33 => (5,[(1,1,2),(1,5,3)])
-  | 34 => (1,[(1,1,2),(1,5,3)])
-  | 35 => (5,[(1,0,3),(1,1,3)])
-  | 36 => (8,[(1,1,2)])
-  | 37 => (22,[(1,1,3)])
-  | 38 => (8,[(1,1,3)])
-  | 39 => (0,[(0,2,3),(1,5,0)])
-  | 40 => (1,[(1,0,2),(1,2,3)])
-  | 41 => (5,[(1,0,2),(1,5,3)])
-  | 42 => (1,[(1,0,2),(1,5,3)])
-  | 43 => (33,[])
-  | 44 => (8,[(1,1,3),(1,2,3)])
-  | 45 => (1,[(1,0,3),(1,2,3)])
-  | 46 => (1,[(1,1,3),(1,2,3)])
-  | 47 => (22,[(1,1,3),(1,2,3)])
-  | 48 => (0,[(0,1,3),(1,0,5),(0,6,2)])
-  | 49 => (0,[(0,1,4),(1,0,5),(0,6,2)])
-  | 50 => (0,[(0,3,2),(1,0,5),(0,6,1)])
-  | 51 => (22,[(1,0,3),(1,0,2)])
-  | 52 => (8,[(1,0,2),(1,0,3)])
-  | 53 => (8,[(1,0,3)])
-  | 54 => (22,[(1,0,2),(1,4,3)])
-  | 55 => (8,[(1,0,2),(1,4,3)])
-  | _ => (0,[])
-def s29_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) :=
-  match i / 64 with
-  | 0 => s29_cAt_0 (i % 64)
-  | 1 => s29_cAt_1 (i % 64)
-  | _ => (0,[])
-def s29_cutAt (i : Nat) : CutV := mkCutF false s29_zAt (s29_cAt i)
-def s29_kwAt_0 : Nat → KwD
-  | 0 => (25,44,24,41,9,60)
-  | 1 => (41,52,44,37,33,60)
-  | 2 => (25,52,28,21,17,60)
-  | 3 => (41,28,56,25,9,60)
-  | 4 => (26,44,24,38,9,60)
-  | 5 => (22,56,20,26,17,60)
-  | 6 => (3,40,20,41,1,60)
-  | 7 => (21,40,17,38,5,26)
-  | 8 => (60,5,56,3,28,37)
-  | 9 => (21,42,17,38,5,26)
-  | 10 => (60,5,56,3,44,21)
-  | 11 => (26,44,24,41,9,60)
-  | 12 => (37,28,52,21,5,60)
-  | 13 => (22,44,20,38,5,60)
-  | 14 => (38,28,36,22,5,60)
-  | 15 => (60,5,44,3,28,37)
-  | 16 => (26,52,24,22,17,60)
-  | 17 => (21,42,20,41,1,22)
-  | 18 => (25,42,24,41,9,26)
-  | 19 => (41,6,40,3,9,38)
-  | 20 => (41,6,42,3,9,38)
-  | 21 => (22,42,18,38,6,26)
-  | 22 => (38,5,33,3,6,37)
-  | 23 => (26,17,9,3,18,25)
-  | 24 => (60,18,56,3,49,26)
-  | 25 => (60,6,44,3,13,38)
-  | 26 => (22,5,17,3,6,21)
-  | 27 => (41,50,42,3,33,26)
-  | 28 => (41,6,44,3,9,38)
-  | 29 => (60,14,28,38,44,26)
-  | 30 => (3,28,18,25,1,26)
-  | 31 => (41,18,56,3,33,26)
-  | 32 => (3,52,6,37,1,38)
-  | 33 => (41,14,42,3,9,38)
-  | 34 => (3,28,18,21,1,22)
-  | 35 => (3,52,6,21,1,22)
-  | 36 => (60,9,28,41,44,25)
-  | 37 => (60,5,28,37,44,21)
-  | 38 => (60,6,28,3,13,22)
-  | 39 => (21,44,52,3,5,60)
-  | 40 => (22,44,52,38,6,60)
-  | 41 => (60,18,56,22,52,26)
-  | 42 => (60,6,52,26,28,38)
-  | 43 => (21,44,52,37,5,60)
-  | 44 => (21,56,28,3,17,60)
-  | 45 => (22,56,28,26,18,60)
-  | 46 => (22,56,36,25,17,60)
-  | 47 => (60,5,56,37,44,21)
-  | 48 => (60,5,52,3,44,21)
-  | 49 => (60,9,52,41,44,25)
-  | 50 => (60,6,52,3,28,38)
-  | 51 => (25,6,42,3,9,22)
-  | 52 => (60,42,56,22,36,26)
-  | 53 => (60,33,56,37,52,41)
-  | 54 => (60,42,56,38,44,26)
-  | 55 => (37,18,33,22,42,3)
-  | 56 => (41,18,42,3,33,22)
-  | 57 => (41,6,42,3,9,22)
-  | 58 => (26,52,28,22,18,60)
-  | 59 => (60,18,28,38,52,26)
-  | 60 => (60,9,44,21,28,41)
-  | 61 => (60,13,44,21,28,41)
-  | 62 => (22,17,20,25,18,21)
-  | 63 => (22,9,20,3,6,25)
-  | _ => (0,0,0,0,0,0)
-def s29_kwAt_1 : Nat → KwD
-  | 0 => (38,24,52,22,2,60)
-  | 1 => (38,28,52,22,6,60)
-  | 2 => (3,28,2,21,1,26)
-  | 3 => (3,28,6,21,1,22)
-  | 4 => (26,5,24,3,10,21)
-  | 5 => (60,50,56,38,52,26)
-  | 6 => (26,5,24,3,14,21)
-  | 7 => (21,56,28,25,17,60)
-  | 8 => (3,52,18,21,1,22)
-  | 9 => (21,42,20,25,17,22)
-  | 10 => (41,52,56,21,1,60)
-  | 11 => (41,52,56,21,33,60)
-  | 12 => (21,6,28,3,5,22)
-  | 13 => (21,42,20,41,5,26)
-  | _ => (0,0,0,0,0,0)
-def s29_kwAt (i : Nat) : KwD :=
-  match i / 64 with
-  | 0 => s29_kwAt_0 (i % 64)
-  | 1 => s29_kwAt_1 (i % 64)
-  | _ => (0,0,0,0,0,0)
+noncomputable def s29_cT : BTree (Nat × List (Nat × Nat × Nat)) := TN (TN (TN (TN (
+  TL [(0,[]),(1,[]),(2,[]),(3,[]),(4,[]),(5,[(1,0,2)]),(6,[]),(7,[])]) (
+  TL [(5,[(1,0,1),(1,0,3)]),(0,[(0,0,2),(0,2,3)]),(31,[]),(1,[(1,0,1),(1,1,3)]),(11,[(1,0,1),(1,1,2)]),(5,[(1,1,2)]),(11,[(1,1,2)]),(5,[(1,1,3)])])) (TN (
+  TL [(19,[(1,2,3)]),(0,[(0,1,3)]),(25,[(0,0,1)]),(26,[(0,0,1)]),(19,[(1,0,2)]),(0,[(0,1,3),(1,5,0)]),(0,[(0,1,4)]),(19,[(1,0,3)])]) (
+  TL [(0,[(0,2,3),(1,5,0)]),(19,[(1,1,3)]),(8,[(1,1,3)]),(8,[(1,1,3),(1,2,3)]),(1,[(1,0,3),(1,2,3)]),(1,[(1,1,3),(1,2,3)]),(19,[(1,1,3),(1,2,3)]),(0,[(0,1,4),(1,0,5),(0,6,2)])]))) (TN (TN (
+  TL [(14,[]),(15,[]),(0,[(0,0,1)]),(16,[]),(17,[]),(18,[]),(19,[]),(1,[(1,0,2)])]) (
+  TL [(33,[]),(19,[(1,0,1),(1,1,2)]),(26,[]),(8,[(1,0,1),(1,1,2)]),(19,[(1,0,1),(1,1,3)]),(8,[(1,0,1),(1,1,3)]),(0,[(0,2,4)]),(0,[(0,0,1),(0,5,4)])])) (
+  TL [(27,[]),(1,[(1,0,1),(1,0,3)]),(11,[(1,0,1),(1,0,2)]),(19,[(1,0,1),(1,0,3)]),(8,[(1,0,1),(1,0,2)]),(8,[(1,0,1),(1,4,2)]),(0,[(0,0,2)]),(28,[])]))) (TN (TN (TN (
+  TL [(5,[(1,0,3)]),(8,[]),(9,[]),(10,[]),(11,[(1,0,2)]),(8,[(1,0,2)]),(12,[]),(13,[])]) (
+  TL [(1,[(1,0,1),(1,0,3),(1,1,3)]),(8,[(1,0,1),(1,0,3)]),(32,[]),(26,[(1,0,1),(0,5,3)]),(25,[(1,0,1),(0,5,2)]),(25,[(1,0,1),(0,5,3)]),(0,[(0,0,3)]),(25,[])])) (TN (
+  TL [(0,[(0,1,4),(1,5,0)]),(19,[(1,0,1)]),(26,[(1,0,1)]),(11,[(1,0,1)]),(5,[(1,0,1)]),(25,[(1,0,1)]),(1,[(1,0,1),(1,0,2)]),(5,[(1,0,1),(1,0,2)])]) (
+  TL [(0,[(0,3,2),(1,0,5),(0,6,1)]),(19,[(1,0,3),(1,0,2)]),(8,[(1,0,2),(1,0,3)]),(8,[(1,0,3)])]))) (TN (TN (
+  TL [(20,[]),(1,[(1,0,3)]),(21,[]),(22,[]),(23,[]),(5,[(1,2,3)]),(24,[]),(1,[(1,2,3)])]) (
+  TL [(9,[(1,1,2)]),(0,[(0,2,3)]),(19,[(1,1,2)]),(1,[(1,1,3)]),(1,[(1,0,3),(1,1,3)]),(5,[(1,0,3),(1,1,3)]),(8,[(1,1,2)]),(8,[(1,2,3)])])) (
+  TL [(29,[]),(0,[(0,0,4)]),(9,[(1,0,1),(1,0,2)]),(1,[(1,0,1),(1,5,3)]),(19,[(1,0,1),(1,0,2)]),(19,[(1,0,1),(1,4,2)]),(8,[(1,0,1)]),(30,[])])))
+noncomputable def s29_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s29_cT.get (0,[]) i
+noncomputable def s29_cutAt (i : Nat) : CutV := mkCutF false s29_zAt (s29_cAt i)
+noncomputable def s29_kwT : BTree KwD := TN (TN (TN (TN (TN (TN (
+  TL [(3,20,18,21,17,22),(37,28,36,21,5,60),(21,44,20,37,5,60),(38,28,36,22,6,60),(22,44,20,38,6,60),(60,5,28,37,44,21),(21,18,20,3,17,22),(21,42,20,41,5,26)]) (
+  TL [(21,42,5,26,52,3),(3,52,2,21,17,38),(21,18,17,22,6,3),(21,42,17,38,13,26),(21,6,13,22,20,3),(3,20,2,21,9,22),(22,9,20,3,6,25),(3,36,2,37,9,38)])) (TN (
+  TL [(60,42,56,38,44,26),(22,5,6,21,20,3),(21,6,5,22,20,3),(25,18,24,3,17,26),(21,18,52,3,17,22),(60,17,24,21,52,25),(25,18,56,3,17,26),(26,17,56,3,18,25)]) (
+  TL [(37,28,5,60,44,21),(41,28,10,21,9,60),(21,2,20,3,17,38),(60,9,56,37,44,25),(41,28,18,21,17,60),(60,17,56,21,28,41),(37,6,20,3,5,38),(25,6,20,3,5,26)]))) (TN (TN (
+  TL [(60,6,44,3,13,38),(22,5,17,3,6,21),(41,50,42,3,33,26),(41,6,44,3,9,38),(3,28,2,25,1,26),(26,17,24,3,18,25),(25,18,17,26,28,3),(60,14,28,38,44,26)]) (
+  TL [(3,36,6,37,1,38),(3,36,18,37,1,38),(26,5,24,3,42,21),(41,52,33,60,44,21),(3,20,18,21,1,22),(3,20,2,21,5,22),(22,5,14,21,20,3),(3,20,10,21,1,22)])) (
+  TL [(25,6,56,3,9,22),(26,5,56,3,10,21),(3,28,2,25,1,22),(25,6,9,22,24,3),(3,44,2,41,5,60),(60,5,44,3,14,37),(3,52,2,21,33,22),(22,49,52,3,18,21)]))) (TN (TN (TN (
+  TL [(22,44,20,38,5,60),(38,28,5,60,36,22),(60,17,56,21,52,25),(26,52,17,60,24,22),(60,5,44,3,28,37),(21,42,20,41,17,38),(21,42,5,26,20,41),(60,5,28,37,52,41)]) (
+  TL [(21,10,13,26,20,3),(25,10,9,26,28,3),(21,10,20,3,9,26),(26,9,24,3,10,21),(21,42,17,38,9,26),(37,42,44,3,33,38),(25,42,56,3,9,26),(3,56,1,26,34,25)])) (TN (
+  TL [(60,17,28,41,56,21),(37,28,5,60,36,21),(60,6,44,22,28,38),(38,28,6,60,36,22),(25,44,28,37,9,60),(41,28,9,60,44,21),(25,44,28,3,9,60),(41,28,9,60,44,3)]) (
+  TL [(25,42,9,26,24,41),(37,18,36,3,33,22),(60,1,44,21,28,41),(41,28,1,60,2,21),(38,1,36,3,2,37),(60,17,28,37,52,25),(60,49,56,37,52,25)]))) (TN (TN (
+  TL [(38,5,52,3,6,37),(37,6,5,38,36,3),(3,28,2,21,9,22),(21,6,20,3,5,22),(37,6,36,3,5,38),(22,9,28,3,6,25),(38,9,44,3,6,41),(22,56,36,25,17,60)]) (
+  TL [(26,36,42,21,24,22),(41,52,40,21,5,60),(41,52,40,21,33,60),(21,2,1,22,20,3),(38,24,36,22,42,21),(21,42,24,38,5,22),(22,1,20,3,2,21),(41,52,6,21,5,60)])) (
+  TL [(37,6,44,3,5,38),(25,52,17,60,28,21),(37,2,52,3,5,38),(38,5,33,3,2,37),(37,18,33,22,5,38),(3,28,18,21,1,26),(26,5,24,3,10,21),(21,10,5,26,20,3)])))) (TN (TN (TN (TN (
+  TL [(21,34,20,3,17,38),(21,42,20,3,5,26),(41,56,44,26,42,60),(60,42,56,41,44,26),(25,44,9,60,28,41),(41,52,44,37,33,60),(25,52,28,21,17,60),(41,24,44,25,9,60)]) (
+  TL [(3,24,2,25,9,26),(38,24,52,22,2,60),(38,28,52,22,6,60),(3,44,10,37,1,38),(21,42,17,38,28,3),(3,36,34,37,1,38),(21,42,52,3,5,26),(26,33,24,3,18,41)])) (TN (
+  TL [(41,18,42,3,33,26),(41,28,33,22,5,60),(41,6,5,38,42,3),(21,56,5,25,17,60),(60,18,56,22,44,3),(60,33,52,41,44,21),(60,33,44,21,56,37),(41,6,42,3,9,22)]) (
+  TL [(41,28,44,21,9,60),(25,44,9,60,28,37),(41,28,40,21,9,60),(37,10,20,3,9,38),(25,10,20,3,9,26),(38,9,20,3,10,37),(26,9,20,3,10,25),(21,44,5,60,20,37)]))) (TN (TN (
+  TL [(3,36,2,37,1,38),(22,17,52,3,18,21),(21,18,17,22,52,3),(60,6,28,3,13,22),(21,44,52,3,5,60),(22,44,52,38,6,60),(60,18,56,22,52,26),(60,6,52,26,28,38)]) (
+  TL [(38,33,36,3,2,37),(22,33,52,3,2,21),(60,2,56,38,44,22),(3,24,2,21,1,26),(21,6,20,3,1,22),(22,1,52,3,6,21),(60,33,56,37,44,21),(25,10,56,3,9,26)])) (
+  TL [(21,42,52,3,17,38),(38,17,44,3,42,21),(22,44,6,60,20,38),(25,6,13,22,24,3),(38,17,36,3,34,21),(3,44,6,41,1,38),(41,6,9,38,44,3),(3,28,6,25,1,22)]))) (TN (TN (TN (
+  TL [(21,42,20,3,17,38),(25,52,24,21,17,60),(22,56,20,26,18,60),(26,52,24,22,18,60),(3,20,6,21,5,22),(41,6,40,3,9,38),(41,6,42,3,9,38),(22,5,20,3,6,21)]) (
+  TL [(38,33,36,3,34,37),(22,5,20,3,2,21),(60,34,56,38,44,22),(3,44,2,37,9,38),(38,56,44,26,34,60),(26,9,56,3,10,25),(21,2,20,3,5,26),(60,34,56,38,44,26)])) (
+  TL [(38,33,52,3,34,37),(37,34,33,38,52,3),(60,18,28,38,52,26),(3,52,2,21,1,22),(21,6,52,3,5,22),(22,5,52,3,6,21),(60,13,44,21,28,41),(3,44,42,37,1,38)])) (TN (TN (
+  TL [(22,5,28,3,6,21),(21,6,5,22,28,3),(3,28,2,21,1,22),(21,18,28,3,17,22),(21,6,28,3,5,22),(22,17,28,3,18,21),(60,9,52,41,44,25),(60,6,52,3,28,38)]) (
+  TL [(41,52,40,21,1,60),(41,52,2,21,1,60),(60,1,56,37,44,21),(41,52,1,60,40,21),(37,18,36,3,17,38),(38,17,36,3,18,37),(60,17,24,37,44,21),(37,56,52,21,33,60)])) (
+  TL [(21,56,20,25,17,60),(3,52,1,22,18,37),(37,18,52,3,33,22),(22,17,18,21,5,3),(3,52,18,37,1,22),(22,17,5,3,18,21),(37,18,33,22,36,3),(3,36,2,37,33,38)]))))) (TN (TN (TN (TN (TN (
+  TL [(22,17,20,3,18,21),(21,42,17,38,5,26),(60,5,44,21,28,37),(3,24,42,25,33,26),(21,42,28,3,17,38),(21,42,28,3,5,26),(22,33,20,3,18,37),(3,20,34,21,33,22)]) (
+  TL [(22,9,52,3,6,25),(41,28,34,21,33,22),(22,33,28,41,18,37),(21,2,20,3,1,22),(60,9,56,21,28,41),(41,28,9,60,34,21),(21,42,5,26,20,3),(3,24,10,25,1,26)])) (TN (
+  TL [(60,17,56,21,20,25),(37,18,33,22,42,3),(60,6,56,3,44,22),(21,44,5,60,17,37),(41,18,42,3,33,22),(60,5,56,37,52,41),(60,5,52,41,44,21),(60,5,44,21,56,37)]) (
+  TL [(38,5,20,3,6,37),(26,5,20,3,6,25),(60,5,56,37,44,25),(37,18,20,3,17,38),(25,18,20,3,17,26),(38,17,20,3,18,37),(26,17,20,3,18,25),(60,17,56,37,44,25)]))) (TN (TN (
+  TL [(41,18,56,3,33,26),(3,52,6,37,1,38),(41,14,42,3,9,38),(3,28,18,21,1,22),(3,52,6,21,1,22),(3,20,2,21,1,22),(21,18,17,22,20,3),(37,6,5,38,52,3)]) (
+  TL [(21,42,17,38,20,3),(3,36,10,37,1,38),(21,42,17,38,52,3),(26,9,28,3,10,25),(25,10,9,26,24,3),(3,44,34,37,9,38),(3,44,2,37,33,38),(37,2,36,3,33,38)])) (
+  TL [(3,56,2,25,33,26),(26,33,56,3,18,41),(25,6,24,3,9,22),(25,44,24,41,9,60),(41,28,9,60,40,25),(3,24,2,25,5,26),(25,42,24,3,9,26),(41,6,5,38,40,3)]))) (TN (TN (TN (
+  TL [(25,52,17,60,24,21),(37,42,36,41,33,38),(60,33,56,37,52,41),(41,52,33,60,40,21),(25,42,24,41,9,26),(60,9,44,25,28,41),(41,28,9,60,40,21),(3,20,10,21,9,22)]) (
+  TL [(25,50,56,3,17,26),(3,52,34,21,1,22),(21,50,17,22,52,3),(3,44,34,37,1,38),(3,44,10,37,33,38),(3,24,2,25,1,22),(37,34,36,3,33,38),(21,2,52,3,5,22)])) (
+  TL [(60,9,56,21,44,25),(60,9,28,41,56,21),(26,52,28,22,18,60),(60,33,42,37,44,3),(60,17,44,3,52,25),(60,18,52,26,42,22),(38,17,52,3,34,21),(37,18,33,22,52,3)])) (TN (TN (
+  TL [(60,5,56,37,44,21),(60,5,52,3,44,21),(60,9,56,3,42,25),(60,6,42,22,28,38),(60,5,28,37,56,3),(3,56,2,41,1,26),(41,18,33,26,40,3),(3,24,2,25,1,26)]) (
+  TL [(37,2,36,3,1,38),(60,1,56,37,52,41),(41,52,1,60,2,21),(60,1,52,41,44,21),(60,1,44,21,56,37),(41,52,44,21,1,60),(37,56,52,21,1,60),(41,52,1,60,56,21)])) (
+  TL [(3,36,6,37,5,38),(21,6,5,22,52,3),(3,36,34,37,33,38),(22,33,52,3,18,37),(21,34,17,38,52,3),(3,56,1,26,18,41),(26,17,18,25,9,3),(3,24,18,25,1,26)])))) (TN (TN (TN (TN (
+  TL [(60,5,24,37,44,21),(25,44,9,60,24,41),(41,28,56,25,9,60),(26,44,24,38,9,60),(22,56,20,26,17,60),(3,40,20,41,1,60),(60,5,56,3,28,37),(60,5,56,3,44,21)]) (
+  TL [(3,56,34,25,1,26),(25,50,17,26,56,3),(3,44,1,38,10,37),(38,17,34,21,36,3),(26,5,10,21,24,3),(26,9,24,3,2,25),(25,2,9,26,28,3),(26,9,24,3,10,25)])) (TN (
+  TL [(41,52,9,22,17,60),(41,18,17,26,42,3),(26,5,18,41,42,21),(60,9,56,37,28,41),(60,9,28,41,44,25),(60,9,44,25,56,37),(60,17,56,21,44,25),(60,17,44,25,28,41)]) (
+  TL [(25,6,24,3,5,26),(26,5,24,3,6,25),(60,5,56,21,36,25),(25,44,28,21,9,60),(21,10,20,3,9,22),(22,9,20,3,10,21),(60,9,56,21,36,25),(26,5,10,21,28,3)]))) (TN (TN (
+  TL [(21,44,52,37,5,60),(21,56,28,3,17,60),(22,56,28,26,18,60),(3,28,10,21,1,22),(21,10,28,3,5,26),(26,17,28,3,18,25),(25,18,17,26,24,3),(3,52,2,37,1,38)]) (
+  TL [(22,1,20,3,6,25),(60,33,56,37,44,25),(26,52,18,60,24,22),(41,52,44,21,5,60),(21,44,5,60,52,37),(41,52,44,21,33,60),(21,44,1,60,52,37),(21,42,17,22,36,26)])) (
+  TL [(25,6,9,22,28,3),(3,56,18,41,1,26),(41,18,33,26,56,3),(3,44,1,38,6,41),(38,5,6,37,33,3),(26,5,56,3,42,21),(26,17,18,25,24,3),(3,36,2,37,17,38)]))) (TN (TN (TN (
+  TL [(38,5,6,37,36,3),(3,44,2,41,1,38),(38,5,36,3,6,37),(41,6,9,38,40,3),(22,42,18,38,6,26),(38,5,33,3,6,37),(26,17,9,3,18,25),(60,18,56,3,49,26)]) (
+  TL [(25,10,24,3,9,26),(21,14,28,3,5,22),(60,50,56,38,52,26),(26,5,24,3,14,21),(22,17,52,3,50,21),(21,56,28,25,17,60),(3,24,6,25,1,26),(3,56,1,26,42,25)])) (
+  TL [(37,42,33,38,44,3),(3,56,42,25,1,26),(25,42,9,26,56,3),(60,17,56,21,28,3),(60,5,28,3,14,21),(3,56,2,25,1,26),(25,18,17,26,56,3),(37,18,44,3,33,22)])) (TN (TN (
+  TL [(25,6,42,3,9,22),(21,18,17,22,28,3),(60,42,56,22,36,26),(60,17,50,21,52,3),(21,42,5,26,17,38),(3,44,2,37,1,38),(38,17,44,3,34,21),(37,18,33,22,44,3)]) (
+  TL [(41,52,33,60,56,21),(37,24,36,21,33,60),(21,34,20,3,33,22),(38,24,36,22,34,60),(22,33,20,3,34,21),(60,33,24,37,44,21),(3,36,2,21,1,38),(3,24,42,25,1,26)])) (
+  TL [(21,2,17,38,20,3),(3,28,2,21,13,22),(22,13,28,3,6,21),(25,6,28,3,9,22),(3,20,2,21,17,22),(3,20,6,21,1,22),(3,28,2,21,1,26),(21,34,52,3,17,38)])))))
+noncomputable def s29_kwAt (i : Nat) : KwD := s29_kwT.get (0,0,0,0,0,0) i
+noncomputable def s29_kcT : BTree (List Nat) := TN (TN (TN (TN (TN (
+  TL [[0,1,2,3,4,5],[0,6,7,8,4,9],[0,7,1,4,3,10],[11,12,13,14,4,9],[15,16,17,14,4,9],[15,17,1,4,3,10],[18,19,20],[23,24,25]]) (
+  TL [[272,6,99,90,101,9],[100,5,130],[6,34,94],[275,212,276],[91,8,276],[277,255,278,8,55,9],[254,279,110],[114,112,130]])) (TN (
+  TL [[185,55,186],[187,188,124],[189,135,190],[125,191,192,126,193,9],[194,55,195],[196,197,59],[198,199,78],[200,201,94]]) (
+  TL [[77,302,99,304,344,345],[272,6,312,90,287,128],[272,6,99,90,250,9],[111,6,17,117,322,9],[50,86,346],[347,142,348],[349,149,350],[8,351,352]]))) (TN (TN (
+  TL [[114,115,116,117,112,9],[114,117,121],[123,105,124],[125,126,127],[8,9,129],[6,9,130],[77,6,131,8,69,34],[77,6,99,8,55,9]]) (
+  TL [[320,2,100,221,58,10],[275,12,13,81,221,9],[80,17,100,221,58,10],[321,81,82],[179,81,78],[80,81,78],[185,230,186],[111,48,99,209,230,9]])) (TN (
+  TL [[77,230,231],[232,181,233],[234,235,236],[237,72,238],[239,240,131,209,69,34],[111,112,130],[241,242,243],[244,245,175]]) (
+  TL [[6,131,388,158,389,159],[77,390,391,392,393,394],[77,395,396,397,398,399],[400,156,401],[402,156,332],[77,403,404,405,406,387],[77,267,312,358,287,168],[1,5,407]])))) (TN (TN (TN (
+  TL [[48,34,40],[55,10,56],[57,58,59],[68,69,70],[77,8,78],[57,58,79],[80,81,82],[91,12,92,8,55,9]]) (
+  TL [[77,6,290,8,291,292],[183,293,294,8,55,9],[295,296,222],[297,8,298],[299,208,296,209,69,34],[300,12,92,235,85,9],[80,55,233],[194,55,233]])) (TN (
+  TL [[111,55,211],[57,212,78],[213,61,214],[215,65,216],[111,55,195],[111,55,113],[194,202,53,55,58,10],[217,62,218]]) (
+  TL [[366,361,367],[368,363,355],[360,369,267,361,370,363],[360,361,371],[77,372,6,373,8,374],[375,42,376],[302,42,43],[77,377,378,379,380,381]]))) (TN (TN (
+  TL [[42,149,150],[54,152,153],[39,154,10],[155,156,157],[158,159,160],[2,10,161],[4,162,163],[164,45,165]]) (
+  TL [[325,99,100,55,58,10],[4,162,56],[8,9,326],[327,212,328],[329,8,330],[312,45,46],[77,331,332],[333,255,278,90,101,9]])) (TN (
+  TL [[252,8,78],[253,99,100,55,58,10],[254,230,130],[255,9,256],[257,174,258],[99,10,97],[2,10,97],[6,259,260]]) (
+  TL [[242,60,216],[417,60,195],[267,418,419],[77,360,131,420,69,421],[183,304,184],[77,302,131,304,69,422],[317,34,40],[132,9,233]]))))) (TN (TN (TN (TN (
+  TL [[32,10,33],[28,34,35],[37,9,38],[1,39,40],[41,42,43],[44,45,46],[47,48,49,50,51,34],[52,37,49,50,51,34]]) (
+  TL [[280,69,281],[282,12,283],[80,6,17,81,221,9],[77,96,97],[212,9,284],[77,285,286],[77,287,288],[77,287,289]])) (TN (
+  TL [[202,10,59],[203,45,59],[202,45,204],[205,112,113],[206,45,204],[57,58,207],[125,208,134,209,69,34],[8,60,210]]) (
+  TL [[353,142,130],[354,149,355],[356,357,129],[77,302,267,304,358,342],[100,359,99,141,104,142],[360,361,362],[361,363,364],[365,363,350]]))) (TN (TN (
+  TL [[111,117,121],[68,81,82],[111,132,131,81,69,133],[77,6,134,8,135,136],[137,138,139],[141,142,143],[144,145,146],[147,148,120]]) (
+  TL [[111,322,130],[232,170,323],[247,6,99,199,85,9],[253,55,130],[253,96,79],[277,8,236],[80,69,110],[324,8,78]])) (TN (
+  TL [[77,58,79],[80,8,246],[247,235,78],[247,6,99,235,85,9],[247,235,248],[77,100,99,58,55,5],[249,250,130],[251,162,214]]) (
+  TL [[77,99,408,55,409,410],[77,302,312,304,287,128],[411,45,165],[77,412,312,413,287,414],[383,12,13,8,55,9],[77,99,100,55,58,10],[174,9,415],[41,60,416]])))) (TN (TN (TN (
+  TL [[68,93,94],[95,96,97],[98,99,100,101,102,10],[68,93,70],[106,107,108],[109,69,110],[111,112,113],[95,96,79]]) (
+  TL [[301,302,303,304,305,306],[307,6,99,308,309,9],[77,302,310,304,55,311],[271,12,312,8,287,128],[271,12,313,8,55,9],[76,316,298],[318,112,113],[319,294,284]])) (TN (
+  TL [[219,67,220],[57,206,53,221,58,10],[111,58,59],[50,86,222],[223,81,82],[111,116,224,55,58,10],[52,170,225],[77,6,226,8,227,228]]) (
+  TL [[77,100,99,58,55,24],[80,8,82],[365,154,348],[382,81,78],[131,154,130],[383,58,384],[385,156,332],[386,385,312,155,387,156]]))) (TN (TN (
+  TL [[166,45,167],[168,45,169],[171,172,173],[95,174,175],[77,176,177],[179,81,82],[80,132,180,81,181,9],[183,8,184]]) (
+  TL [[98,6,99,90,101,9],[334,6,99,235,85,9],[77,100,99,58,55,104],[247,335,267,336,337,338],[320,58,97],[254,181,130],[339,302,340,304,341,342],[275,293,343,8,55,9]])) (TN (
+  TL [[261,262,260],[247,199,78],[263,264,130],[265,266,78],[267,268,269],[6,9,270],[271,12,92,8,55,9],[111,48,131,209,69,34]]) (
+  TL [[6,86,110],[6,389,419],[183,55,186],[293,9,186],[183,212,184],[185,8,184]])))))
+noncomputable def s29_kcAt (i : Nat) : List Nat := s29_kcT.get [] i
 def s29_permAt : Nat → List Nat
   | 0 => []
   | 1 => [3,4,2,3]
   | _ => []
-def s29_t : FTabs := ⟨120, s29_cutAt, [3,21,22,25,26,37,38,41,60], 78, s29_kwAt, 2, s29_permAt⟩
+noncomputable def s29_t : FTabs := ⟨108, s29_cutAt, [(3,8),(21,2097152),(25,33554432),(22,4194304),(37,0x2000000000),(26,67108864),(60,0x1000000000000000),(38,0x4000000000),(41,0x20000000000)], 423, s29_kwAt, 254, s29_kcAt, 2, s29_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s29_W : FTabsP false s29_R s29_T s29_t :=
   ⟨cutsGoodF s29_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s29_T (s29_kwAt j)) 78 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s29_T (s29_kwAt j)) 423 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s29_kcAt j).all (fun e => Nat.blt e 423)) 254 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s29_T (s29_permAt j)) 2 0 = true) i (Nat.zero_le i) hi⟩
 def s29_st4 (_ : Nat) : List Nat := []
 theorem s29_I4 : LevelNF false s29_T 4 0 s29_st4 := by intro j hj; omega
-noncomputable def s29_st5 : Nat → List Nat
-  | 0 => [sw0,sw1,sw94,sw95,sw5,sw33]
-  | 1 => [sw0,sw26,sw70,sw71,sw48,sw93]
-  | 2 => [sw0,sw1,sw70,sw93,sw96]
-  | _ => []
-noncomputable def s29_h5 : Nat → List (List Nat)
-  | 0 => [[4],[],[],[],[],[],[],[],[],[61],[],[],[],[],[]]
-  | 1 => [[],[],[],[],[4],[],[],[],[4],[12],[12],[],[2048],[],[]]
-  | 2 => [[2048],[],[],[],[11],[],[49],[],[11],[]]
-  | _ => []
+noncomputable def s29_stT5 : BTree (Nat × Nat) := 
+  TL [(0x7045044002001,21),(0x1802b02a010001,66)]
+noncomputable def s29_st5 (i : Nat) : List Nat := getW swAt (s29_stT5.get (0,0) i)
+noncomputable def s29_hT5 : BTree (List Nat) := 
+  TL [[253957],[90117,4313612]]
+noncomputable def s29_h5 (i : Nat) : List Nat := s29_hT5.get [] i
 noncomputable def s29_chk5 (j : Nat) : Bool := stOKF false s29_T s29_t 4 0 s29_st4 (s29_st5 j) (s29_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C5 : ∀ j, 0 ≤ j → j < 3 → s29_chk5 j = true := span_ok (by decide +kernel : span s29_chk5 3 0 = true)
-theorem s29_I5 : LevelNF false s29_T 5 3 s29_st5 := levelStepF s29_B s29_W s29_I4 s29_C5
-noncomputable def s29_st6_0 : Nat → List Nat
-  | 0 => [sw9,sw29,sw26,sw97,sw3,sw5]
-  | 1 => [sw9,sw0,sw29,sw43,sw70,sw3,sw33]
-  | 2 => [sw0,sw1,sw2,sw98,sw99,sw5]
-  | 3 => [sw0,sw1,sw71,sw2,sw100,sw5]
-  | 4 => [sw0,sw1,sw71,sw2,sw49,sw101,sw5]
-  | 5 => [sw0,sw1,sw71,sw2,sw48,sw102,sw5]
-  | 6 => [sw0,sw1,sw26,sw2,sw97,sw103,sw5]
-  | 7 => [sw1,sw29,sw26,sw97,sw37,sw3,sw5]
-  | 8 => [sw0,sw1,sw26,sw2,sw104,sw3,sw5]
-  | 9 => [sw0,sw1,sw26,sw105,sw97,sw3,sw5]
-  | 10 => [sw0,sw1,sw26,sw2,sw106,sw3,sw5]
-  | 11 => [sw0,sw1,sw26,sw2,sw97,sw107,sw5]
-  | 12 => [sw0,sw1,sw26,sw108,sw97,sw3,sw5]
-  | 13 => [sw0,sw1,sw26,sw2,sw97,sw109,sw5]
-  | 14 => [sw0,sw1,sw26,sw110,sw103,sw5,sw33]
-  | 15 => [sw0,sw1,sw111,sw2,sw103,sw5,sw33]
-  | 16 => [sw0,sw1,sw26,sw2,sw97,sw3,sw112]
-  | 17 => [sw0,sw1,sw26,sw2,sw97,sw113,sw5]
-  | 18 => [sw0,sw1,sw26,sw39,sw103,sw5,sw33]
-  | 19 => [sw1,sw26,sw2,sw114,sw103,sw5,sw33]
-  | 20 => [sw0,sw1,sw26,sw95,sw115,sw5,sw33]
-  | 21 => [sw0,sw1,sw94,sw2,sw103,sw5,sw33]
-  | 22 => [sw1,sw26,sw71,sw2,sw37,sw3,sw116]
-  | 23 => [sw1,sw26,sw2,sw37,sw3,sw116]
-  | 24 => [sw1,sw26,sw2,sw3,sw32,sw117]
-  | 25 => [sw1,sw29,sw43,sw35,sw3,sw33]
-  | 26 => [sw0,sw1,sw29,sw118,sw5,sw33]
-  | 27 => [sw0,sw1,sw29,sw113,sw5,sw33]
-  | 28 => [sw0,sw1,sw29,sw119,sw3,sw33]
-  | 29 => [sw0,sw1,sw105,sw120,sw3,sw33]
-  | 30 => [sw0,sw1,sw26,sw105,sw106,sw3,sw5]
-  | 31 => [sw0,sw1,sw30,sw39,sw5,sw33]
-  | 32 => [sw0,sw1,sw30,sw121,sw5,sw33]
-  | 33 => [sw1,sw111,sw37,sw3,sw5,sw33]
-  | 34 => [sw0,sw1,sw111,sw71,sw49,sw5]
-  | 35 => [sw0,sw1,sw111,sw2,sw32,sw5,sw33]
-  | 36 => [sw1,sw111,sw2,sw32,sw5,sw33]
-  | 37 => [sw0,sw111,sw2,sw122,sw5,sw33]
-  | 38 => [sw0,sw1,sw26,sw71,sw49,sw123]
-  | 39 => [sw26,sw2,sw3,sw124,sw125,sw33]
-  | 40 => [sw0,sw1,sw26,sw70,sw71,sw48,sw49]
-  | 41 => [sw0,sw26,sw70,sw71,sw3,sw93,sw5]
-  | 42 => [sw0,sw26,sw71,sw2,sw48,sw93,sw5]
-  | 43 => [sw0,sw1,sw126,sw127,sw3,sw5]
-  | 44 => [sw0,sw1,sw2,sw128,sw3,sw129]
-  | 45 => [sw0,sw1,sw63,sw126,sw48,sw33]
-  | 46 => [sw0,sw1,sw71,sw3,sw130]
-  | 47 => [sw0,sw1,sw131,sw2,sw32,sw5,sw33]
-  | 48 => [sw0,sw1,sw71,sw3,sw123,sw132]
-  | 49 => [sw0,sw1,sw133,sw2,sw48,sw3,sw33]
-  | 50 => [sw0,sw1,sw71,sw134,sw123]
-  | 51 => [sw1,sw135,sw2,sw32,sw5,sw33]
-  | 52 => [sw0,sw1,sw71,sw37,sw49,sw123]
-  | 53 => [sw1,sw2,sw37,sw3,sw32,sw136]
-  | 54 => [sw0,sw1,sw2,sw54,sw3,sw32,sw136]
-  | 55 => [sw0,sw1,sw71,sw54,sw49,sw123]
-  | 56 => [sw0,sw1,sw71,sw93,sw123,sw5]
-  | 57 => [sw0,sw1,sw71,sw93,sw123]
-  | 58 => [sw0,sw1,sw71,sw49,sw123,sw124]
-  | 59 => [sw0,sw1,sw71,sw49,sw123,sw125]
-  | 60 => [sw0,sw1,sw71,sw49,sw123,sw137]
-  | 61 => [sw0,sw1,sw71,sw99,sw123]
-  | 62 => [sw0,sw1,sw126,sw49,sw123]
-  | 63 => [sw0,sw1,sw70,sw49,sw96]
-  | _ => []
-noncomputable def s29_st6_1 : Nat → List Nat
-  | 0 => [sw0,sw1,sw70,sw71,sw48,sw93]
-  | 1 => [sw0,sw1,sw2,sw93,sw96,sw5]
-  | _ => []
-noncomputable def s29_st6 (i : Nat) : List Nat :=
-  match i / 64 with
-  | 0 => s29_st6_0 (i % 64)
-  | 1 => s29_st6_1 (i % 64)
-  | _ => []
-noncomputable def s29_h6_0 : Nat → List (List Nat)
-  | 0 => [[3],[],[3],[3],[3],[],[],[4],[],[],[4],[],[],[],[]]
-  | 1 => [[],[],[],[2006],[],[],[],[],[2007],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 2 => [[12],[],[],[],[],[],[],[],[],[9,12],[12],[23],[],[],[]]
-  | 3 => [[12],[],[],[],[],[],[],[],[],[],[],[],[12],[23],[]]
-  | 4 => [[],[],[],[],[],[],[],[],[],[],[],[],[4],[2001],[23],[],[4],[2017],[12],[],[]]
-  | 5 => [[],[],[],[],[],[],[],[],[],[],[],[],[2001],[4],[23],[4],[],[2017],[12],[],[]]
-  | 6 => [[4],[],[],[],[],[],[],[],[],[],[],[11],[],[],[31],[],[],[],[],[],[]]
-  | 7 => [[],[],[],[3],[],[],[],[],[],[52],[],[11],[3],[],[],[],[],[],[],[],[]]
-  | 8 => [[2001],[],[],[],[],[],[],[],[],[],[],[2028],[],[],[54],[],[],[],[],[],[]]
-  | 9 => [[23],[],[],[],[],[],[],[],[],[],[],[3],[],[],[2001],[],[],[],[],[],[]]
-  | 10 => [[23],[],[],[],[],[],[],[],[],[],[],[11],[],[],[2032],[],[],[],[],[],[]]
-  | 11 => [[23],[],[],[],[],[],[],[],[],[],[],[11],[],[],[31],[],[],[],[],[],[]]
-  | 12 => [[12],[],[],[],[],[],[],[],[],[],[],[3],[11],[],[],[],[],[],[],[],[]]
-  | 13 => [[12],[],[],[],[],[],[],[],[],[],[],[18],[18],[],[],[],[],[],[],[],[]]
-  | 14 => [[4],[],[],[],[],[],[],[],[],[],[],[],[7],[46],[],[],[],[],[],[],[]]
-  | 15 => [[4],[],[],[58],[],[],[],[],[],[],[],[],[11],[31],[],[],[],[],[],[],[]]
-  | 16 => [[23],[],[],[53],[],[],[],[],[],[],[],[11],[54],[],[],[],[],[],[],[],[]]
-  | 17 => [[2001],[],[],[],[],[],[],[],[],[],[],[2028],[49],[],[],[],[],[],[],[],[]]
-  | 18 => [[2003],[],[],[],[],[],[],[],[],[],[],[],[2034],[2031],[],[],[],[],[],[],[]]
-  | 19 => [[],[],[25],[],[],[],[],[11],[],[31],[],[],[60],[],[],[],[],[],[],[],[]]
-  | 20 => [[4],[],[60],[],[],[],[],[],[],[],[],[61],[10000],[31],[],[],[],[],[],[],[]]
-  | 21 => [[4],[],[],[60],[],[],[],[],[],[],[],[4],[11],[31],[],[10000],[],[],[],[],[]]
-  | 22 => [[],[2039],[],[63],[],[],[],[11],[6],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 23 => [[],[],[2016],[],[],[2024,4,11],[6],[4],[53],[],[4],[53],[],[],[53]]
-  | 24 => [[],[],[12],[2046],[],[31],[2020,31],[15],[12],[12],[],[12],[73],[12],[]]
-  | 25 => [[],[],[2007],[],[],[],[],[77],[],[],[],[75],[],[],[]]
-  | 26 => [[],[],[],[],[],[],[],[],[],[76],[],[],[],[],[]]
-  | 27 => [[26],[],[],[],[],[],[],[],[],[76],[],[],[],[],[2020]]
-  | 28 => [[26],[],[],[],[],[],[],[],[],[],[77],[],[],[75],[]]
-  | 29 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 30 => [[23],[],[],[],[],[],[],[],[],[],[],[11],[],[],[2032],[],[],[],[],[],[]]
-  | 31 => [[],[],[],[],[],[],[],[],[],[76],[],[],[],[],[]]
-  | 32 => [[],[],[],[],[],[],[],[],[],[76],[],[],[],[],[12]]
-  | 33 => [[],[2011],[12],[],[12],[],[12],[],[2038],[2043],[],[50],[2055],[12],[12]]
-  | 34 => [[4],[],[2043],[],[],[],[2040],[12],[],[80],[12],[15],[],[],[]]
-  | 35 => [[4],[4],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 36 => [[21],[],[2003],[],[],[],[31],[2020],[],[],[],[2056],[],[],[12]]
-  | 37 => [[],[81],[],[],[],[],[],[2015],[],[2020],[],[2027],[],[],[]]
-  | 38 => [[4],[],[2001],[],[2053],[],[2040],[12],[2053],[11,2001],[11,12],[15,2017],[],[],[]]
-  | 39 => [[],[],[3],[4],[],[],[],[],[2053],[2003],[],[2053],[4],[],[]]
-  | 40 => [[],[],[],[],[],[],[],[],[],[],[10064],[11],[6],[15],[6],[12],[12],[],[2060],[],[]]
-  | 41 => [[],[],[],[],[4],[],[],[],[],[4],[],[12],[12],[],[],[],[],[],[],[10064],[]]
-  | 42 => [[],[],[],[],[4],[],[],[],[],[4],[],[],[2048],[],[86],[82],[],[10064],[],[],[]]
-  | 43 => [[],[],[],[],[],[],[],[],[],[],[],[],[31],[],[49]]
-  | 44 => [[],[],[54],[],[],[],[],[31],[],[9],[31],[6],[31],[6],[6]]
-  | 45 => [[12],[12],[],[],[],[],[2036],[49],[12],[2036],[25],[6],[],[],[]]
-  | 46 => [[4],[4],[4],[4],[11,49],[4],[2032,2064],[4,11],[11,19],[4,19]]
-  | 47 => [[],[],[],[],[],[],[],[],[],[],[],[4],[],[],[],[],[],[],[],[],[]]
-  | 48 => [[],[],[],[4],[4],[],[4],[2053],[2053],[],[49],[31],[4],[4,49],[]]
-  | 49 => [[],[],[],[2071],[],[],[],[],[],[],[],[],[66],[],[9],[],[],[],[],[],[11]]
-  | 50 => [[10,12],[12],[12],[12],[10,49],[10,12],[10,15],[12],[15],[12]]
-  | 51 => [[],[],[2003],[21],[12],[],[31],[2020],[],[],[],[],[],[],[12]]
-  | 52 => [[2001],[4],[],[],[],[2001],[10,2001],[12],[],[],[11],[2001],[11],[15,2000],[]]
-  | 53 => [[],[2020],[12],[],[],[],[12],[],[12],[49],[15],[12],[49],[12],[12]]
-  | 54 => [[2020],[],[2020],[],[],[],[],[],[],[],[],[],[],[],[],[],[2073],[],[6],[],[]]
-  | 55 => [[2040],[2001],[4,2001],[],[],[10],[],[101],[],[],[],[2001],[11],[15,2001],[]]
-  | 56 => [[12],[],[],[],[12],[],[],[],[10,11],[],[11],[11],[],[12],[]]
-  | 57 => [[10,12],[11,12],[12],[12],[10,101],[],[10,2001],[11,12],[11,2001],[12]]
-  | 58 => [[2053],[],[],[4],[],[],[12],[2053],[10,2017],[],[2074],[11,2000],[12],[11,31],[]]
-  | 59 => [[2053],[],[],[2053],[4,2017],[],[2001],[10],[],[],[2001],[11,2001],[],[11,12],[]]
-  | 60 => [[],[2001],[],[2074],[4,2000],[2001],[2001],[2001],[10,2001],[11],[11],[],[11],[11],[]]
-  | 61 => [[12],[11,12],[12],[12],[11,49],[12],[15],[11,12],[11,15],[12]]
-  | 62 => [[12],[11],[11],[12],[11],[11,12],[15],[11],[11],[11]]
-  | 63 => [[2001,2060],[11],[6],[49],[11],[6,10128],[49],[6],[11],[6]]
-  | _ => []
-noncomputable def s29_h6_1 : Nat → List (List Nat)
-  | 0 => [[10064],[],[],[],[4],[11],[],[],[],[11,12],[11,12],[11],[6,31,10128],[6],[31]]
-  | 1 => [[2048],[],[],[],[],[],[],[49],[],[],[],[11,10128],[],[],[]]
-  | _ => []
-noncomputable def s29_h6 (i : Nat) : List (List Nat) :=
-  match i / 64 with
-  | 0 => s29_h6_0 (i % 64)
-  | 1 => s29_h6_1 (i % 64)
-  | _ => []
-noncomputable def s29_chk6 (j : Nat) : Bool := stOKF false s29_T s29_t 5 3 s29_st5 (s29_st6 j) (s29_h6 j)
+theorem s29_C5 : sp s29_chk5 2 0 := span_ok (by decide +kernel)
+theorem s29_I5 : LevelNF false s29_T 5 2 s29_st5 := levelStepF s29_B s29_W s29_I4 s29_C5
+noncomputable def s29_stT6 : BTree (Nat × Nat) := TN (TN (TN (
+  TL [(0x2a046011001005,86020),(0x2c00302b002001,28743),(0x1800302b002001,28744),(0x49003010002001,28746),(0x1c049010011002,28676),(0x4b003010002001,28676),(0x4904c010002001,28676),(0x4d003010002001,28676)]) (
+  TL [(0x1400305b002001,86023),(0x1800305c002001,86020),(0x701400305d002,21),(0x401d003002001,385044),(0x5f02c02b002001,96),(0x6102c02a002001,0),(0x1802b02a002001,66)])) (
+  TL [(0x4a055003010002,86023),(0x56045010002001,86023),(0x4a003044002001,86023),(0x1c00302b010002,356356),(0x401c003010002,87),(0x14004003010002,88),(0x4019046011002,21),(0x7054011002001,21)])) (TN (
+  TL [(0x49003010002001,28750),(0x4904f010002001,28676),(0x49003010002001,28752),(0x4a051010002001,86023),(0x4a003052002001,86023),(0x49003010002001,339972),(0x49003010002001,28756),(0x4a013010002001,86023)]) (
+  TL [(0x4059011002001,21),(0x4d04c010002001,28676),(0x14003052002001,86023),(0x7014003052002,21),(0x2b02a010002001,180248),(0x402b02a010001,28738),(0x1800302b010001,28738),(0x5a00402b002001,0)]))
+noncomputable def s29_st6 (i : Nat) : List Nat := getW swAt (s29_stT6.get (0,0) i)
+noncomputable def s29_hT6 : BTree (List Nat) := TN (TN (TN (
+  TL [[0,0xfb482003f7203],[0x10012005,0xff444403e9a0d],[0x10012005,0xff444403e9a0c],[0x1f01b005],[0x1b034004],[54,0x102842c03f3100],[16402,4141326],[110610,4247822]]) (
+  TL [[5],[0x1b00a043,4399619],[0x1f01200f,0x100e21c03ea0c2],[7,0xff48080403a00,4174096],[0x101701901d00500c,22,0x128060c03f3181,0xfcc61403e9984,0xfcc61c03f3186,4106632],[0x3100c007,0x10be50003e9840,20978053],[0x501f00701601b,0x50068303a99980]])) (
+  TL [[0x3d01f014],[0x1f03e03d005,61442316],[0x1f01b03d005,61442319],[0x701b040,4270593],[0x701b035005,0x102021403fa0c2],[0x4a00c01f016,0x100e018041c0c3],[311374,4116674],[315413,4209038]])) (TN (
+  TL [[0x1f01b012],[0x11004010],[0x1101c010],[0x39008005],[0x1f01b03b005],[0x3601b035012],[49,0x102842c03e9900],[0,0xfba43003f5900,4245773]]) (
+  TL [[0x4c04e015],[110610,4247822],[5],[0x1601f00f,0x100e21c03ea0c2,4384971],[0x1600700c,0x10be8483a99a0a],[90117,61446419],[0x55056005,0xea66444041d20c],[0x3101b005,0x11c4518040d046]]))
+noncomputable def s29_h6 (i : Nat) : List Nat := s29_hT6.get [] i
+noncomputable def s29_chk6 (j : Nat) : Bool := stOKF false s29_T s29_t 5 2 s29_st5 (s29_st6 j) (s29_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C6_0 : ∀ j, 0 ≤ j → j < 32 → s29_chk6 j = true := span_ok (by decide +kernel : span s29_chk6 32 0 = true)
+theorem s29_C6_0 : sp s29_chk6 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C6_1 : ∀ j, 32 ≤ j → j < 64 → s29_chk6 j = true := span_ok (by decide +kernel : span s29_chk6 32 32 = true)
+theorem s29_C6_1 : sp s29_chk6 8 8 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C6_2 : ∀ j, 64 ≤ j → j < 66 → s29_chk6 j = true := span_ok (by decide +kernel : span s29_chk6 2 64 = true)
-private theorem s29_C6 : ∀ j, 0 ≤ j → j < 66 → s29_chk6 j = true := (range_split s29_C6_0 (range_split s29_C6_1 s29_C6_2))
-theorem s29_I6 : LevelNF false s29_T 6 66 s29_st6 := levelStepF s29_B s29_W s29_I5 s29_C6
-noncomputable def s29_st7_0 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw97,sw3,sw138]
-  | 1 => [sw0,sw1,sw2,sw3,sw139,sw33]
-  | 2 => [sw0,sw1,sw2,sw3,sw140,sw138]
-  | 3 => [sw0,sw1,sw2,sw141,sw3,sw5]
-  | 4 => [sw0,sw1,sw126,sw142,sw5,sw33]
-  | 5 => [sw0,sw1,sw2,sw3,sw143,sw5]
-  | 6 => [sw9,sw29,sw26,sw144,sw3,sw5,sw33]
-  | 7 => [sw9,sw26,sw2,sw97,sw3,sw5,sw33]
-  | 8 => [sw9,sw26,sw2,sw97,sw3,sw5]
-  | 9 => [sw9,sw0,sw29,sw43,sw2,sw3,sw5,sw33]
-  | 10 => [sw9,sw0,sw29,sw26,sw70,sw3,sw5,sw33]
-  | 11 => [sw9,sw0,sw29,sw26,sw71,sw3,sw5,sw33]
-  | 12 => [sw0,sw26,sw2,sw145,sw3,sw5,sw33]
-  | 13 => [sw9,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 14 => [sw0,sw26,sw2,sw98,sw3,sw5,sw33]
-  | 15 => [sw9,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 16 => [sw0,sw1,sw2,sw97,sw141,sw3,sw5]
-  | 17 => [sw0,sw1,sw2,sw146,sw3,sw5,sw33]
-  | 18 => [sw0,sw1,sw2,sw147,sw3,sw5,sw33]
-  | 19 => [sw0,sw1,sw2,sw98,sw3,sw5,sw136]
-  | 20 => [sw9,sw0,sw1,sw71,sw2,sw99,sw5]
-  | 21 => [sw0,sw1,sw2,sw148,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw126,sw148,sw3,sw5,sw33]
-  | 23 => [sw0,sw1,sw2,sw3,sw149,sw33]
-  | 24 => [sw0,sw1,sw2,sw3,sw150,sw5]
-  | 25 => [sw0,sw1,sw71,sw145,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw70,sw2,sw3,sw101,sw33]
-  | 27 => [sw0,sw1,sw71,sw2,sw3,sw101,sw5,sw33]
-  | 28 => [sw0,sw1,sw2,sw98,sw49,sw3,sw5]
-  | 29 => [sw9,sw0,sw1,sw71,sw2,sw48,sw49,sw5]
-  | 30 => [sw0,sw1,sw71,sw2,sw3,sw102,sw5]
-  | 31 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw151]
-  | 32 => [sw1,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 33 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw152]
-  | 34 => [sw0,sw1,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 35 => [sw1,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 36 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw153]
-  | 37 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw154]
-  | 38 => [sw0,sw1,sw26,sw2,sw155,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw29,sw26,sw97,sw3,sw5,sw33]
-  | 40 => [sw0,sw1,sw29,sw26,sw97,sw3,sw5]
-  | 41 => [sw0,sw1,sw29,sw156,sw3,sw5,sw33]
-  | 42 => [sw0,sw1,sw29,sw97,sw3,sw5]
-  | 43 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw117]
-  | 44 => [sw0,sw1,sw29,sw26,sw2,sw103,sw5,sw33]
-  | 45 => [sw0,sw1,sw26,sw105,sw144,sw3,sw5,sw33]
-  | 46 => [sw0,sw1,sw26,sw2,sw157,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw158]
-  | 48 => [sw0,sw1,sw26,sw2,sw144,sw107,sw5,sw33]
-  | 49 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw159]
-  | 50 => [sw0,sw1,sw30,sw26,sw2,sw103,sw5,sw33]
-  | 51 => [sw0,sw1,sw26,sw108,sw144,sw3,sw5,sw33]
-  | 52 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw160]
-  | 53 => [sw0,sw1,sw26,sw2,sw161,sw3,sw5,sw33]
-  | 54 => [sw0,sw1,sw26,sw2,sw144,sw109,sw5,sw33]
-  | 55 => [sw0,sw1,sw26,sw110,sw3,sw5,sw151,sw33]
-  | 56 => [sw0,sw1,sw2,sw52,sw3,sw5,sw33]
-  | 57 => [sw0,sw1,sw2,sw55,sw3,sw5,sw33]
-  | 58 => [sw0,sw1,sw26,sw162,sw2,sw103,sw5,sw33]
-  | 59 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw136]
-  | 60 => [sw0,sw1,sw26,sw2,sw97,sw37,sw3,sw5]
-  | 61 => [sw1,sw26,sw2,sw97,sw37,sw3,sw5]
-  | 62 => [sw0,sw1,sw26,sw2,sw97,sw127,sw3,sw5]
-  | 63 => [sw0,sw1,sw163,sw26,sw2,sw97,sw3,sw5]
-  | _ => []
-noncomputable def s29_st7_1 : Nat → List Nat
-  | 0 => [sw0,sw1,sw26,sw2,sw97,sw55,sw3,sw5]
-  | 1 => [sw0,sw1,sw2,sw97,sw55,sw3,sw5]
-  | 2 => [sw0,sw1,sw26,sw95,sw2,sw103,sw5,sw33]
-  | 3 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw129]
-  | 4 => [sw0,sw1,sw111,sw2,sw3,sw5,sw151,sw33]
-  | 5 => [sw0,sw1,sw26,sw2,sw164,sw3,sw5,sw33]
-  | 6 => [sw0,sw1,sw26,sw71,sw2,sw3,sw116]
-  | 7 => [sw83,sw0,sw1,sw29,sw2,sw48,sw5,sw33]
-  | 8 => [sw0,sw1,sw26,sw2,sw165,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw26,sw2,sw166,sw3,sw5,sw33]
-  | 10 => [sw83,sw1,sw26,sw2,sw3,sw32,sw5,sw33]
-  | 11 => [sw83,sw1,sw26,sw2,sw48,sw32,sw5,sw33]
-  | 12 => [sw83,sw1,sw26,sw2,sw32,sw5,sw33]
-  | 13 => [sw0,sw26,sw2,sw51,sw3,sw5,sw33]
-  | 14 => [sw0,sw26,sw2,sw54,sw3,sw5,sw33]
-  | 15 => [sw0,sw1,sw29,sw167,sw3,sw5,sw33]
-  | 16 => [sw168,sw1,sw26,sw2,sw48,sw5,sw33]
-  | 17 => [sw0,sw1,sw63,sw2,sw48,sw5,sw33]
-  | 18 => [sw0,sw1,sw26,sw2,sw37,sw3,sw5,sw154]
-  | 19 => [sw1,sw26,sw2,sw37,sw3,sw5,sw154]
-  | 20 => [sw0,sw1,sw26,sw71,sw2,sw134,sw3,sw5]
-  | 21 => [sw0,sw1,sw26,sw71,sw169,sw5,sw33]
-  | 22 => [sw0,sw1,sw29,sw26,sw170,sw5,sw33]
-  | 23 => [sw0,sw1,sw29,sw26,sw120,sw3,sw33]
-  | 24 => [sw0,sw1,sw29,sw26,sw171,sw3,sw5]
-  | 25 => [sw0,sw1,sw29,sw170,sw5,sw33]
-  | 26 => [sw0,sw1,sw29,sw120,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw29,sw120,sw3,sw33]
-  | 28 => [sw0,sw1,sw29,sw171,sw3,sw5]
-  | 29 => [sw0,sw1,sw29,sw30,sw162,sw5,sw33]
-  | 30 => [sw0,sw1,sw29,sw30,sw71,sw3,sw5,sw33]
-  | 31 => [sw0,sw1,sw29,sw30,sw2,sw49,sw5,sw33]
-  | 32 => [sw0,sw1,sw29,sw43,sw70,sw3,sw33]
-  | 33 => [sw1,sw29,sw26,sw35,sw3,sw5,sw33]
-  | 34 => [sw0,sw29,sw26,sw51,sw3,sw5,sw33]
-  | 35 => [sw0,sw1,sw29,sw52,sw3,sw5,sw33]
-  | 36 => [sw0,sw1,sw29,sw26,sw37,sw3,sw5,sw33]
-  | 37 => [sw1,sw29,sw26,sw37,sw3,sw5,sw33]
-  | 38 => [sw0,sw29,sw26,sw54,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw29,sw55,sw3,sw5,sw33]
-  | 40 => [sw0,sw29,sw26,sw2,sw3,sw93,sw5,sw33]
-  | 41 => [sw0,sw1,sw2,sw172,sw3,sw5,sw33]
-  | 42 => [sw0,sw1,sw105,sw24,sw3,sw5,sw33]
-  | 43 => [sw0,sw1,sw108,sw24,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw2,sw171,sw3,sw5,sw160]
-  | 45 => [sw0,sw1,sw26,sw105,sw157,sw3,sw5,sw33]
-  | 46 => [sw0,sw1,sw105,sw52,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw2,sw171,sw55,sw3,sw5]
-  | 48 => [sw0,sw1,sw30,sw26,sw110,sw5,sw33]
-  | 49 => [sw0,sw1,sw30,sw26,sw2,sw173,sw33]
-  | 50 => [sw0,sw1,sw30,sw26,sw2,sw174,sw5]
-  | 51 => [sw0,sw1,sw30,sw110,sw5,sw33]
-  | 52 => [sw0,sw1,sw30,sw2,sw173,sw33]
-  | 53 => [sw0,sw1,sw30,sw2,sw174,sw5]
-  | 54 => [sw0,sw1,sw30,sw26,sw2,sw32,sw5,sw33]
-  | 55 => [sw1,sw30,sw26,sw2,sw32,sw5,sw33]
-  | 56 => [sw0,sw30,sw26,sw2,sw122,sw5,sw33]
-  | 57 => [sw0,sw1,sw30,sw2,sw175,sw5,sw33]
-  | 58 => [sw0,sw30,sw26,sw2,sw93,sw5,sw33]
-  | 59 => [sw0,sw1,sw30,sw2,sw176,sw5,sw33]
-  | 60 => [sw0,sw1,sw30,sw2,sw32,sw5,sw33]
-  | 61 => [sw0,sw1,sw30,sw2,sw122,sw5,sw33]
-  | 62 => [sw0,sw1,sw30,sw2,sw92,sw5,sw33]
-  | 63 => [sw0,sw1,sw30,sw2,sw93,sw5,sw33]
-  | _ => []
-noncomputable def s29_st7_2 : Nat → List Nat
-  | 0 => [sw0,sw1,sw26,sw108,sw161,sw3,sw5,sw33]
-  | 1 => [sw0,sw1,sw108,sw55,sw3,sw5,sw33]
-  | 2 => [sw1,sw26,sw2,sw114,sw3,sw5,sw33]
-  | 3 => [sw0,sw26,sw2,sw177,sw3,sw5,sw33]
-  | 4 => [sw0,sw1,sw2,sw178,sw3,sw5,sw33]
-  | 5 => [sw1,sw26,sw2,sw179,sw3,sw5,sw33]
-  | 6 => [sw0,sw26,sw2,sw180,sw3,sw5,sw33]
-  | 7 => [sw0,sw1,sw2,sw181,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw111,sw71,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw111,sw2,sw48,sw5,sw33]
-  | 10 => [sw0,sw1,sw111,sw2,sw49,sw5,sw33]
-  | 11 => [sw1,sw26,sw2,sw3,sw32,sw33,sw136]
-  | 12 => [sw0,sw1,sw26,sw71,sw49,sw21,sw5]
-  | 13 => [sw0,sw1,sw26,sw71,sw3,sw123,sw33]
-  | 14 => [sw0,sw1,sw26,sw2,sw37,sw3,sw5,sw136]
-  | 15 => [sw1,sw26,sw2,sw37,sw3,sw5,sw136]
-  | 16 => [sw0,sw26,sw2,sw54,sw3,sw5,sw136]
-  | 17 => [sw0,sw1,sw2,sw55,sw3,sw5,sw136]
-  | 18 => [sw0,sw1,sw26,sw71,sw2,sw99,sw5]
-  | 19 => [sw0,sw1,sw26,sw126,sw49,sw3,sw5]
-  | 20 => [sw1,sw26,sw2,sw182,sw3,sw5,sw33]
-  | 21 => [sw0,sw26,sw2,sw183,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw2,sw184,sw3,sw5,sw33]
-  | 23 => [sw1,sw26,sw126,sw182,sw3,sw5,sw33]
-  | 24 => [sw0,sw26,sw126,sw183,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw126,sw184,sw3,sw5,sw33]
-  | 26 => [sw26,sw2,sw35,sw51,sw3,sw5,sw33]
-  | 27 => [sw185,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw26,sw2,sw118,sw5,sw33]
-  | 29 => [sw0,sw1,sw2,sw118,sw52,sw5,sw33]
-  | 30 => [sw0,sw1,sw2,sw118,sw5,sw33]
-  | 31 => [sw0,sw1,sw26,sw70,sw71,sw48,sw3,sw33]
-  | 32 => [sw0,sw1,sw26,sw70,sw71,sw49,sw3,sw5]
-  | 33 => [sw0,sw26,sw70,sw2,sw3,sw93,sw5,sw33]
-  | 34 => [sw26,sw2,sw37,sw54,sw3,sw5,sw33]
-  | 35 => [sw186,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 36 => [sw1,sw187,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 37 => [sw1,sw26,sw71,sw2,sw3,sw32,sw5,sw33]
-  | 38 => [sw0,sw1,sw26,sw2,sw113,sw5,sw33]
-  | 39 => [sw0,sw1,sw26,sw39,sw3,sw5,sw33]
-  | 40 => [sw0,sw1,sw39,sw48,sw3,sw5,sw33]
-  | 41 => [sw0,sw1,sw2,sw113,sw55,sw5,sw33]
-  | 42 => [sw0,sw1,sw2,sw113,sw5,sw33]
-  | 43 => [sw0,sw1,sw39,sw3,sw175,sw5,sw33]
-  | 44 => [sw0,sw1,sw26,sw71,sw2,sw48,sw49,sw5]
-  | 45 => [sw0,sw1,sw26,sw71,sw2,sw3,sw93,sw5]
-  | 46 => [sw0,sw26,sw71,sw2,sw3,sw93,sw5]
-  | 47 => [sw0,sw1,sw26,sw121,sw3,sw5,sw33]
-  | 48 => [sw0,sw1,sw73,sw2,sw103,sw5,sw33]
-  | 49 => [sw0,sw59,sw60,sw19,sw3,sw5,sw33]
-  | 50 => [sw0,sw1,sw188,sw2,sw3,sw5,sw154]
-  | 51 => [sw0,sw188,sw73,sw2,sw3,sw5,sw154]
-  | 52 => [sw0,sw1,sw73,sw2,sw3,sw5,sw189]
-  | 53 => [sw0,sw73,sw2,sw3,sw122,sw5,sw33]
-  | 54 => [sw0,sw1,sw2,sw190,sw3,sw5,sw33]
-  | 55 => [sw0,sw1,sw191,sw2,sw3,sw5,sw33]
-  | 56 => [sw0,sw1,sw73,sw2,sw99,sw5,sw33]
-  | 57 => [sw0,sw1,sw192,sw2,sw3,sw5,sw193]
-  | 58 => [sw0,sw1,sw2,sw194,sw3,sw5]
-  | 59 => [sw0,sw1,sw195,sw2,sw3,sw5,sw193]
-  | 60 => [sw0,sw1,sw2,sw196,sw5,sw197]
-  | 61 => [sw0,sw1,sw17,sw2,sw3,sw5,sw193]
-  | 62 => [sw0,sw1,sw2,sw3,sw198,sw5]
-  | 63 => [sw0,sw199,sw200,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st7_3 : Nat → List Nat
-  | 0 => [sw0,sw201,sw200,sw2,sw3,sw5,sw33]
-  | 1 => [sw0,sw1,sw202,sw2,sw3,sw5,sw33]
-  | 2 => [sw0,sw1,sw192,sw2,sw3,sw151,sw33]
-  | 3 => [sw11,sw1,sw203,sw144,sw3,sw5,sw33]
-  | 4 => [sw0,sw1,sw204,sw144,sw3,sw5,sw33]
-  | 5 => [sw11,sw1,sw205,sw144,sw3,sw5,sw33]
-  | 6 => [sw0,sw1,sw2,sw97,sw194,sw3,sw5]
-  | 7 => [sw0,sw1,sw2,sw206,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw2,sw3,sw207,sw5]
-  | 9 => [sw0,sw1,sw2,sw208,sw3,sw151,sw33]
-  | 10 => [sw0,sw1,sw209,sw97,sw3,sw5]
-  | 11 => [sw0,sw1,sw2,sw97,sw103,sw5]
-  | 12 => [sw0,sw1,sw63,sw2,sw103,sw5,sw33]
-  | 13 => [sw0,sw1,sw2,sw97,sw3,sw116]
-  | 14 => [sw0,sw1,sw2,sw3,sw210,sw151,sw33]
-  | 15 => [sw0,sw1,sw2,sw127,sw3,sw5,sw152]
-  | 16 => [sw0,sw1,sw195,sw2,sw103,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw195,sw2,sw103,sw5,sw33]
-  | 18 => [sw1,sw211,sw203,sw144,sw3,sw5,sw33]
-  | 19 => [sw0,sw1,sw2,sw212,sw3,sw5]
-  | 20 => [sw0,sw1,sw2,sw213,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw2,sw97,sw213,sw3,sw5]
-  | 22 => [sw0,sw1,sw2,sw213,sw3,sw5]
-  | 23 => [sw0,sw1,sw17,sw2,sw103,sw5,sw33]
-  | 24 => [sw1,sw214,sw205,sw144,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw2,sw215,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw2,sw127,sw3,sw5,sw136]
-  | 27 => [sw0,sw1,sw126,sw97,sw3,sw5]
-  | 28 => [sw0,sw1,sw2,sw97,sw99,sw5]
-  | 29 => [sw0,sw1,sw2,sw37,sw127,sw3,sw5]
-  | 30 => [sw0,sw1,sw187,sw2,sw97,sw3,sw5]
-  | 31 => [sw1,sw187,sw2,sw97,sw3,sw5]
-  | 32 => [sw0,sw1,sw2,sw97,sw3,sw216]
-  | 33 => [sw0,sw1,sw2,sw127,sw3,sw5,sw129]
-  | 34 => [sw0,sw1,sw2,sw114,sw103,sw5,sw33]
-  | 35 => [sw0,sw1,sw2,sw97,sw128,sw3,sw5]
-  | 36 => [sw0,sw1,sw95,sw115,sw5,sw33]
-  | 37 => [sw0,sw1,sw2,sw97,sw217,sw5]
-  | 38 => [sw0,sw1,sw2,sw3,sw125,sw151,sw33]
-  | 39 => [sw0,sw1,sw2,sw218,sw3,sw5,sw33]
-  | 40 => [sw0,sw1,sw63,sw219,sw48,sw5,sw33]
-  | 41 => [sw0,sw1,sw63,sw2,sw220,sw5,sw33]
-  | 42 => [sw0,sw1,sw63,sw2,sw221,sw5,sw33]
-  | 43 => [sw0,sw222,sw223,sw19,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw224,sw2,sw20,sw5,sw33]
-  | 45 => [sw0,sw1,sw63,sw2,sw134,sw5,sw33]
-  | 46 => [sw0,sw224,sw223,sw2,sw20,sw5,sw33]
-  | 47 => [sw0,sw63,sw71,sw2,sw3,sw5,sw154]
-  | 48 => [sw0,sw1,sw63,sw2,sw3,sw5,sw225]
-  | 49 => [sw0,sw1,sw63,sw2,sw107,sw5,sw33]
-  | 50 => [sw0,sw1,sw63,sw2,sw109,sw5,sw33]
-  | 51 => [sw0,sw63,sw2,sw51,sw3,sw5,sw33]
-  | 52 => [sw0,sw1,sw2,sw226,sw3,sw5,sw33]
-  | 53 => [sw0,sw1,sw63,sw70,sw2,sw48,sw33]
-  | 54 => [sw0,sw63,sw2,sw54,sw3,sw5,sw33]
-  | 55 => [sw0,sw1,sw2,sw227,sw3,sw5,sw33]
-  | 56 => [sw0,sw1,sw63,sw2,sw3,sw32,sw5,sw33]
-  | 57 => [sw0,sw63,sw2,sw3,sw122,sw5,sw33]
-  | 58 => [sw0,sw1,sw63,sw2,sw48,sw32,sw5,sw33]
-  | 59 => [sw0,sw1,sw63,sw2,sw32,sw5,sw33]
-  | 60 => [sw0,sw63,sw2,sw48,sw122,sw5,sw33]
-  | 61 => [sw0,sw1,sw63,sw2,sw48,sw33,sw136]
-  | 62 => [sw0,sw1,sw228,sw2,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw63,sw126,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st7_4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw63,sw2,sw99,sw5,sw33]
-  | 1 => [sw0,sw1,sw195,sw2,sw3,sw116,sw33]
-  | 2 => [sw0,sw1,sw2,sw229,sw116,sw33]
-  | 3 => [sw0,sw1,sw2,sw230,sw3,sw116]
-  | 4 => [sw0,sw1,sw17,sw2,sw3,sw116,sw33]
-  | 5 => [sw0,sw1,sw2,sw3,sw231,sw116]
-  | 6 => [sw0,sw1,sw71,sw3,sw21,sw116]
-  | 7 => [sw0,sw1,sw2,sw3,sw130,sw33]
-  | 8 => [sw0,sw1,sw2,sw3,sw140,sw116]
-  | 9 => [sw0,sw1,sw71,sw2,sw37,sw3,sw116]
-  | 10 => [sw0,sw1,sw2,sw37,sw3,sw116]
-  | 11 => [sw0,sw1,sw71,sw2,sw54,sw3,sw116]
-  | 12 => [sw0,sw1,sw232,sw71,sw2,sw3,sw5]
-  | 13 => [sw0,sw232,sw71,sw2,sw3,sw5]
-  | 14 => [sw0,sw1,sw233,sw2,sw3,sw5,sw152]
-  | 15 => [sw83,sw1,sw203,sw2,sw23,sw5,sw33]
-  | 16 => [sw0,sw1,sw234,sw2,sw3,sw5,sw152]
-  | 17 => [sw0,sw1,sw131,sw2,sw48,sw5,sw33]
-  | 18 => [sw83,sw0,sw1,sw195,sw2,sw48,sw5,sw33]
-  | 19 => [sw83,sw0,sw199,sw1,sw2,sw32,sw5,sw33]
-  | 20 => [sw83,sw0,sw1,sw2,sw235,sw5,sw33]
-  | 21 => [sw0,sw1,sw2,sw236,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw2,sw166,sw3,sw5,sw154]
-  | 23 => [sw0,sw1,sw2,sw237,sw3,sw5,sw33]
-  | 24 => [sw83,sw0,sw1,sw126,sw48,sw33]
-  | 25 => [sw0,sw1,sw2,sw238,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw126,sw238,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw2,sw3,sw132,sw33]
-  | 28 => [sw0,sw1,sw163,sw2,sw3,sw5,sw152]
-  | 29 => [sw1,sw163,sw195,sw2,sw3,sw5,sw152]
-  | 30 => [sw0,sw1,sw239,sw2,sw23,sw5,sw33]
-  | 31 => [sw0,sw1,sw17,sw2,sw240,sw5,sw33]
-  | 32 => [sw0,sw1,sw2,sw241,sw3,sw5,sw33]
-  | 33 => [sw0,sw1,sw242,sw3,sw123,sw33]
-  | 34 => [sw0,sw1,sw126,sw3,sw243,sw5]
-  | 35 => [sw0,sw1,sw244,sw195,sw2,sw48,sw5,sw33]
-  | 36 => [sw0,sw1,sw195,sw2,sw3,sw5,sw245]
-  | 37 => [sw0,sw1,sw195,sw2,sw246,sw5,sw33]
-  | 38 => [sw0,sw1,sw195,sw2,sw3,sw5,sw247]
-  | 39 => [sw0,sw1,sw195,sw2,sw3,sw112,sw33]
-  | 40 => [sw0,sw1,sw163,sw2,sw3,sw5,sw248]
-  | 41 => [sw0,sw1,sw195,sw2,sw3,sw32,sw5,sw33]
-  | 42 => [sw1,sw195,sw2,sw3,sw32,sw5,sw33]
-  | 43 => [sw0,sw1,sw2,sw249,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw195,sw2,sw48,sw3,sw33,sw136]
-  | 45 => [sw1,sw195,sw2,sw3,sw92,sw5,sw33]
-  | 46 => [sw0,sw1,sw133,sw2,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw195,sw2,sw99,sw5,sw33]
-  | 48 => [sw0,sw1,sw2,sw3,sw250,sw5]
-  | 49 => [sw0,sw1,sw2,sw3,sw235,sw33,sw136]
-  | 50 => [sw0,sw1,sw251,sw2,sw3,sw5,sw33]
-  | 51 => [sw0,sw1,sw2,sw3,sw252,sw5]
-  | 52 => [sw0,sw1,sw2,sw253,sw3,sw153,sw33]
-  | 53 => [sw0,sw1,sw2,sw3,sw254,sw153,sw33]
-  | 54 => [sw0,sw1,sw2,sw255,sw3,sw5,sw154]
-  | 55 => [sw0,sw1,sw2,sw253,sw3,sw33,sw136]
-  | 56 => [sw0,sw1,sw2,sw106,sw157,sw3,sw5]
-  | 57 => [sw0,sw1,sw2,sw106,sw3,sw5]
-  | 58 => [sw0,sw1,sw256,sw3,sw140,sw5]
-  | 59 => [sw0,sw1,sw2,sw255,sw3,sw5,sw136]
-  | 60 => [sw0,sw1,sw2,sw230,sw99,sw5]
-  | 61 => [sw0,sw1,sw2,sw3,sw124,sw153,sw33]
-  | 62 => [sw0,sw1,sw2,sw257,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw17,sw2,sw3,sw5,sw258]
-  | _ => []
-noncomputable def s29_st7_5 : Nat → List Nat
-  | 0 => [sw0,sw1,sw17,sw2,sw107,sw5,sw33]
-  | 1 => [sw0,sw1,sw17,sw2,sw109,sw5,sw33]
-  | 2 => [sw1,sw17,sw2,sw35,sw3,sw5,sw33]
-  | 3 => [sw0,sw1,sw2,sw259,sw3,sw5,sw33]
-  | 4 => [sw1,sw17,sw2,sw37,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw2,sw260,sw3,sw5,sw33]
-  | 6 => [sw1,sw17,sw2,sw3,sw32,sw5,sw33]
-  | 7 => [sw0,sw1,sw261,sw2,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw17,sw126,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw17,sw2,sw99,sw5,sw33]
-  | 10 => [sw0,sw1,sw262,sw2,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw2,sw263,sw3,sw5,sw33]
-  | 12 => [sw0,sw1,sw126,sw263,sw3,sw5,sw33]
-  | 13 => [sw0,sw1,sw71,sw2,sw141,sw3,sw5]
-  | 14 => [sw0,sw1,sw2,sw141,sw37,sw3,sw5]
-  | 15 => [sw0,sw1,sw71,sw134,sw21,sw5]
-  | 16 => [sw0,sw1,sw71,sw3,sw123,sw154]
-  | 17 => [sw0,sw1,sw2,sw97,sw161,sw3,sw5]
-  | 18 => [sw0,sw1,sw264,sw3,sw123,sw33]
-  | 19 => [sw0,sw1,sw126,sw3,sw231,sw5]
-  | 20 => [sw0,sw1,sw2,sw179,sw3,sw5,sw136]
-  | 21 => [sw0,sw1,sw2,sw180,sw3,sw5,sw136]
-  | 22 => [sw0,sw1,sw135,sw2,sw48,sw5,sw33]
-  | 23 => [sw0,sw1,sw71,sw2,sw194,sw3,sw5]
-  | 24 => [sw265,sw1,sw2,sw48,sw32,sw5,sw33]
-  | 25 => [sw265,sw1,sw2,sw32,sw5,sw33]
-  | 26 => [sw0,sw1,sw71,sw37,sw49,sw21,sw5]
-  | 27 => [sw0,sw1,sw71,sw37,sw3,sw123,sw33]
-  | 28 => [sw0,sw1,sw71,sw2,sw3,sw32,sw136]
-  | 29 => [sw0,sw1,sw2,sw3,sw266,sw32,sw136]
-  | 30 => [sw0,sw1,sw71,sw54,sw49,sw21,sw5]
-  | 31 => [sw0,sw1,sw71,sw54,sw3,sw123,sw33]
-  | 32 => [sw0,sw1,sw71,sw32,sw21,sw5,sw33]
-  | 33 => [sw0,sw1,sw71,sw122,sw21,sw5,sw33]
-  | 34 => [sw0,sw1,sw71,sw49,sw123,sw33]
-  | 35 => [sw0,sw1,sw71,sw93,sw21,sw5]
-  | 36 => [sw0,sw1,sw71,sw49,sw123,sw5]
-  | 37 => [sw0,sw1,sw71,sw49,sw123]
-  | 38 => [sw0,sw1,sw71,sw3,sw123,sw136]
-  | 39 => [sw0,sw1,sw71,sw3,sw123,sw124,sw33]
-  | 40 => [sw0,sw1,sw71,sw3,sw123,sw125,sw33]
-  | 41 => [sw0,sw1,sw71,sw3,sw123,sw137,sw33]
-  | 42 => [sw0,sw1,sw71,sw3,sw123,sw267]
-  | 43 => [sw0,sw1,sw71,sw99,sw21,sw5]
-  | 44 => [sw0,sw1,sw71,sw3,sw268,sw5]
-  | 45 => [sw0,sw1,sw71,sw2,sw37,sw99,sw5]
-  | 46 => [sw0,sw1,sw2,sw194,sw37,sw3,sw5]
-  | 47 => [sw0,sw1,sw269,sw48,sw21,sw5,sw33]
-  | 48 => [sw0,sw1,sw71,sw2,sw54,sw99,sw5]
-  | 49 => [sw0,sw1,sw269,sw122,sw21,sw5,sw33]
-  | 50 => [sw0,sw1,sw71,sw2,sw3,sw270,sw5]
-  | 51 => [sw0,sw1,sw71,sw2,sw99,sw271,sw5]
-  | 52 => [sw0,sw1,sw71,sw2,sw99,sw270,sw5]
-  | 53 => [sw0,sw1,sw71,sw99,sw272,sw5]
-  | 54 => [sw0,sw1,sw126,sw2,sw3,sw93,sw5]
-  | 55 => [sw0,sw1,sw126,sw3,sw93,sw5]
-  | 56 => [sw0,sw1,sw126,sw49,sw21,sw5]
-  | 57 => [sw0,sw1,sw2,sw49,sw268,sw5]
-  | 58 => [sw0,sw1,sw126,sw182,sw49,sw3,sw5]
-  | 59 => [sw0,sw1,sw126,sw183,sw49,sw3,sw5]
-  | 60 => [sw0,sw1,sw126,sw49,sw273,sw5]
-  | 61 => [sw0,sw1,sw2,sw97,sw182,sw3,sw5]
-  | 62 => [sw0,sw1,sw126,sw3,sw123,sw33]
-  | 63 => [sw0,sw1,sw126,sw3,sw140,sw5]
-  | _ => []
-noncomputable def s29_st7_6 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw124,sw125,sw33]
-  | 1 => [sw0,sw1,sw126,sw97,sw182,sw3,sw5]
-  | 2 => [sw0,sw1,sw2,sw99,sw140,sw5]
-  | 3 => [sw0,sw1,sw274,sw2,sw99,sw5,sw33]
-  | 4 => [sw0,sw274,sw2,sw99,sw5,sw33]
-  | 5 => [sw0,sw1,sw2,sw3,sw140,sw275]
-  | 6 => [sw0,sw1,sw276,sw2,sw99,sw5,sw33]
-  | 7 => [sw0,sw1,sw2,sw277,sw99,sw5,sw33]
-  | 8 => [sw0,sw1,sw2,sw278,sw99,sw5,sw33]
-  | 9 => [sw0,sw1,sw2,sw35,sw118,sw5,sw33]
-  | 10 => [sw0,sw1,sw2,sw279,sw3,sw5,sw33]
-  | 11 => [sw1,sw2,sw35,sw3,sw92,sw5,sw33]
-  | 12 => [sw0,sw1,sw2,sw51,sw118,sw5,sw33]
-  | 13 => [sw0,sw1,sw2,sw280,sw3,sw5,sw33]
-  | 14 => [sw0,sw2,sw51,sw3,sw93,sw5,sw33]
-  | 15 => [sw0,sw1,sw70,sw3,sw96,sw33]
-  | 16 => [sw0,sw1,sw70,sw71,sw48,sw49]
-  | 17 => [sw0,sw1,sw70,sw71,sw3,sw93,sw5]
-  | 18 => [sw0,sw1,sw71,sw3,sw281,sw5]
-  | 19 => [sw0,sw1,sw2,sw37,sw113,sw5,sw33]
-  | 20 => [sw0,sw1,sw39,sw3,sw32,sw5,sw33]
-  | 21 => [sw0,sw1,sw2,sw282,sw3,sw5,sw33]
-  | 22 => [sw1,sw2,sw37,sw3,sw32,sw5,sw33]
-  | 23 => [sw0,sw1,sw2,sw37,sw3,sw122,sw5,sw33]
-  | 24 => [sw0,sw1,sw2,sw3,sw283,sw5,sw33]
-  | 25 => [sw0,sw1,sw2,sw54,sw113,sw5,sw33]
-  | 26 => [sw0,sw1,sw39,sw3,sw122,sw5,sw33]
-  | 27 => [sw0,sw1,sw2,sw284,sw3,sw5,sw33]
-  | 28 => [sw0,sw2,sw54,sw3,sw122,sw5,sw33]
-  | 29 => [sw0,sw1,sw2,sw3,sw285,sw5,sw33]
-  | 30 => [sw0,sw1,sw2,sw49,sw96,sw5]
-  | 31 => [sw0,sw1,sw71,sw2,sw48,sw93,sw5]
-  | _ => []
-noncomputable def s29_st7 (i : Nat) : List Nat :=
-  match i / 64 with
-  | 0 => s29_st7_0 (i % 64)
-  | 1 => s29_st7_1 (i % 64)
-  | 2 => s29_st7_2 (i % 64)
-  | 3 => s29_st7_3 (i % 64)
-  | 4 => s29_st7_4 (i % 64)
-  | 5 => s29_st7_5 (i % 64)
-  | 6 => s29_st7_6 (i % 64)
-  | _ => []
-noncomputable def s29_h7_0 : Nat → List (List Nat)
-  | 0 => [[3],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3],[4],[6],[4]]
-  | 1 => [[3],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3,12],[4],[4,11],[11,12]]
-  | 2 => [[3],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3],[4],[4,6],[6]]
-  | 3 => [[3],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3],[4],[17],[4]]
-  | 4 => [[12],[12],[12],[12],[12],[20],[12],[21],[12],[12],[20],[12],[12],[12],[12]]
-  | 5 => [[3],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3],[4],[4,19],[12]]
-  | 6 => [[3],[],[],[3],[3],[3],[],[],[4],[],[],[],[4],[],[],[4],[],[3,2000,10000],[],[],[]]
-  | 7 => [[],[3],[3],[3],[3],[3],[2000],[22],[],[],[2002,12],[2],[3],[],[3],[4],[21],[],[],[4],[23]]
-  | 8 => [[],[3],[3],[3],[3],[3,10000],[2002,2001],[4],[2001,23],[3],[3],[3],[4],[2001],[4]]
-  | 9 => [[],[],[],[],[],[],[],[25],[3],[],[],[],[],[3],[],[],[],[],[],[],[],[],[],[10064],[],[],[],[]]
-  | 10 => [[],[],[],[2008],[],[],[],[],[],[2009],[],[],[],[],[21],[],[],[],[],[],[10064],[],[],[],[],[],[],[]]
-  | 11 => [[],[],[],[2010],[],[],[],[],[],[2011],[],[],[4],[],[12],[4],[],[],[26],[],[],[],[],[],[],[],[],[]]
-  | 12 => [[],[3],[2,2002],[4],[21],[4],[2008],[2004],[],[2015],[],[4],[],[],[23],[],[4],[],[4],[],[]]
-  | 13 => [[],[4],[],[4],[4],[4],[2009],[0],[],[2009],[],[2],[],[],[],[4],[2],[23],[],[],[]]
-  | 14 => [[],[3],[2,2001],[4],[23],[4],[2010],[2005],[],[],[2016],[4],[4],[23],[],[],[],[4],[],[4],[12]]
-  | 15 => [[],[4],[],[4],[4],[4],[2011],[0],[],[],[2016],[2],[4],[],[],[4],[21],[4],[],[],[12]]
-  | 16 => [[3],[],[4],[4],[],[],[],[3],[3],[],[],[3],[3],[3],[],[],[4],[17],[4],[17],[]]
-  | 17 => [[4],[],[2,4],[],[],[],[],[0,10],[],[],[],[4],[4],[],[],[4],[4],[6,9],[],[],[]]
-  | 18 => [[4],[],[2,4],[],[],[],[],[0,6],[],[],[],[4],[4],[],[],[4],[15,5],[4],[],[],[12]]
-  | 19 => [[12],[],[6],[],[12],[4,12],[],[6],[],[],[12],[9,12],[12],[23],[12],[12],[15],[12],[12],[12,10128],[]]
-  | 20 => [[],[],[6,12,2001,10128],[11,12,31],[12,10192],[12,6],[12],[],[],[],[],[],[],[],[],[],[],[],[12],[23],[]]
-  | 21 => [[12],[12],[2,5],[],[],[],[22],[0,11],[],[],[12],[5,12],[12],[21],[12],[12],[1,5],[1,9],[12],[12],[]]
-  | 22 => [[12],[12],[12],[],[],[],[22],[22],[],[],[12],[],[12],[21],[12],[12],[15,5],[6,9],[12],[12],[]]
-  | 23 => [[3,4],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3,12],[4],[4,12],[12]]
-  | 24 => [[3,4],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3],[4],[4,10193],[12]]
-  | 25 => [[23],[],[],[],[],[4],[],[],[],[],[23],[12,21],[],[23],[],[4],[1,23],[23],[2017],[2018],[23]]
-  | 26 => [[4],[],[],[4],[],[],[],[],[4],[],[],[],[4],[3,4],[12],[4],[4],[2017],[4],[2018],[]]
-  | 27 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[4],[6,2001],[21],[],[12],[1],[2017],[],[3],[],[10256],[3],[9],[12]]
-  | 28 => [[4],[],[],[4],[],[],[],[],[10],[],[],[4],[4],[4,12],[2018],[3,4],[4],[6],[],[12],[10257]]
-  | 29 => [[],[],[10257],[27],[10256],[10320],[6],[],[],[],[],[],[],[],[],[],[],[],[],[2001],[4],[23],[4],[],[2017],[12],[],[]]
-  | 30 => [[4],[],[],[],[4],[],[],[],[],[6],[],[],[4],[3,4],[23],[4,12],[4],[2018],[4],[10320],[6]]
-  | 31 => [[4],[],[],[],[],[],[],[],[],[],[],[],[3],[11],[],[],[31],[3,6],[],[],[],[2022],[],[],[],[],[10384],[]]
-  | 32 => [[],[],[37],[],[],[],[45],[0,11],[],[42],[],[],[],[],[],[],[],[],[],[],[]]
-  | 33 => [[4],[],[],[],[],[],[],[],[],[],[],[],[3],[11],[6],[],[],[3,12],[],[],[],[],[],[],[],[],[],[]]
-  | 34 => [[4],[],[],[],[],[],[4],[],[],[0],[],[],[],[11],[0,26],[],[],[6],[],[],[],[],[],[],[3],[],[],[]]
-  | 35 => [[],[],[40],[],[],[40],[45],[0,6],[],[],[2027],[],[12],[],[],[],[],[50],[],[],[51]]
-  | 36 => [[3],[],[],[],[],[],[4],[],[],[],[],[],[],[11],[],[],[31],[4,6],[],[],[],[],[],[],[],[],[],[]]
-  | 37 => [[3],[],[],[40],[],[],[4],[],[],[],[],[],[],[11],[6],[],[],[4,12],[],[],[],[],[],[],[],[],[],[]]
-  | 38 => [[3],[],[],[2],[],[],[51],[],[26],[0],[],[],[],[18],[4,26],[],[],[49],[],[],[],[],[],[],[3],[],[],[]]
-  | 39 => [[2000],[],[],[45],[],[],[],[],[],[],[],[],[],[],[],[12],[],[],[26],[],[],[11,18],[],[],[],[],[],[]]
-  | 40 => [[4,3,10000],[],[],[10448],[],[],[],[],[],[],[],[],[],[41],[],[11,2028],[41],[2028,11],[],[],[]]
-  | 41 => [[],[],[11],[],[11],[],[],[26],[],[3],[],[11],[11],[],[],[41],[],[11],[41],[],[]]
-  | 42 => [[3,41],[4,11],[4,11],[4],[4,11],[3,11],[3,11],[3,4],[3,11],[11],[11,4,27],[11],[11],[11],[11]]
-  | 43 => [[12],[],[],[],[],[53],[],[],[],[22],[],[],[],[18],[18,31],[],[],[],[],[],[],[],[],[],[2029],[],[],[]]
-  | 44 => [[2003],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[10513],[],[],[2030],[],[2031],[],[],[],[],[],[],[]]
-  | 45 => [[21],[],[],[],[],[],[],[],[],[25],[],[],[],[3],[11,26],[],[2001],[],[],[],[],[],[],[],[10576],[],[],[]]
-  | 46 => [[21],[],[],[],[],[],[],[],[],[0],[],[],[],[11],[0,26],[],[2032],[],[21],[],[],[],[],[],[10640],[],[],[]]
-  | 47 => [[23],[],[],[],[],[],[],[],[],[],[],[],[],[11],[],[],[2032],[],[],[],[],[10576],[],[],[10640],[],[10704],[]]
-  | 48 => [[21],[],[],[],[],[],[],[],[],[25],[],[],[],[11],[11,26],[],[31],[],[],[],[],[],[],[],[10704],[],[],[]]
-  | 49 => [[21],[],[],[],[],[],[],[],[],[25],[],[],[],[11],[11,26],[],[2032],[],[],[],[],[],[],[],[10640],[],[],[]]
-  | 50 => [[2012],[],[],[],[2020],[],[],[],[],[],[],[],[],[],[],[21],[],[],[],[26],[31],[],[],[],[],[],[],[]]
-  | 51 => [[12],[],[],[],[],[],[],[],[],[22],[],[],[],[3],[11,26],[],[],[11],[],[],[],[],[],[],[10768],[],[],[]]
-  | 52 => [[12],[],[],[],[],[],[],[],[],[],[],[],[],[18],[18],[],[],[],[],[],[],[10768],[],[],[],[],[10832],[10897]]
-  | 53 => [[12],[],[],[],[],[],[],[],[],[0],[],[],[],[11],[0,26],[],[],[11],[12],[],[],[],[],[],[3],[],[],[]]
-  | 54 => [[12],[],[],[],[],[],[],[],[],[22],[],[],[],[18],[18,26],[],[],[49],[],[],[],[],[],[],[10832],[],[],[]]
-  | 55 => [[4],[],[],[],[],[],[],[],[],[],[],[7],[],[],[2034],[46],[7,11],[],[],[],[],[],[],[10896],[],[],[],[]]
-  | 56 => [[],[],[],[],[],[],[],[],[],[],[],[5,26],[],[],[],[26,31],[26,1],[26,6],[],[],[]]
-  | 57 => [[],[],[],[],[],[],[],[],[],[],[],[9,26],[],[],[],[26,31],[26,15],[26,1],[],[],[54]]
-  | 58 => [[4],[],[],[],[],[],[],[],[],[],[],[],[],[11,4],[11],[10],[31],[],[],[3],[],[],[3],[],[],[],[],[]]
-  | 59 => [[12],[],[],[51],[],[],[],[],[],[],[],[],[],[11],[54],[],[],[10961,6],[],[],[],[2036],[],[],[],[],[2037],[]]
-  | 60 => [[4],[],[],[4],[],[],[],[],[],[],[3],[],[],[11],[6],[3,59],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 61 => [[],[],[2001],[3,2001],[],[],[10448],[2038],[3,6],[],[],[],[],[50],[],[],[],[53],[],[],[]]
-  | 62 => [[3],[],[],[2001],[4],[],[],[],[],[],[],[],[],[11],[6],[4,59],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 63 => [[2002],[3],[],[],[2038],[],[],[],[],[],[],[],[],[],[],[],[],[11024],[11],[2035],[],[],[],[],[],[],[],[]]
-  | _ => []
-noncomputable def s29_h7_1 : Nat → List (List Nat)
-  | 0 => [[2001],[],[],[],[],[],[],[],[],[],[],[],[],[2028],[2035],[],[],[],[],[10768],[],[],[],[],[],[11088],[11153],[]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[],[],[],[11,2001],[59],[],[],[],[54],[2001,31],[2001,31],[]]
-  | 2 => [[2003],[],[11216],[],[],[],[],[],[],[],[],[],[],[11,2030],[11],[31],[31],[],[],[],[],[],[11280],[],[],[],[],[]]
-  | 3 => [[23],[],[],[53],[],[],[],[],[],[],[],[],[],[11],[54],[],[6],[11345,6],[],[],[],[2036],[],[11281],[],[],[2037],[]]
-  | 4 => [[4],[25],[47],[58],[],[],[],[],[],[],[],[3],[],[],[4],[15],[3,5],[],[],[],[],[],[],[10960],[],[],[],[]]
-  | 5 => [[12],[],[],[45],[],[],[],[],[],[],[],[],[],[11],[11,26],[],[],[12],[12],[],[],[],[],[],[3],[],[],[]]
-  | 6 => [[4],[],[4,11408,11472],[],[],[],[],[2040],[],[],[],[6,2032],[2029,11],[4],[62],[],[],[],[4],[62],[62]]
-  | 7 => [[],[],[41],[41],[11],[],[],[],[],[],[2003],[],[],[],[],[],[],[],[],[2034],[20],[],[],[20],[],[],[],[]]
-  | 8 => [[4],[],[],[37],[],[],[],[],[],[],[],[],[],[20],[7,26],[],[31],[],[2],[],[],[],[],[],[],[],[],[]]
-  | 9 => [[4],[],[],[40],[],[],[],[],[],[],[],[],[],[20],[7,26],[],[],[49],[2],[],[],[],[],[],[3],[],[],[]]
-  | 10 => [[],[],[60],[],[],[],[],[],[],[],[7],[],[],[],[],[7],[31],[],[],[],[],[],[],[],[],[],[],[]]
-  | 11 => [[],[],[11409],[64],[],[],[],[],[],[2044],[65],[],[],[],[],[31],[31],[],[],[],[],[],[],[],[],[],[],[]]
-  | 12 => [[2020],[],[21,60,11473],[],[],[],[],[],[2014],[],[],[2003],[31],[2025,21,31],[12],[],[],[],[],[],[12]]
-  | 13 => [[],[],[2],[],[],[],[26],[2,11],[],[26],[],[],[],[],[],[],[],[],[],[],[]]
-  | 14 => [[],[],[2],[],[],[],[26,11],[2,6],[],[],[26],[],[],[],[],[],[],[],[],[],[68]]
-  | 15 => [[],[],[2030],[],[4],[],[],[11],[],[11],[],[11],[11],[],[],[41],[],[11],[41],[],[11]]
-  | 16 => [[4],[],[21],[21,25],[],[],[],[],[2012],[21],[12],[20],[],[2020],[],[],[41],[],[],[],[12]]
-  | 17 => [[4],[4],[],[21],[],[],[],[],[31],[21],[12],[4],[25],[],[6],[],[31],[],[],[],[12]]
-  | 18 => [[12],[],[],[],[],[],[4],[],[],[0],[],[],[],[18],[0],[],[],[4],[],[],[],[],[],[],[3],[],[],[]]
-  | 19 => [[],[72],[40],[12],[],[],[2024],[0,18],[],[],[2027],[],[12],[],[],[],[],[2001,3],[],[],[51]]
-  | 20 => [[],[],[],[],[],[],[],[],[],[],[12],[],[],[18],[18],[4],[31],[],[],[],[],[],[],[12],[],[],[],[]]
-  | 21 => [[4],[],[12,45,11537],[],[],[4],[],[45],[],[],[12],[11,45],[12],[74,11],[2027,11],[12],[],[],[12],[12],[12]]
-  | 22 => [[4],[],[],[],[],[],[],[],[],[],[],[],[41],[],[],[41],[2020],[2009],[],[],[]]
-  | 23 => [[4],[],[],[],[],[],[],[],[],[],[],[],[],[41],[],[75,26],[41],[2009],[],[],[]]
-  | 24 => [[4],[],[],[],[],[],[],[],[],[],[],[],[],[41],[],[11,26],[41],[2020],[],[],[]]
-  | 25 => [[3,26],[4,41],[4],[4,2030],[4,2009],[3,26],[3,4],[3,26],[3,26],[41],[76,2020],[76,2027],[41],[41],[2009,2027]]
-  | 26 => [[],[],[2030],[],[4,2003],[],[],[26],[],[3,26],[],[2003],[41],[75,2003],[],[41],[],[11],[41],[],[75,2027]]
-  | 27 => [[3,26],[4,41],[4,2030],[4],[4,2009],[3,26],[3,26],[3,4],[3,26],[75,2003],[41],[77,2027],[41],[75,2027],[41]]
-  | 28 => [[3,26],[4,11],[4,11],[4],[4,11],[3,11],[3,11],[3,4],[3,11],[11],[11],[11],[11],[11],[11]]
-  | 29 => [[4],[],[],[],[],[],[],[],[],[],[],[41],[41],[],[],[41],[],[],[76],[76],[]]
-  | 30 => [[],[],[],[2043],[],[],[],[],[],[2009],[],[],[],[12],[12],[12],[],[],[2009],[],[],[11],[76],[],[],[],[2047],[]]
-  | 31 => [[],[],[],[],[],[],[],[],[],[],[2048],[],[],[12],[],[12],[],[49],[41],[18],[],[],[76],[],[2047],[],[],[]]
-  | 32 => [[10064],[],[],[2009,75,11600],[],[],[],[],[75],[],[],[],[77,44],[77],[77],[75,41],[75],[75],[75],[75],[]]
-  | 33 => [[],[],[2009],[],[],[],[],[],[45],[],[],[11],[2009],[2009,75,11600],[18],[],[],[],[],[],[]]
-  | 34 => [[],[],[],[],[],[],[],[],[45],[],[],[11],[2008],[75],[18],[],[],[],[],[],[]]
-  | 35 => [[],[],[],[],[],[],[],[],[],[],[],[],[45],[],[],[26,2009,11664],[26,41],[26,11],[],[],[]]
-  | 36 => [[2011],[],[],[],[],[],[2024],[],[],[],[],[],[],[],[],[12],[],[],[26],[],[],[11],[],[],[41],[],[],[]]
-  | 37 => [[],[],[2011],[],[],[2024],[],[],[45,12,11537],[],[],[11],[2043],[11],[2024,11],[],[],[10448],[],[],[2024]]
-  | 38 => [[],[],[],[],[],[],[],[],[45],[],[],[11,26],[2009],[2019,11],[26,11],[],[],[],[],[],[2020]]
-  | 39 => [[26],[],[],[],[],[],[],[],[],[],[],[],[45],[],[],[26,2009,11728],[26,75,11792],[26,11],[],[],[2020]]
-  | 40 => [[],[],[],[],[4],[],[],[],[],[12],[],[],[2036],[26],[2048],[4],[],[],[],[],[],[2047],[],[],[],[],[],[]]
-  | 41 => [[],[],[2,40],[],[54],[2035],[],[0,26],[],[54],[15],[9,15],[31],[15],[],[31],[15],[1,15],[15],[31],[15]]
-  | 42 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[26,56],[26,54,11856],[26,6],[],[],[]]
-  | 43 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[26,80],[26,15],[26,11],[],[],[54]]
-  | 44 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[11,26],[],[9],[],[],[31,26],[31,26]]
-  | 45 => [[21],[],[],[],[],[],[],[],[],[25],[],[],[],[11],[11,26],[],[2032],[],[],[],[],[],[],[],[11920],[],[],[]]
-  | 46 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[26,56],[26,54,11856],[26,6],[],[],[]]
-  | 47 => [[],[],[],[],[],[],[],[],[],[],[],[],[11,26],[],[],[],[],[54],[26,31],[26,31],[]]
-  | 48 => [[4],[],[],[],[],[],[],[],[],[],[],[],[4],[],[],[41],[2020],[2009],[],[],[]]
-  | 49 => [[4],[],[],[],[],[],[],[],[],[],[],[],[4],[],[],[41],[31,26],[2009],[],[],[]]
-  | 50 => [[4],[],[],[],[],[],[],[],[],[],[],[],[4],[],[],[41],[49,12],[2020],[],[],[]]
-  | 51 => [[4,26],[4,41],[4],[4,2034],[4,12],[7,26],[7,4],[7,26],[7,12],[41],[2020],[2009],[41],[41],[2009,12]]
-  | 52 => [[4,26],[4,31],[4],[4,31],[4,12],[7,26],[7,4],[7,26],[7,12],[31],[31],[31],[31],[31],[31]]
-  | 53 => [[4,26],[4,41],[4],[4,12],[4,56],[7,26],[7,4],[7,12],[7,26],[41],[49],[49],[41],[41],[49]]
-  | 54 => [[2014],[21],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[26],[31],[],[],[],[],[],[],[]]
-  | 55 => [[2020],[],[],[2014],[],[],[],[60],[2050],[],[],[2003],[31],[2020,31],[80],[],[],[],[],[],[2051]]
-  | 56 => [[],[],[],[],[],[],[],[81],[],[],[],[2020],[26],[26,31],[26],[],[],[],[],[],[]]
-  | 57 => [[],[],[],[],[],[],[],[],[],[],[],[61],[],[],[],[76,26,11984],[],[],[26,31],[26,49],[]]
-  | 58 => [[],[],[],[12],[],[],[],[82],[],[2048],[],[2048],[12],[26],[26,12,49],[],[],[2048],[],[],[12]]
-  | 59 => [[],[],[],[],[],[],[],[],[],[],[],[83],[],[],[],[76,12,12048],[],[],[12,31],[12,41],[12]]
-  | 60 => [[2020],[4,31],[31],[],[31],[49],[21],[],[26],[],[],[4],[31],[],[],[31],[],[],[31],[49],[12]]
-  | 61 => [[26],[],[],[26],[],[],[26],[31],[],[31],[26],[10],[26],[],[],[31],[],[],[31],[49],[]]
-  | 62 => [[],[],[],[],[31],[],[],[],[12],[],[],[4],[12],[],[],[31],[],[],[31],[12],[12]]
-  | 63 => [[12],[],[],[12],[],[],[12],[31],[],[26],[12],[10],[12],[31],[],[31],[],[31],[31],[12],[12]]
-  | _ => []
-noncomputable def s29_h7_2 : Nat → List (List Nat)
-  | 0 => [[12],[],[],[],[],[],[],[],[],[22],[],[],[],[11],[11,26],[],[],[11],[],[],[],[],[],[],[10768],[],[],[]]
-  | 1 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[26,80],[26,15],[26,11],[],[],[54]]
-  | 2 => [[],[],[2009],[],[],[],[45],[0,11],[2009],[42],[15],[],[45],[],[],[],[],[],[],[],[]]
-  | 3 => [[],[],[2],[],[],[],[26],[2,11],[26],[26,15],[15],[],[45],[],[],[],[],[],[],[],[]]
-  | 4 => [[],[],[],[],[],[],[],[],[],[],[],[11,26],[45],[],[],[26,31],[26,4],[26,6],[],[],[]]
-  | 5 => [[],[],[2004],[],[],[],[45],[0,6],[2009],[6],[2009,6],[],[45],[],[],[],[],[],[],[],[2020]]
-  | 6 => [[],[],[2],[],[],[],[26,11],[2,6],[26],[6],[26,6],[],[45],[],[],[],[],[],[],[],[2020]]
-  | 7 => [[],[],[],[],[],[],[],[],[],[],[],[11,26],[45],[],[],[26,31],[26,15],[26,4],[],[],[2020]]
-  | 8 => [[4],[],[12,2043,12112],[12],[],[4],[],[2040],[12],[],[12],[80],[12],[15],[2054],[76],[],[],[2056],[12,12176],[12]]
-  | 9 => [[4],[4],[41],[12240,2003,12304],[],[],[21],[],[2020,12368],[],[],[4],[2020,11],[2020],[6],[41],[41],[2056],[],[2020],[12]]
-  | 10 => [[4],[],[12],[12],[],[],[],[],[12],[],[],[4],[12],[15],[2054],[41],[],[41,12,12176],[2020],[],[12]]
-  | 11 => [[],[],[12],[2046],[12],[],[],[2051],[15],[12],[2051,12,12113],[12],[],[2051],[12],[64],[12],[12],[2051],[],[]]
-  | 12 => [[4],[],[2043],[],[],[],[],[2040],[12],[],[],[11,2032],[11,12],[2047,12176],[31,11],[],[],[],[],[],[12,2053,12432]]
-  | 13 => [[4],[],[2001],[],[2053],[4],[],[2040],[12],[2053],[12],[11,2001],[12],[15,2017],[2053,49],[],[],[],[],[12,12432],[12]]
-  | 14 => [[12],[],[],[],[],[53],[4],[],[],[],[],[],[],[11],[54],[],[],[12241],[],[],[],[],[],[],[4],[],[],[]]
-  | 15 => [[],[],[2001],[],[],[51],[2024],[6],[],[],[2027,12305],[],[12],[],[51],[],[],[2001],[2057],[51],[]]
-  | 16 => [[],[],[],[],[85],[],[2020,11],[6],[],[],[2020,68,12369],[],[],[],[68],[],[2020],[],[2020],[68],[]]
-  | 17 => [[],[],[],[],[54],[],[],[],[],[],[],[9,54],[],[],[54],[2001,31],[2001,15],[2001,31],[2020],[54],[]]
-  | 18 => [[12],[],[2001],[],[],[],[],[2027],[],[12],[],[6,2001],[2027,11],[31,12],[15,6],[],[],[],[12],[62],[]]
-  | 19 => [[12],[],[2036],[],[],[],[],[2036],[12],[],[],[11,2030],[6,12],[2036,31],[15,6],[],[12],[],[],[],[12,62,12433]]
-  | 20 => [[],[2001],[2001],[],[],[51],[45],[0,11],[],[],[],[45],[12],[],[],[],[],[2001],[],[],[]]
-  | 21 => [[],[26],[2],[],[],[],[26],[2,11],[],[],[],[26],[],[],[],[],[],[],[],[],[]]
-  | 22 => [[],[],[],[],[],[],[],[],[],[],[],[5,26],[],[],[],[26,31],[26,1],[26,1],[],[],[]]
-  | 23 => [[],[2001,12497],[2001],[],[],[51],[45],[22,11],[],[],[],[],[12],[],[],[],[],[2001],[2036],[2036],[]]
-  | 24 => [[],[2036,12497],[12],[],[],[],[45],[12,11],[],[],[],[],[],[],[],[],[],[],[2036],[2036],[]]
-  | 25 => [[],[],[],[],[],[],[],[],[],[],[54],[],[],[],[],[2001,31,56],[2001,15],[2001,6],[2017],[2030],[]]
-  | 26 => [[45],[34],[42],[],[42],[],[],[],[],[],[45],[2002],[],[],[],[],[],[],[42],[],[]]
-  | 27 => [[],[37],[],[37],[37],[37],[2009],[0],[],[2009],[],[3],[],[],[],[2009],[25],[2002],[],[],[]]
-  | 28 => [[26],[],[],[],[],[],[],[],[],[],[],[26,76,11664],[31,26],[26,31],[49,26],[],[],[],[],[],[]]
-  | 29 => [[],[],[],[],[],[],[],[],[],[],[],[],[56,26],[],[],[],[],[],[26,31],[26,49],[]]
-  | 30 => [[26],[26,31],[26,31],[26,31],[26,49],[31],[31],[31],[49],[31],[31],[31],[31],[31],[31]]
-  | 31 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[11],[6],[15],[31],[6],[12],[12],[],[],[2060],[],[],[],[],[12560]]
-  | 32 => [[],[],[],[],[],[],[],[],[],[],[12624],[],[],[11],[6],[6],[31],[15],[12],[12],[12],[],[],[],[],[],[],[12560]]
-  | 33 => [[],[2009],[],[],[4],[],[],[26],[],[],[4],[],[],[],[12],[12],[],[12],[],[],[],[12624],[],[12625],[],[],[],[]]
-  | 34 => [[45],[38],[45],[],[],[2027],[],[],[2039],[45],[],[2001],[],[],[2001],[],[],[2001],[],[2039],[2001]]
-  | 35 => [[],[40],[],[40],[40],[40],[2011],[0],[],[],[2016],[3],[2011],[],[],[2011],[25],[2001,3],[],[],[2001]]
-  | 36 => [[40],[],[],[0],[],[],[],[],[],[],[],[],[2038],[11],[40],[],[],[6],[],[],[],[],[],[],[3],[],[],[]]
-  | 37 => [[],[2020],[],[],[],[],[],[2020],[],[],[3],[],[],[],[58],[2000],[64],[],[2056],[],[],[],[],[],[],[],[],[2051]]
-  | 38 => [[26],[],[],[],[],[],[],[],[],[],[],[26,76,11728],[31,26],[31,26],[26,49],[],[],[],[],[],[2020]]
-  | 39 => [[26],[],[],[],[],[],[],[],[],[],[],[11,26],[26,2009,11984],[26,75,11793],[11,18],[45],[],[],[],[],[]]
-  | 40 => [[],[],[26,2003],[2034],[],[],[],[75,26],[20],[],[],[11],[11],[11],[],[],[],[11],[],[11],[11]]
-  | 41 => [[],[],[],[],[],[],[],[],[],[],[],[],[76,26,80],[],[],[],[],[],[26,31],[26,31],[2001]]
-  | 42 => [[26],[26,31],[26,31],[26,31],[26,49],[31],[31],[31],[49],[31],[31],[31],[31],[31],[31]]
-  | 43 => [[],[],[],[],[],[],[],[],[],[],[],[2003],[],[],[],[11,26],[],[],[26,20],[26,11],[]]
-  | 44 => [[],[],[],[],[],[],[],[],[],[],[],[12688],[],[6],[11],[15],[6],[15],[],[2061],[41],[62],[41],[],[12560],[43],[],[]]
-  | 45 => [[],[],[],[],[],[4],[],[],[],[],[],[],[],[6],[11],[31],[4],[],[],[],[],[],[12],[],[],[],[],[]]
-  | 46 => [[],[2039],[],[],[4,12],[],[2036],[2047],[2048],[4,6],[],[],[12],[12],[86],[12],[],[12624],[],[12688],[]]
-  | 47 => [[12],[],[],[],[],[],[],[],[],[],[],[11,26],[26,12,12048],[2019,11],[26,11],[12],[],[],[],[],[12]]
-  | 48 => [[4],[4,21],[21],[],[],[],[],[],[],[11],[11],[11],[31,2003],[11],[6,9],[],[],[],[],[],[11]]
-  | 49 => [[4],[],[],[],[4],[],[],[],[4],[],[],[4],[],[],[18],[],[4],[],[],[],[]]
-  | 50 => [[],[0],[],[],[],[],[0,6],[],[],[],[],[6],[],[6],[],[],[],[],[],[12],[]]
-  | 51 => [[12],[],[12],[],[],[],[],[11],[],[11],[],[],[],[],[6],[],[],[11],[],[],[]]
-  | 52 => [[12],[12],[12],[],[],[],[],[],[],[11],[12],[11,18],[12],[15,9],[12],[],[],[12],[12],[],[]]
-  | 53 => [[26],[26],[],[2],[],[],[],[],[2,15],[26,15],[],[81],[26],[],[],[],[],[],[11],[12],[]]
-  | 54 => [[],[],[2,26],[],[26],[],[],[],[],[],[],[9,26],[],[],[],[31,4],[26,15],[1,9],[],[],[54]]
-  | 55 => [[12],[2,0],[12],[],[],[],[0,2,11],[],[],[],[12],[11],[12],[11],[6,12],[],[],[],[12],[11],[]]
-  | 56 => [[12],[12],[12],[],[],[],[],[],[12],[11],[11],[11],[12],[11],[6,9],[],[],[11],[],[],[]]
-  | 57 => [[],[2,4],[],[],[4],[],[4],[4],[],[],[],[4],[4],[15,6],[63],[],[],[63],[],[],[]]
-  | 58 => [[4],[4],[4],[4],[4],[4],[2001],[4],[17],[4],[4],[4],[4],[17],[4]]
-  | 59 => [[4],[],[],[],[4,11,63],[18],[4],[4],[],[],[],[4],[4],[15,6],[18],[],[],[18],[],[],[]]
-  | 60 => [[7],[10],[7],[12],[12],[7],[7],[7],[7],[7],[10],[10,12],[7],[7],[12]]
-  | 61 => [[],[],[],[],[4,31,63],[],[4],[],[4],[],[],[4],[4],[15,6],[12],[],[],[],[],[12],[]]
-  | 62 => [[4],[4],[4],[4],[4],[4],[4],[12],[19],[4],[4],[4],[4],[4,19],[12]]
-  | 63 => [[2,4],[],[],[],[],[],[],[],[4],[15,21],[49],[4],[],[],[],[],[],[],[],[],[]]
-  | _ => []
-noncomputable def s29_h7_3 : Nat → List (List Nat)
-  | 0 => [[2,4],[],[],[],[],[],[],[],[4],[15,21],[49],[4],[],[],[],[],[],[],[],[],[]]
-  | 1 => [[],[2,0],[],[],[],[],[0,2,4],[4],[],[],[],[4],[4],[15,0],[6,9],[],[],[],[],[],[]]
-  | 2 => [[],[2,11],[],[],[],[],[2],[4],[],[11],[],[],[],[11],[9],[],[11],[],[11],[],[]]
-  | 3 => [[3],[],[],[10],[],[],[],[3],[],[3],[],[3],[],[],[],[],[3],[3],[],[],[]]
-  | 4 => [[],[1,3],[],[],[],[],[2],[],[],[],[3],[3],[4],[],[],[],[],[3],[],[],[]]
-  | 5 => [[3],[],[],[10],[],[],[],[],[],[],[3],[3],[],[],[],[],[],[3],[],[],[]]
-  | 6 => [[],[],[4],[4],[],[4],[],[6,2001],[3,2001],[],[],[4],[4],[4],[],[],[4],[6],[4],[6],[]]
-  | 7 => [[],[],[2,4],[],[4],[4],[],[0,26],[],[],[26],[4],[],[],[],[4],[6],[1,4],[],[4],[6]]
-  | 8 => [[4],[4],[4],[4],[4],[4],[4],[12],[31],[4],[4],[4],[4],[4],[12]]
-  | 9 => [[],[],[2],[],[],[],[],[],[],[3],[],[],[],[],[],[],[3,4],[9],[54],[],[]]
-  | 10 => [[4,2022],[4,11],[4,6],[4],[4,6],[11],[6],[31,4],[6],[6],[11,4],[6],[6],[6],[6]]
-  | 11 => [[4,10384],[4],[4,6],[4,31],[4,6],[11],[6],[31],[6],[6],[11,31],[6],[6],[6],[6]]
-  | 12 => [[4],[4,21],[],[21],[],[],[],[],[],[21],[12],[11,4],[31],[21],[6,9],[],[],[],[21],[],[12]]
-  | 13 => [[4],[4],[4],[4],[4],[4],[6],[4],[6],[4],[4],[4,6],[4],[6],[4,6]]
-  | 14 => [[],[],[],[2],[],[],[],[],[],[7,93],[],[94],[],[],[],[],[93],[],[7,4],[9],[]]
-  | 15 => [[],[],[2],[],[],[],[],[],[],[],[3],[],[],[],[11],[],[6],[3,4],[],[],[6]]
-  | 16 => [[],[],[],[60],[],[],[],[],[],[],[],[],[],[],[7,61],[31,4],[31],[],[],[],[],[],[],[],[],[],[],[]]
-  | 17 => [[25],[],[],[2003],[11],[11],[25],[25],[],[],[],[11],[31,2003],[2023,11,31],[6,9],[],[],[],[],[],[11]]
-  | 18 => [[3],[],[3],[],[3],[],[],[],[10],[],[],[3],[],[],[],[],[3],[3],[],[],[]]
-  | 19 => [[3],[3,12],[12,16],[10],[12,17],[3],[3],[3],[3],[3],[3],[3],[10],[17],[10]]
-  | 20 => [[],[],[2,40],[],[],[6,54],[],[0,3],[],[3],[3],[3],[3],[],[3],[10],[6],[3],[],[6,10],[6]]
-  | 21 => [[],[],[6,2001],[4,2001],[],[],[],[3],[3],[],[3],[3],[3],[3],[],[],[6,10],[6],[10],[6],[]]
-  | 22 => [[3],[3],[2002,2001],[10],[31],[3],[3],[3],[3],[3],[3],[3],[10],[31],[10]]
-  | 23 => [[25],[],[],[31],[25],[],[25],[],[25],[],[],[11,4],[31],[25],[6,9],[],[],[],[],[],[12]]
-  | 24 => [[3],[],[],[],[],[3],[],[],[10],[],[],[3],[],[],[],[],[],[3],[],[],[]]
-  | 25 => [[],[31],[1,31],[],[],[],[20],[0,11],[20],[],[],[5,0],[],[],[20],[20],[1,5],[6,9],[],[],[]]
-  | 26 => [[],[],[54],[],[6],[6],[],[],[],[],[3],[9],[],[],[11,12752],[31],[2001,15],[3,6],[49],[6],[]]
-  | 27 => [[12,2036],[11],[6],[12],[6],[11],[6,12752],[31,12],[6],[6],[11,4],[6],[6],[6],[6,33]]
-  | 28 => [[12,2037],[11],[6],[12],[6],[11],[6],[31],[6],[6],[11,12],[6],[6],[6],[6]]
-  | 29 => [[2001],[],[],[4],[],[],[],[3],[],[],[],[11],[],[96],[],[4,3],[],[6],[],[6],[]]
-  | 30 => [[3],[],[3],[6],[10],[6],[3],[],[3],[],[],[3],[6],[10],[6],[],[3],[],[],[],[]]
-  | 31 => [[3],[3],[3],[3],[3],[3],[6],[10],[6],[3],[3],[3],[6],[6],[6]]
-  | 32 => [[3],[3],[6],[10],[6],[3],[3],[3],[3],[3],[3],[3],[6],[6],[6]]
-  | 33 => [[],[],[54],[],[6],[6],[],[],[],[6],[3],[9],[56],[11],[11,12752],[31],[2001,31],[3,6],[49],[6],[]]
-  | 34 => [[11216],[],[],[],[11],[11],[],[25,2030],[],[],[],[11],[4,31,36],[],[],[31],[11],[6,9],[],[],[11]]
-  | 35 => [[],[],[],[4,2032],[],[],[],[],[],[31],[],[],[11],[31],[],[6],[],[6,12816],[31],[6],[]]
-  | 36 => [[4,11280],[4,11,36],[4],[4,11],[4,11],[11,12817],[31],[11],[11],[],[11],[11],[11,31],[11],[11]]
-  | 37 => [[23,2037],[11],[6],[23,31],[6],[11],[6],[31],[6],[6],[11,31],[6,11],[6],[6],[6]]
-  | 38 => [[26],[],[],[2],[],[],[],[],[],[3],[],[],[],[],[],[],[97],[],[3,4],[9],[]]
-  | 39 => [[],[],[2,26],[],[26],[26],[],[],[],[],[],[5,26],[],[],[98],[26,31],[26,1],[26,1],[],[],[]]
-  | 40 => [[4],[4,21],[],[21],[],[],[],[],[31],[21],[12],[31],[31],[21],[23],[],[31],[31],[],[],[12]]
-  | 41 => [[4],[4],[],[21],[21],[],[],[],[31],[7,21],[12],[4],[],[31],[],[],[31],[],[],[],[12]]
-  | 42 => [[21],[21],[],[21],[],[],[],[],[26],[21],[23],[10],[25],[],[6],[],[],[],[21],[],[]]
-  | 43 => [[4],[],[],[],[],[4],[],[],[4],[],[],[4],[],[],[11],[],[],[4],[],[],[]]
-  | 44 => [[],[0],[],[],[],[],[0,4],[],[],[],[],[3],[],[31],[],[],[],[4],[31],[],[]]
-  | 45 => [[12],[12],[],[12],[],[],[],[],[12],[23],[12],[10],[12],[15],[],[],[],[31],[23],[],[12]]
-  | 46 => [[4],[],[],[],[],[4],[],[4],[],[49],[],[],[4],[],[],[],[],[4],[],[4],[]]
-  | 47 => [[],[12],[],[12],[],[4],[49],[],[],[],[4,6],[],[],[23],[],[12],[23],[],[23],[12],[12]]
-  | 48 => [[12],[12],[],[12],[],[],[],[],[],[23],[12],[18,31],[12],[15,9],[12],[],[],[],[23],[12],[]]
-  | 49 => [[21],[21],[],[21],[],[],[],[],[],[21],[23],[11,26],[31],[21],[6,9],[],[],[],[21],[],[]]
-  | 50 => [[12],[12],[],[12],[],[],[],[],[],[23],[12],[18,26],[12],[15,9],[12],[],[],[],[23],[],[12]]
-  | 51 => [[26],[],[2],[26],[],[],[],[2,11],[],[26],[],[],[],[],[],[26],[21],[12],[31],[],[]]
-  | 52 => [[],[],[2,26],[26],[],[],[],[],[],[],[],[5,1],[],[],[],[26,31],[26,1],[6,9],[31],[],[]]
-  | 53 => [[4],[4],[],[],[],[],[],[31],[],[31],[23],[31],[4],[31],[6],[],[31],[12],[31],[49],[]]
-  | 54 => [[26],[],[2],[26],[],[],[11],[2,6],[],[],[26],[],[],[],[],[26],[21],[12],[49],[],[56]]
-  | 55 => [[],[],[2,26],[26],[],[],[],[],[],[],[],[9,1],[],[],[],[26,31],[15,5],[26,1],[49],[],[56]]
-  | 56 => [[],[42],[],[],[],[],[],[],[],[],[7],[],[],[],[31,4],[7,26],[],[],[],[],[],[],[21],[],[],[],[],[]]
-  | 57 => [[26],[],[26],[2],[],[],[],[26],[2,15],[15],[],[31],[],[],[],[26],[31],[],[21],[12],[]]
-  | 58 => [[],[],[],[],[],[],[],[],[],[2045],[65],[],[],[],[99],[46],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 59 => [[4,2020],[4,2020],[21],[],[21],[23],[],[],[2062],[21],[12],[4],[2063],[],[],[],[],[],[21],[],[12]]
-  | 60 => [[],[],[2045],[4],[],[],[],[31],[21],[],[],[31],[],[31],[],[],[],[],[21],[12],[49]]
-  | 61 => [[12],[12],[],[12],[12],[],[],[],[49],[12],[12],[31],[25],[6,12],[12],[],[49],[49,12,12880],[31],[],[]]
-  | 62 => [[12],[2,0],[],[12],[],[],[0,2,12],[],[],[],[12],[11,1],[12],[15,5],[6,12],[],[],[56],[21],[],[]]
-  | 63 => [[12],[12],[],[12],[],[],[],[2036],[],[21],[12],[11,2036],[12],[15,5],[6,9],[],[],[],[12,21,12880],[12],[]]
-  | _ => []
-noncomputable def s29_h7_4 : Nat → List (List Nat)
-  | 0 => [[12],[12],[],[12],[],[],[],[],[12],[21],[12],[11,31],[12],[15,5],[6,9],[],[],[31],[21],[],[]]
-  | 1 => [[4],[],[],[],[11],[4,11,63],[4],[4],[],[],[],[4],[4],[11],[6,9],[],[11],[4],[11],[],[]]
-  | 2 => [[4],[4],[4],[4],[4],[4],[4],[11],[11],[4],[4],[4],[4,11],[4],[11]]
-  | 3 => [[4],[4],[4],[4],[4],[4],[6],[4],[6],[4],[4],[4],[4],[6],[4,6]]
-  | 4 => [[4],[],[],[],[25],[4],[4],[],[4],[],[],[4],[4],[25],[6,9],[],[],[4],[25],[],[]]
-  | 5 => [[4],[4],[4],[4],[4],[4],[4],[6],[6],[4],[4],[4],[4],[4,6],[6]]
-  | 6 => [[4],[4],[4],[4],[4],[11,49],[4],[4],[19],[4,11],[],[11],[],[4,19],[4,19,12944]]
-  | 7 => [[4],[4],[4],[4],[4],[4],[4],[2032,2065],[11,12],[4],[4],[4,12,12944],[4,13],[4,11],[11,12]]
-  | 8 => [[4],[4],[4],[4],[4],[4],[4],[6],[6],[4],[4],[4],[4],[4,6],[6]]
-  | 9 => [[11408],[4],[4],[],[4],[4],[6,2040],[],[63,2032],[],[],[],[],[4],[6],[4],[4],[6],[4],[6],[6]]
-  | 10 => [[4,11472],[4],[],[4],[4],[4],[2058,2040],[4],[17],[4],[4],[4,17],[4],[17],[4,17]]
-  | 11 => [[2040],[2040],[],[4,2032],[],[],[6],[11],[],[],[],[],[],[],[6],[9,4],[49],[6],[49],[6],[6]]
-  | 12 => [[4],[4],[],[],[],[],[],[6],[4],[4],[6],[3],[],[4],[6],[],[],[],[4],[6],[6]]
-  | 13 => [[4],[4],[4],[4],[4],[6],[4],[4],[6],[],[4],[6],[4],[4,6],[4,6]]
-  | 14 => [[],[2,11],[],[],[],[],[2],[4],[],[],[],[],[],[6],[11],[],[],[4,11],[],[],[]]
-  | 15 => [[7],[],[10],[],[],[],[],[],[],[7],[],[],[7],[],[],[],[],[],[7],[],[]]
-  | 16 => [[],[2],[],[],[],[],[2],[],[4],[],[],[],[],[6],[12],[],[],[4],[],[12],[]]
-  | 17 => [[],[4],[],[13008],[],[],[21],[31],[],[],[],[31],[2012,11],[],[6],[],[20],[],[],[],[49]]
-  | 18 => [[],[],[],[41],[11],[],[],[],[],[],[2050],[],[],[],[],[],[],[],[],[2067],[31],[],[],[],[],[],[],[]]
-  | 19 => [[],[13008],[],[36],[],[],[],[2050],[],[],[],[],[],[],[],[2067],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 20 => [[],[65],[31,92],[31,11],[],[11],[],[],[2067],[],[],[31],[],[],[],[],[],[],[4],[],[49]]
-  | 21 => [[],[20],[2,5],[20],[],[],[26],[0,26],[],[],[],[5,1,21],[20],[],[20],[20],[1,5],[6,9],[21],[],[]]
-  | 22 => [[],[],[12],[12],[],[4],[],[0],[],[],[],[9,12],[12],[23],[],[],[6],[4,3],[23],[12],[12]]
-  | 23 => [[],[12],[2,11],[12],[],[],[26],[0,26],[],[],[],[9,1,12],[12],[20],[],[12],[15,5],[49],[23],[],[12]]
-  | 24 => [[],[12,12880],[12,13073],[12,5],[12],[12],[12],[12],[12],[20,2036],[31,49],[12],[20,49],[12],[12]]
-  | 25 => [[],[12],[2,5],[12],[],[],[20,31],[0,26],[],[],[12],[5,12],[12],[20,21],[12],[12],[1,5],[31],[21],[],[]]
-  | 26 => [[],[12],[12],[12],[],[],[20,2036],[22,2036],[],[],[12],[],[12],[20,21],[12],[12],[15,5],[56],[12,21,13073],[12],[]]
-  | 27 => [[4],[4],[4],[4],[4],[4],[4],[2032,2053],[11,12],[4],[4],[4],[4,49],[4],[11,12]]
-  | 28 => [[],[2,6],[],[],[],[],[2],[],[],[],[18],[],[],[6,9],[],[],[],[11],[],[49],[6]]
-  | 29 => [[22],[],[22],[],[],[],[],[],[],[11,63],[],[],[],[],[6],[],[],[11],[],[],[]]
-  | 30 => [[],[2],[],[],[],[],[2],[],[],[],[],[4],[],[],[],[],[],[],[31],[],[]]
-  | 31 => [[],[],[],[],[31],[],[12],[],[12],[],[],[4],[12],[15],[],[],[],[],[],[],[12]]
-  | 32 => [[],[49],[1,40],[],[],[],[20],[0,11],[20],[],[],[9,0],[],[],[],[20],[15,5],[1,9],[],[],[22]]
-  | 33 => [[4,12],[4,12],[4],[4,12],[4,12],[11,20],[12],[15],[11,12],[11,4],[11,15],[11,1],[12],[11,4],[11,12]]
-  | 34 => [[12],[11],[12],[6],[6],[11],[12],[6,12],[6],[11],[6],[6],[6],[6,12],[6]]
-  | 35 => [[],[],[],[],[2050],[],[],[],[],[],[],[],[],[],[41],[11],[],[],[],[2067],[31],[],[],[],[],[],[],[]]
-  | 36 => [[22],[],[],[],[63],[18],[22],[22],[],[],[],[11,12],[31,12],[15,9],[18],[],[],[18],[2029],[],[]]
-  | 37 => [[25],[],[],[],[11],[11],[25],[25],[],[],[],[11],[31,2003],[11],[6,9],[],[],[],[],[],[11]]
-  | 38 => [[25],[],[],[],[11],[11],[25],[25],[],[],[],[11],[49,66],[11],[6,9],[],[],[],[],[],[11]]
-  | 39 => [[25],[],[],[],[11],[63],[25],[25],[],[],[25],[11],[49,66],[11],[6,63],[],[11],[11],[11],[11],[11]]
-  | 40 => [[],[11],[],[],[],[],[],[],[],[],[18],[],[],[11,9],[],[],[],[11],[],[49],[11]]
-  | 41 => [[],[],[],[2050],[],[],[],[],[],[],[0],[],[],[],[31],[0,61],[15],[],[],[11],[],[],[11],[],[],[],[],[]]
-  | 42 => [[42],[60],[60],[0,103],[],[],[],[2050],[0,15],[2025],[],[60],[2003],[],[],[2003],[],[],[11],[18],[2071]]
-  | 43 => [[],[],[],[],[],[2072],[],[0,40],[],[40],[40],[9,54],[2043],[],[],[2001,31],[2001,15],[2001,1],[],[],[54]]
-  | 44 => [[],[],[],[2071],[],[63],[],[],[],[],[],[],[],[],[2067],[31],[9],[13136],[],[],[],[20],[],[],[],[11],[],[]]
-  | 45 => [[],[52],[],[0],[],[],[],[],[0,6],[],[11],[11],[11],[],[],[],[],[],[11],[11],[11]]
-  | 46 => [[22],[2,0,11],[],[],[11],[18],[0,2],[22],[],[],[18],[11],[31,4],[11],[6,18],[],[],[11],[13136],[11],[11]]
-  | 47 => [[22],[],[],[2037],[11],[11],[22],[22],[],[],[],[11],[31,12],[11],[6,9],[],[],[11],[],[],[]]
-  | 48 => [[3],[3],[7],[12],[12],[3],[3],[3],[3],[3],[3],[3],[7],[7,19],[12]]
-  | 49 => [[],[],[49],[2067],[63],[],[25],[25],[],[25],[],[11],[],[11],[11],[5,11],[11],[11],[11],[11],[]]
-  | 50 => [[4],[2,0],[],[],[4],[4],[0,2],[4],[],[],[],[4],[4],[11],[6,9],[],[],[4],[],[],[]]
-  | 51 => [[3],[3],[7],[12],[12],[3],[3],[3],[3],[3],[3],[3],[7],[7,31],[12]]
-  | 52 => [[],[],[],[],[4],[],[],[0],[],[],[],[],[],[],[],[2002],[4,3],[],[],[],[15]]
-  | 53 => [[],[],[],[],[4],[],[],[],[0],[],[],[94],[],[],[],[93],[],[],[4,7],[],[12]]
-  | 54 => [[],[],[],[],[],[4],[],[0],[],[],[],[9],[],[],[],[],[6],[4,3],[],[],[6]]
-  | 55 => [[],[],[],[],[15],[4],[],[],[],[15],[15],[],[],[104],[15],[80],[2002],[4,15],[31],[15],[]]
-  | 56 => [[],[11],[],[],[],[],[2002],[],[49,2002],[],[],[],[6,11],[66],[],[],[],[11],[49,66],[11],[]]
-  | 57 => [[23,10640],[11],[6],[23,49],[6],[11],[6],[49],[6],[6],[11,49],[6],[6],[6],[6]]
-  | 58 => [[3,2020],[11],[20],[6],[6],[3,11],[3,10],[3,6],[3,6],[11],[6],[6],[6],[6],[6]]
-  | 59 => [[],[],[],[],[6],[4],[],[54],[],[],[6],[9],[],[],[6],[31],[6],[4,6],[49],[6],[]]
-  | 60 => [[22,2009],[11],[6],[31],[6],[11],[6],[22,31],[6],[6],[11],[6],[6],[6],[6]]
-  | 61 => [[2002],[],[],[],[4],[],[],[94],[0],[],[],[],[],[],[],[105],[],[],[4,3],[],[12]]
-  | 62 => [[],[],[],[],[],[],[],[0,54],[],[],[54],[5,54],[],[],[],[2001,31],[106],[106],[],[],[]]
-  | 63 => [[],[],[],[],[12,31,63],[],[12],[],[12],[],[],[18,31],[12],[15,9],[12],[],[],[],[],[12],[]]
-  | _ => []
-noncomputable def s29_h7_5 : Nat → List (List Nat)
-  | 0 => [[],[],[],[],[25],[],[25],[],[25],[],[],[11,31],[31],[25],[6,9],[],[],[],[],[],[]]
-  | 1 => [[],[],[],[],[31],[],[12],[],[12],[],[],[18,31],[12],[15,9],[12],[],[],[],[],[],[12]]
-  | 2 => [[37],[],[],[37],[],[],[],[0,11],[],[31],[],[],[],[],[],[31],[25],[],[],[],[]]
-  | 3 => [[],[],[],[],[],[],[],[0,26],[37],[],[],[5,1],[],[],[],[31],[31],[6,9],[],[],[]]
-  | 4 => [[40],[],[],[40],[],[40],[],[0,6],[],[],[49],[],[12],[],[],[49],[25],[49],[],[],[56]]
-  | 5 => [[],[],[],[],[],[],[],[0,26],[40],[],[],[9,1],[],[],[],[49],[15,5],[49],[],[],[56]]
-  | 6 => [[42],[],[58],[],[],[],[],[31],[0,15],[],[],[31],[],[],[],[31],[],[],[25],[],[12]]
-  | 7 => [[],[2,0],[],[],[12],[12],[0,2],[],[12],[],[],[11,1],[12],[15,5],[6,12],[],[],[56],[],[],[]]
-  | 8 => [[],[],[2001],[],[25],[],[12],[],[12],[],[12],[11,2001],[12],[15,5],[6,9],[],[],[],[12],[12],[]]
-  | 9 => [[],[],[],[],[25],[],[12],[],[12],[],[],[11,31],[12],[15,5],[6,9],[],[],[31],[],[],[]]
-  | 10 => [[],[2,0],[],[],[4],[4],[0,2],[],[4],[],[],[4],[4],[15,5],[6,9],[],[],[4],[],[],[]]
-  | 11 => [[],[31],[2,2001],[],[],[],[20],[0,11],[20],[],[],[5,20],[],[25],[20],[20],[1,5],[1,9],[],[],[]]
-  | 12 => [[],[2001],[12,2001],[],[],[],[20],[12,11],[20],[],[22],[],[],[25],[20],[20],[15,5],[6,9],[20],[20],[]]
-  | 13 => [[3],[4],[],[4],[],[],[3],[],[3],[],[],[],[],[4],[17],[],[3],[17],[4],[6],[]]
-  | 14 => [[2001],[],[4],[],[],[],[],[96],[3,2001],[],[],[],[4],[4],[],[],[],[6],[4],[17],[]]
-  | 15 => [[10,12],[12],[12],[12],[12],[10,49],[10,12],[10],[10,19],[12],[],[18,19],[],[12],[12,15,13200]]
-  | 16 => [[3,12],[12],[12],[12],[12],[3,95],[3,10,12],[3,15],[],[12],[15],[],[12],[12,13200],[12]]
-  | 17 => [[],[11],[],[],[],[],[59],[],[1,59],[],[],[],[11],[12],[],[],[],[11],[31,4],[11],[]]
-  | 18 => [[3,12],[11,12],[12],[12],[11,12],[3,20],[3,10,12],[3,15],[3,12],[11,10],[11,15],[11,1],[12],[11,10],[11,12]]
-  | 19 => [[12],[11],[12],[6],[6],[11],[12],[6,12],[6],[11],[6],[6],[6],[6,12,13201],[6]]
-  | 20 => [[2020],[],[],[],[6],[6],[],[2020],[],[],[],[11],[11],[],[6],[12],[6],[6],[12],[6],[]]
-  | 21 => [[2020],[],[2020],[],[6],[],[11],[],[],[6],[6],[11],[11],[],[6],[31],[31],[6],[31],[6],[]]
-  | 22 => [[4],[4,21],[21],[21,2003,13264],[],[],[],[],[2020],[21],[12],[4],[2003],[2020],[6],[],[41],[],[],[],[12]]
-  | 23 => [[],[4],[],[4],[],[4],[6,2001],[],[2001],[],[],[],[],[4],[6],[],[4],[6],[4],[6],[]]
-  | 24 => [[2003],[21],[4,21],[],[],[],[],[31,2003],[7],[],[],[31],[],[31],[],[],[],[23],[],[],[12]]
-  | 25 => [[4,21,13264],[4,21],[],[4,21],[4,12],[36],[2003],[21],[23],[36],[21],[23],[21],[23],[21]]
-  | 26 => [[2043],[4],[],[],[12],[],[2040],[10,2032],[12],[],[],[],[11],[],[11],[11],[12],[11],[],[],[12,11,13328]]
-  | 27 => [[2001],[4],[],[],[],[4],[2001],[3,2001],[12],[],[12],[],[4],[2001],[],[49],[15,2000],[29],[],[12,13328],[12]]
-  | 28 => [[2051],[12,49,13392],[],[12],[],[12],[13456],[],[12],[],[],[],[12],[49],[],[12],[],[12],[6,49],[12],[12]]
-  | 29 => [[2051],[],[12],[12],[],[12],[],[12],[2071],[2071],[],[12],[49],[49],[12],[12],[6,49],[12],[],[],[12]]
-  | 30 => [[2040],[2040],[4,2032],[],[],[],[10],[],[101],[20],[],[],[],[],[11],[11],[20],[11],[],[],[20,11,13520]]
-  | 31 => [[2040],[2001],[4,2001],[],[],[49],[3],[],[20],[],[95],[],[],[2001],[],[20],[15,2001],[1,95],[],[20,11,13520],[2001]]
-  | 32 => [[2056],[12,49,13393],[],[12],[],[4],[],[2018],[],[],[12],[11],[],[49],[],[11],[12],[49],[12],[12],[12]]
-  | 33 => [[2027],[13457],[2018],[],[],[49],[49],[],[49],[31],[108],[11,49],[],[49],[],[11],[12],[11,108],[49],[49],[56]]
-  | 34 => [[12],[11],[11],[12],[11,12],[11],[11,12],[15],[11,12],[11],[11],[],[11],[],[11,12]]
-  | 35 => [[10,12],[11,12],[12],[12],[12],[10,101],[],[10,12],[10,11],[11,12],[],[11],[12],[12],[12,13584,13648]]
-  | 36 => [[12,2053],[11],[11],[12,15],[11,12],[11],[11,13584],[15],[11,15],[11],[11],[11],[11],[11],[]]
-  | 37 => [[12,12432],[11,13328],[11,12],[12,13712],[11,13520],[11,12,13648],[15,13776],[11],[11,13840],[11,12]]
-  | 38 => [[12],[11,12],[12],[12],[12],[11,56],[12],[15],[12],[11,12],[11,15],[],[12],[12,13904],[]]
-  | 39 => [[2053],[],[],[4],[],[4],[],[12],[2053],[3,2017],[12],[],[2075],[11,2000],[],[],[12,80],[12,13712],[],[12],[2053,49]]
-  | 40 => [[2053],[],[],[2053],[4,2017],[2053],[],[92],[3],[],[15],[],[2001],[11,2001],[],[],[19,4],[31,15,13776],[],[15],[11,15]]
-  | 41 => [[],[2001],[],[2075],[4,2000],[49],[2001],[20],[2001],[3,2001],[15],[20],[11,15],[],[],[15],[19],[20,11,13840],[],[11,15],[1,15]]
-  | 42 => [[12],[12],[12],[12],[12],[49,2001],[12],[15],[12],[12],[15],[],[12],[12,13904],[]]
-  | 43 => [[12],[11,12],[12],[12],[12],[11,49],[12],[12],[19],[11,12],[],[11],[],[12],[12,15,13904]]
-  | 44 => [[12],[11,12],[12],[12],[12],[11,56],[12],[12],[19],[11,12],[],[11],[12],[12,19],[12]]
-  | 45 => [[2001],[6],[],[],[],[],[2001],[],[22,2001],[],[],[],[],[12],[6],[9,11],[12],[6],[31,12],[6],[]]
-  | 46 => [[2001],[],[4],[],[],[4],[],[2001],[2001],[],[],[],[4],[4],[],[],[],[6],[4],[17],[]]
-  | 47 => [[],[2067],[31,2003],[2045],[],[],[],[10,92],[20],[],[],[11],[],[],[11],[],[],[11],[20],[11],[11]]
-  | 48 => [[2027],[2001],[],[12,2001],[],[],[6],[11],[],[],[],[],[],[49],[6],[9,11],[49],[6],[31,12],[6],[]]
-  | 49 => [[2020],[2076],[2012,2003],[],[],[],[],[],[92],[31],[],[],[],[],[49],[11,10],[20,11],[11,18],[92],[92],[]]
-  | 50 => [[12],[],[],[12],[4],[],[],[],[22],[],[],[],[12],[12],[],[12],[],[31],[6,12],[31],[6]]
-  | 51 => [[],[],[],[12],[],[],[],[],[12],[22,12],[],[],[12],[6,12],[],[12],[11,12],[31],[],[],[15,6]]
-  | 52 => [[12],[],[],[12],[12],[],[],[],[22],[],[],[],[12],[6,12],[],[12],[11,12],[31],[],[31],[15,6]]
-  | 53 => [[12],[11,12],[12],[12],[12],[11,49],[12],[12],[19],[11,12],[],[11],[],[12],[12,15,13904]]
-  | 54 => [[12],[],[11,12],[],[],[],[],[11,31],[],[],[],[],[11],[],[6],[11,12],[11,12],[11],[9],[12,11,13585],[]]
-  | 55 => [[12],[11,12],[12],[12],[12],[11,2000],[12],[],[22,6],[11,12],[11,12],[11],[12],[12,102,13649],[12]]
-  | 56 => [[12],[11],[11],[12],[11],[11],[11,12],[12],[11],[11],[],[11],[],[11],[11,12,13968]]
-  | 57 => [[12],[11,12],[11,12],[12],[11],[11],[11,12],[12],[11],[11],[11],[11],[],[11],[11,12]]
-  | 58 => [[2036],[11],[],[],[],[],[2036],[22,2030],[12],[],[],[],[11],[11],[],[11],[12],[11],[],[],[12,11,13713]]
-  | 59 => [[2036],[2036],[12,2030],[],[],[],[11],[],[2000],[],[],[],[],[11],[],[6,11],[20],[11],[],[],[20,11,13777]]
-  | 60 => [[12],[11],[11],[12],[11],[11],[11,12],[12],[11],[11],[],[11],[],[11],[11,12,13968]]
-  | 61 => [[2001],[11],[],[],[],[],[106],[2001],[3,2001],[],[],[],[6,11],[12],[],[],[],[],[31,4],[1,6],[]]
-  | 62 => [[12],[11,12],[12],[12],[11,12],[11,20],[12],[15],[11,12],[11,12],[11,13],[11,1],[12],[11,12,13968],[11,12]]
-  | 63 => [[12],[11],[12],[6],[6],[11],[12],[6,12],[6],[11],[6],[6],[6],[6,12,13905],[6]]
-  | _ => []
-noncomputable def s29_h7_6 : Nat → List (List Nat)
-  | 0 => [[2053,12496],[],[],[],[4],[],[],[94],[3],[],[],[],[],[],[2053],[2003],[],[2053],[4,3],[],[12]]
-  | 1 => [[2001],[11],[],[],[],[],[2001],[2001],[2000,2001],[],[],[],[],[12],[],[],[11],[],[31,12],[11],[66]]
-  | 2 => [[12],[11],[12],[6],[6],[11],[12],[6],[6],[11],[6],[6],[6],[6],[6]]
-  | 3 => [[12],[12],[],[12],[],[],[],[31],[12],[21],[12],[11,31],[12],[15,5],[6,9],[],[],[31],[21],[],[]]
-  | 4 => [[12],[12],[12],[12],[12],[31],[12],[21],[12],[12],[21],[12,31],[12,21],[12],[12]]
-  | 5 => [[4],[4],[4],[4],[4],[4],[4],[6],[6],[4],[4],[4],[4],[4,6],[6]]
-  | 6 => [[],[],[31],[],[25],[],[12],[],[12],[],[],[11,31],[12],[15,5],[6,9],[],[],[31],[],[],[]]
-  | 7 => [[2009],[],[],[],[],[],[],[22,2009],[],[],[],[11],[11],[],[11],[12],[11],[6,9],[],[],[]]
-  | 8 => [[2009],[],[12,2009],[],[],[],[],[],[],[],[],[11],[11],[],[11],[31],[11],[6,9],[],[],[]]
-  | 9 => [[2002],[],[],[],[],[],[],[112,26],[],[],[],[31],[],[],[],[31],[31],[49,80],[],[],[]]
-  | 10 => [[],[],[2,26],[26],[],[],[],[],[26],[],[26],[11,1],[31],[],[],[26,31],[4,5],[6,9],[31],[],[]]
-  | 11 => [[],[],[],[2009],[],[],[],[11],[],[],[],[],[11],[],[],[],[],[],[],[],[11]]
-  | 12 => [[26],[],[26],[],[],[],[],[],[],[],[],[31],[],[],[],[31],[31],[49,26],[],[],[]]
-  | 13 => [[],[],[],[26],[],[],[],[0,26],[26],[],[],[11,1],[31],[],[],[31],[4,5],[6,9],[],[],[]]
-  | 14 => [[],[26],[],[26],[],[],[],[11],[],[],[11],[],[11],[],[],[],[11],[],[],[],[11]]
-  | 15 => [[2001,2060],[11,15],[20],[49],[6,15],[11,15],[20],[49],[6,15],[11,15],[11,15],[6,11],[19],[6,20,14032],[6,15]]
-  | 16 => [[2017,12560],[11],[6],[15],[6],[11],[6],[15],[6,14096],[6,9],[11,15,27],[6,11],[6,15,14032],[6],[6,9]]
-  | 17 => [[12624],[],[],[],[4],[],[11],[],[],[],[],[11,12],[11,10,12],[11],[],[6],[6],[6],[9],[31,14096],[6]]
-  | 18 => [[12],[6],[12],[11],[6],[6],[12],[11],[6],[6],[6],[6],[11],[6],[6]]
-  | 19 => [[2001],[],[],[],[],[49],[],[113,26],[],[],[2001],[49],[49],[],[],[31,49],[31,56],[49],[],[],[56]]
-  | 20 => [[2003],[],[2045],[],[],[],[],[2003],[114,26],[],[],[2003],[11,2003],[],[],[11,2003],[],[],[20,11],[11,18],[2045]]
-  | 21 => [[],[],[2,26],[26],[],[],[],[],[26],[26],[],[11,1],[31],[],[],[26,31],[15,5],[4,9],[31],[],[31]]
-  | 22 => [[],[2020],[115],[2018],[],[116],[],[49,13393],[],[],[],[49],[6,15],[],[49],[49],[],[],[],[49],[56,13392]]
-  | 23 => [[2027],[],[],[],[2018],[],[],[],[26],[],[],[],[],[],[13457],[],[],[],[],[2077,26],[],[10],[],[],[],[],[12],[]]
-  | 24 => [[2000],[],[],[],[],[],[],[118],[0,26],[],[119],[],[9,1],[],[],[5,49],[],[],[4,5],[49],[]]
-  | 25 => [[26],[],[26],[],[],[],[49],[],[],[],[],[49],[],[],[],[31,26],[31,26],[31,26],[],[],[56]]
-  | 26 => [[26],[],[],[26],[],[],[],[],[],[75],[],[2003],[11,26],[],[],[11,20],[],[],[20,11],[11,18],[]]
-  | 27 => [[],[],[],[26],[31],[],[],[0,26],[26],[],[],[11,1],[31],[],[],[31],[15,5],[4,9],[],[],[31]]
-  | 28 => [[],[26],[],[26],[],[],[],[49],[11],[],[],[],[6,15],[15],[],[],[],[],[],[],[56]]
-  | 29 => [[26],[],[],[2,26],[],[],[],[],[],[],[],[],[9,1],[],[],[5,4],[],[],[4,5],[1,9],[]]
-  | 30 => [[2001,2061],[11],[6],[49],[6],[11],[6,14160],[49],[6],[6],[11],[6,11,14032],[6],[6],[6]]
-  | 31 => [[12688],[],[],[],[4],[],[],[],[],[],[],[],[6,31,14160],[6],[6,102],[10,31,101],[],[11,14096],[31],[],[]]
-  | _ => []
-noncomputable def s29_h7 (i : Nat) : List (List Nat) :=
-  match i / 64 with
-  | 0 => s29_h7_0 (i % 64)
-  | 1 => s29_h7_1 (i % 64)
-  | 2 => s29_h7_2 (i % 64)
-  | 3 => s29_h7_3 (i % 64)
-  | 4 => s29_h7_4 (i % 64)
-  | 5 => s29_h7_5 (i % 64)
-  | 6 => s29_h7_6 (i % 64)
-  | _ => []
-noncomputable def s29_chk7 (j : Nat) : Bool := stOKF false s29_T s29_t 6 66 s29_st6 (s29_st7 j) (s29_h7 j)
+theorem s29_C6_2 : sp s29_chk6 8 16 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_0 : ∀ j, 0 ≤ j → j < 32 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 0 = true)
+theorem s29_C6_3 : sp s29_chk6 8 24 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_1 : ∀ j, 32 ≤ j → j < 64 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 32 = true)
+theorem s29_C6_4 : sp s29_chk6 7 32 := span_ok (by decide +kernel)
+theorem s29_C6 : sp s29_chk6 39 0 := (range_split s29_C6_0 (range_split s29_C6_1 (range_split s29_C6_2 (range_split s29_C6_3 s29_C6_4))))
+theorem s29_I6 : LevelNF false s29_T 6 39 s29_st6 := levelStepF s29_B s29_W s29_I5 s29_C6
+noncomputable def s29_stT7 : BTree (Nat × Nat) := TN (TN (TN (TN (TN (
+  TL [(0x4062003002001,7),(0x4049003010005,86023),(0x4049003010005,7),(0x3046011001005,0x15007004),(0x2a010011001005,0x15007004),(0x2b010011001005,0x15007004),(0x4063003010001,86023),(0x4019003010005,86023)]) (
+  TL [(0x90004003002001,7),(0x4a049003002001,7),(0x4a003020002001,86023),(0x4049003002001,87),(0x4a00308e002001,0x15007004),(0x4a00308e002001,86023),(0x4091003002001,7),(0x4a00300a002001,86023)])) (TN (
+  TL [(0x18003010002079,86023),(0x18003020002001,86023),(0x1c003010002001,0x6a007004),(0x401c003010002,434183),(0x302b010002001,0x700407a),(0x7b02b010002001,86023),(0x7c010011002001,86023),(0x7d010011002001,86020)]) (
+  TL [(0x9d00402b002001,7),(0x1c08d003002001,28676),(0xe08109e002001,86023),(0x9d02c003002001,7),(0x6100402a002001,21),(0x1802b02a002001,44),(0x402b02a002001,28738),(0x5401c003002001,86023)]))) (TN (TN (
+  TL [(0x3010011002001,0x1500704a),(0x6c04c010002001,0x15007004),(0x6d003010002001,0x15007004),(0x49003010002001,0x6e007004),(0x6c003010002001,0x1500704e),(0x6c003010002001,0x6f007004),(0x3010017002001,0x1500704a),(0x6c04f010002001,0x15007004)]) (
+  TL [(0x3002095001038,0x15007014),(0x18085002001038,21),(0x308e096002001,0x15007018),(0x400308e002001,618503),(0x9800308e002001,86023),(0x400308e002001,626695),(0x400308e002001,86099),(0x400308e002001,0x15007014)])) (
+  TL [(0x4082003010001,86023),(0x4083003010002,86023),(0x4084003010001,86023),(0x402b052002001,86023),(0x18003052002001,86023),(0x2c003052002001,86023),(0x14004003010002,385045),(0x1c003010002001,0x5e007004)]))) (TN (TN (TN (
+  TL [(0x400302b002001,0x15007047),(0x2c064003002001,28676),(0x302b002001005,0x702c018),(0x400302b002001,28744),(0x49003010002001,0x67007004),(0x4019003010002,86023),(0x49003010002001,0x68007004),(0x1c003010002001,0x15007004)]) (
+  TL [(0x94003020002001,86023),(0x401a003020001,86023),(0x302a020002001,86040),(0x4003020002001,0x15007014),(0x18003020002001,0x15007014),(0x14003020002001,86023),(0x18003020002001,385045),(0x4085020002001,86023)])) (
+  TL [(0x4019010011002,86023),(0x1c010011002001,0x15007004),(0x401c010011002,86023),(0x401d010011001,86023),(0x4022011002001,86023),(0x4003010011001,0x15007042),(0x6d04c010002001,0x15007004),(0x51010017002001,86023)])) (TN (TN (
+  TL [(0x49003010002001,0x7004073),(0x3010074002001,0x7004049),(0x49003010002001,0x7004022),(0x3045010002001,0x1500704a),(0x49003010002001,0x75007004),(0x4003052002001,0x15067007),(0x76003010002001,0x15007004),(0x302b010002001,356356)]) (
+  TL [(0x1400400300a002,86023),(0x408500a002001,86023),(0x6200302b002001,28676),(0x1c062003002001,28676),(0x4083003002001,385031),(0x4084003002001,385031),(0x1800305d002001,86023),(0x1401800300209b,86023)])) (
+  TL [(0x400302a010001,0x15007042),(0x401d01c003010,86023),(0x401c003010089,86023),(0x1c00301008a002,0x15007004),(0x400302b010002,0x15007014),(0x54003010002001,86023),(0x4013010002001,86023),(0x302b010002001,0x702c018)])))) (TN (TN (TN (TN (
+  TL [(0x4064003010001,86023),(0x401c003010005,86023),(0x62049003002001,28676),(0x4064003002001,385031),(0x65004003002001,21),(0x66004003002001,7),(0x406302b002001,86023),(0x400302a002001,86087)]) (
+  TL [(0x4049085002001,7),(0x7301c003002001,28676),(0x4900308a002001,28676),(0x404900308a002,7),(0x4049003002001,146),(0x4a055003002001,86023),(0x7056045002001,21),(0x18093020002001,86023)])) (TN (
+  TL [(0x7e010011002001,28676),(0x707c011002001,21),(0x407d011002001,21),(0x407e011002001,7),(0x72017011002001,86023),(0x2b017011002001,0x15007004),(0x3017011002001,0x1500702c),(0x2a046011002001,86020)]) (
+  TL [(0x14004013002001,86023),(0x1400401c003002,86023),(0x401c003002001,0x15007081),(0x6102c003002001,7),(0x1800302b002001,28738)]))) (TN (TN (
+  TL [(0x49003010002001,0x70007004),(0x71003010002001,0x15007004),(0x6c003010002001,0x15007050),(0x4051010002001,0x15067007),(0x3072010002001,0x1500704a),(0x49003010002001,0x5e007004),(0x49003010002001,0x700401c),(0x1c049003010002,28676)]) (
+  TL [(0x1400400308e002,86023),(0x1800308e002001,0x5e015004),(0x400305c002001,86023),(0x8c00308e002001,86023),(0x400309a002001,86023),(0x404d003002001,7),(0x401900300a002,86023),(0x401c00300a002,86023)])) (
+  TL [(0x401c003010002,385031),(0x401d003010001,385031),(0x4086085010001,86023),(0x401a019003010,86023),(0x4019003010087,86023),(0x88003010002001,86023),(0x2b02a010002001,0x15004018),(0x2b02a010002001,0x700402c)]))) (TN (TN (TN (
+  TL [(0x401c003010002,86023),(0x49003010002001,0x69007004),(0x49003010002001,0x6a007004),(0x6b003010002001,0x15007004),(0x49010011002001,0x15007004),(0x49010011002001,28676),(0x4049011002001,7),(0x6c003010002001,0x58007004)]) (
+  TL [(0x400308e002001,86103),(0xe00402b002001,87),(0x5a004003002001,21),(0x1c00302b002001,356356),(0x401c003002001,87),(0x1d00302b002001,356356),(0x1800305b002001,86023),(0x308e002001038,0x15007018)])) (
+  TL [(0x3010017002001,86143),(0x3010017002001,28800),(0x3010017002001,0x15007014),(0x14003010017002,86023),(0x81003010017001,86023),(0x14003017002001,86023),(0x7104f010002001,0x15007004),(0x4055003010002,86023)])) (TN (TN (
+  TL [(0x3011002001038,0x15007018),(0x77003010002001,0x15007004),(0x78003010002001,0x15007004),(0x4003010002038,0x15007014),(0x18003010002038,0x15007014),(0x14003010002038,86023),(0x401a003010001,86023),(0x401d003010001,86023)]) (
+  TL [(0x701400300209b,21),(0x400302b002001,385044),(0x9c004003002001,385044),(0xe01402b002001,86023),(0xe08102b002001,86023),(0x5f02c02b002001,7),(0x5f02c02b002001,0),(0x5f00402b002001,86112)])) (
+  TL [(0x302b010002001,0x7042004),(0x400302b010001,28738),(0x408b010002001,86023),(0x4a00302e002001,86023),(0x8100400302e001,86023),(0x8c00302e002001,86023),(0x408d003002001,7),(0x400308e002001,585735)]))))
+noncomputable def s29_st7 (i : Nat) : List Nat := getW swAt (s29_stT7.get (0,0) i)
+noncomputable def s29_hT7 : BTree (List Nat) := TN (TN (TN (TN (TN (
+  TL [[0xe005004],[0x1003010011005004,73743,0xfce22803f1886],[0x12005004,0xfce118138c085,0xfcc12003f3146,4141069],[81924,61442327],[15,0xfb482403f7a03,61442324],[0x15010005,0xfc682403f8203],[0x1200f003004005,0xfde21803ea1c2,0xfea22403f6087],[0x12001003005,0xfb422403ed086]]) (
+  TL [[0x1f016005],[0x1b01f005007,61454656],[0x101f01b01200500f,40967],[28677],[0x503e00803d01f],[0xa00701f01b014,0xfd673003f59c3,4167693],[0x1f01d004,0xfcc50803eb842],[0x100700501b01f014,10]])) (TN (
+  TL [[0x101901201400500f,42,0x100e23403e91c8],[0x101401201f00f005,7],[0x401c010001005],[0x101c001029049016,208900,0x102622803f2086,4141073],[0x1f00501c016],[0x101901b00502e016,75,0x10260383aae202],[20522,0xfb40440403810],[0x1504c00502a,4116497]]) (
+  TL [[0x1f03801b016],[0xe007005,0xfcc61c03f31c0,4141064],[0x103101f01901b05b,28,0x10846040403980,0xfb860803e9082],[110614],[0x3101900700c,0x10cc50003e9840,61593869],[0x1700a00c007,0xead250003fd040,0xeaf68303abe988],[0x100a00501600701b,31,0xeafa44c3ab5980],[0x1506803801f031,0xfcc62803f31c0]]))) (TN (TN (
+  TL [[0,0xea7883c03f5900,0x1032450040aa12],[0x1500400f014,0xea7a46003f3110],[0x1501900100f,0xea7e460040d110],[110610,0xea7a454040d110,0xea824683a9f918],[0x1f01501b00f014,61475096],[0x1501b00f014,0xea7e460040d110],[0x1f01500f,0x100e81003e9100],[0x1b015004010011,61479192]]) (
+  TL [[37,0x109081c3ab8a01,4305423],[0x100603101901200f,31,0x4f3c70813c69c1,4190537],[0x1f01402a,0x106c84c0424204],[0x101f00d01b040011,0xa00c016,4243602],[0xa00701f01b014,4151756],[0x100704303101b014,10],[0x104303104001b014,7],[0x101900c03e01f001,20,4342019]])) (
+  TL [[0x2e00300c015],[16965639,0xfb422003ea8c2,0x100e65003ed00a],[0x2e019003007015,4209044],[0x4d00c051005016,0x4e7a80804149c2,0x10a223804131c7,0x4e7c44c042e8d2],[0x100701b00f02a005,22,0xfd670c3ab2983,0x100e0203ab3a03,0x100e030139fa08,0x10ba344040388d,4208851],[0xc02a005016,0x4e7c444042888e,4208850],[0x4100c016,0x109221c041c0c3,0x4e80428042488a,0x1092248042488d],[0x3601b035010005,61550865]]))) (TN (TN (TN (
+  TL [[0x100f007005004016,40962,0xff445003e9a0f,61446424],[0x12007004016005,0xea6835003fd0ce],[0x10012007017005,0xea668103a9a202,0xfa684c3a9aa05,4182296],[0x16012004007005,0xea6a34c03fd0d1],[0x701f01b005004,0xea6e4680407115],[0x2b00c00102e026],[0xd00701b005004],[0x1007015019001005,4]]) (
+  TL [[0x1200801f00500f],[0x101000f00c003015,31],[0x3100701200501f],[0x101500501f02b008,15],[0x3905e042,4282889],[0x1200500f,0x100e70404039c0,0xfa833003ea0c8],[0x101401f01203100f,7,20736273],[0x100c01901001600f,0xa007006,0xfca72c03ff1c7,20736274]])) (
+  TL [[0x1c04c01902e,0xfb433003ed0c2,0xeaba43403ed08d],[0x2a01b015016,0x102041803f1900],[0x1901602e01b,0xfc861403f18c2,0xfc83303aae208,0xea7224403f200e,4137364],[0x1b02e015,0x100c33403ed00c,4209044],[0x1b04c02e015,0xeabe43c03ed0cf,0x100e6503ab0910],[0x15016005,0x107443803ff10c,4311317],[0x1501900f014,0xeac6460040d110],[172037,0xfb40440403810]])) (TN (TN (
+  TL [[0x3c00701b004005,4141571],[110596,0x104881003f3900,0x103a84c3aa5a11],[0,0x102843403f3100,0xea8644c040e90e,0xeaa04683aa6919],[127003,0xeaa280803e9100,0xeaa685803eea0d],[0x3601b035012007,0xffc4543aab111,0xfac4683aaa117],[0x103b02f014004005,24588,61491479],[0x101501101b02e00f,16397],[0x1b00703f005,0xeab28083aab9c2,0x103472c04131c7,4243468]]) (
+  TL [[0x100c00103b02b01f,90132],[0x100c019014016011,0xa007006,0xfba72c03f29c2],[0x700e005004],[0xe00700405d005,0xfcc62003f31c0],[90119,0x100e61c04039c0],[0x1601b01f007,0x100e6080403980],[0x2a00701200500f,0xeaea80c03f59c3,0xfd673004039c8,4208781],[0x1200800501f00f,0xfd661c03f59c0]])) (
+  TL [[0x16015005,0xead645403ed201,61563159],[159790,0x104a7200409885,0xfcc23803ea88b,0x104a24c03f3191,4141460],[0x14001004029,0xfe822803f1886,0xfa633c03f19cc,0xfcc65003f3011],[0x4007019001029,4268300],[0x4103b004,0xff481c0403a01,0x10ba84803e920f,4344347],[0x3104d01f015,0x100e6503aaf90b],[0x2e01b04c019015,0x4e6443003ed0cc,61542669],[0x103f01902a00c007,44,0x10be84c3ab6a0b,61557016]])))) (TN (TN (TN (TN (
+  TL [[0x10003004012005,0xfe021803ea9c2,0xfe822803f6887],[0x1000f003001005,0xfe822803f1886],[0xe005004],[0x100a005007016010,49170,20504851],[0x16005004],[0x16005004,20515021],[0x200f010005012,0xff424c03fd092],[0x12004005,0xff434c03fd0d1]]) (
+  TL [[0x100d01b016010007,0x2100501f,0x4efa61803ff140],[0x5d01b007004005,4141504],[0x1d007004],[0x1d007004],[0x1d012007004],[0x102500501401f01b,40967,0xfba61c3aa89c0],[0x2501f00501b,0x4efe6143aa9940],[0x1200501f00f]])) (TN (
+  TL [[0x1501b00502a,4208657],[0x4d02a015005004,0xfb4510040b943,0xfca52c040394a,0x102653803ed04e],[0x104c02a015005004,78,0xfb4510040b942,0xfca52c03f5949,4233549],[0x1500500401b],[84201514],[0x4d01b016,0xfb482403f2203,0x107246803ed212],[0x4d01c02a031016,0x1072460041d20a],[0x2a02d04e04c,0xfb460c3a98880,61532675]]) (
+  TL [[0x1c01506901901b,0x105620803f59c0,0xfd662c03f5987,0xfd603c03f598c,4282836],[0x100c00706b06a031,56,0xfb860c03fd181,0x4fb085013eda07],[0xd01d015,0xfb88100409a00,0xfb044c3abc20e],[0x3101b019007,0x10be50003e9840,0xeaf642c1405186],[0x106300501b01f007,98,0x50148303ab6980,61597969]]))) (TN (TN (
+  TL [[0x1101c010,0xea8a4683aa1915,61489435],[0x101b015019001010,4],[0x3101501c010011,61483288],[0x15039005008,0xea8e45c040e10e],[0x1f01d00401b005],[0x703601b033010,0xffc4543aa5111,4108570],[0x3c00701b004005],[0x35032007004,0xfcc30c03f3182,0x104821c3a9c886]]) (
+  TL [[0x100c06102b00103d,69652,0x10222240424087,0xfd633c03f58cc,4747732],[0x1b01900a01f040,0x106c8380487203,61577489],[0x101b001003014011,0x100c00501f002019,7,61577362],[0x101601f01401b011,0xa00700600c,4108739],[0x100600c001003005,40967],[0xe01b031012007,61471040],[0x1400c00101f026],[0x1016007001031029,229396]])) (
+  TL [[0x16007033,0xfc821803f30c2,0xead0428040980a,0x10d024803f3091],[0x701b054045,0x100e2280403806,0x100e24013a110a,4208786],[0x1902e00f,0x4e9280403ff001,0xffc24c03ff092],[0x2202e02b,4104331],[0x14004001026,0xfb422403ed086,0xfb434403e90cf],[0x3104d01f015,20537611],[0x1f01600700c,0xead246c0433216],[0x1f00700c016,0xead246c3ab5a0a]]))) (TN (TN (TN (
+  TL [[0x101600700102e029,208946,4233354],[0x701f01b004005],[0x100701b029004005,13],[0x1001033003015004,0x3100501c],[0x1c01b01501602e,4135168],[0x400501b02a,0xea7270c138c100,0x1028344040a1cf],[0x1702a00400501b],[0x1f01c035010011,4243736]]) (
+  TL [[0x100704001b014005,10],[0x3803101b005,61569294],[0x1e016005,0x11c651c040d047,61569291],[0x40007005,0x104c6183aab9c0,4247944],[57349,0x10081183aac9c0,4264262],[0xa01b031005007,0x104c6040413180,4247939],[0x100701400f00501f,200729,0xfa40303ab8983],[0x1f01402a,0x106c84c042420a]])) (
+  TL [[0x1501f02a005,4116497],[0x1503102a005,4208657],[0x1f01500f,4104448],[0x5103d01f,0xfa830c0403980,0xfd632c04240c8,0x1092750040380d],[0x1f052015,4208843],[0x101500f03100501f,22,4209088],[0x1b015019010011,61479192],[0x2b00100c02e,0xfb422003ea0c2]])) (TN (TN (
+  TL [[0x1b01902a,0x103884c03f5a0a],[0x1015008019026005,12319],[0x1015008019029005,67121201],[0x1f03d008],[0x4204101f,0x10548243aac202],[0x1203d01f00f,0xeab480804039c0,0xfd632c03ea0c8,4229261],[0xc015003],[0x45007019015003]]) (
+  TL [[0x2501200500f,0xfa81183aba9c0,4151622],[0x7012031016,0x4fb080404249c0,61585798],[0x7012031016,0x121c62004249c0,4589705],[0x19005031016,0x4fb6804042e9c0,4120967],[0x101901f01b064031,229398,0xeaf06040409980,4120962],[0x1701901601b00c,0x4fbc61803fd940],[0x1701b01900c016,0x4fc050413ef940,0x4fc451013f0943,0x4fc851813f1985,61589832],[0x100403100501900c,2,0x129260c03f3181,0xfcc61803e9984,0xfaa62403f3188,61589777]])) (
+  TL [[0x1601f01b007005],[0x56007005016,0xffc21804129c1,0x1074220041c887,0xeada34c3ab58d1],[0x1b019016015,0x100c334139a10c],[0x101f01b01200500f,40967,4151756],[0x100f05200c003015,16],[0x100c01001b01600f,0xa007006],[57349,0xfcc51803ec846],[0x100c04001b011005,7]]))))
+noncomputable def s29_h7 (i : Nat) : List Nat := s29_hT7.get [] i
+noncomputable def s29_chk7 (j : Nat) : Bool := stOKF false s29_T s29_t 6 39 s29_st6 (s29_st7 j) (s29_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_2 : ∀ j, 64 ≤ j → j < 96 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 64 = true)
+theorem s29_C7_0 : sp s29_chk7 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_3 : ∀ j, 96 ≤ j → j < 128 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 96 = true)
+theorem s29_C7_1 : sp s29_chk7 8 8 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_4 : ∀ j, 128 ≤ j → j < 160 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 128 = true)
+theorem s29_C7_2 : sp s29_chk7 8 16 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_5 : ∀ j, 160 ≤ j → j < 192 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 160 = true)
+theorem s29_C7_3 : sp s29_chk7 8 24 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_6 : ∀ j, 192 ≤ j → j < 224 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 192 = true)
+theorem s29_C7_4 : sp s29_chk7 8 32 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_7 : ∀ j, 224 ≤ j → j < 256 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 224 = true)
+theorem s29_C7_5 : sp s29_chk7 8 40 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_8 : ∀ j, 256 ≤ j → j < 288 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 256 = true)
+theorem s29_C7_6 : sp s29_chk7 8 48 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_9 : ∀ j, 288 ≤ j → j < 320 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 288 = true)
+theorem s29_C7_7 : sp s29_chk7 8 56 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_10 : ∀ j, 320 ≤ j → j < 352 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 320 = true)
+theorem s29_C7_8 : sp s29_chk7 8 64 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_11 : ∀ j, 352 ≤ j → j < 384 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 352 = true)
+theorem s29_C7_9 : sp s29_chk7 8 72 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C7_12 : ∀ j, 384 ≤ j → j < 416 → s29_chk7 j = true := span_ok (by decide +kernel : span s29_chk7 32 384 = true)
-private theorem s29_C7 : ∀ j, 0 ≤ j → j < 416 → s29_chk7 j = true := (range_split s29_C7_0 (range_split s29_C7_1 (range_split s29_C7_2 (range_split s29_C7_3 (range_split s29_C7_4 (range_split s29_C7_5 (range_split s29_C7_6 (range_split s29_C7_7 (range_split s29_C7_8 (range_split s29_C7_9 (range_split s29_C7_10 (range_split s29_C7_11 s29_C7_12))))))))))))
-theorem s29_I7 : LevelNF false s29_T 7 416 s29_st7 := levelStepF s29_B s29_W s29_I6 s29_C7
-noncomputable def s29_st8_0 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw144,sw3,sw138,sw33]
-  | 1 => [sw0,sw1,sw2,sw3,sw23,sw138,sw33]
-  | 2 => [sw0,sw1,sw162,sw2,sw3,sw138,sw33]
-  | 3 => [sw0,sw1,sw2,sw3,sw21,sw138,sw33]
-  | 4 => [sw0,sw1,sw2,sw144,sw3,sw5,sw286]
-  | 5 => [sw0,sw1,sw2,sw3,sw23,sw5,sw286]
-  | 6 => [sw0,sw1,sw162,sw2,sw3,sw5,sw286]
-  | 7 => [sw0,sw1,sw2,sw3,sw21,sw5,sw286]
-  | 8 => [sw9,sw26,sw2,sw144,sw3,sw5,sw33]
-  | 9 => [sw9,sw0,sw29,sw26,sw2,sw3,sw5,sw33]
-  | 10 => [sw9,sw0,sw30,sw26,sw2,sw3,sw5,sw33]
-  | 11 => [sw9,sw0,sw26,sw70,sw2,sw3,sw5,sw33]
-  | 12 => [sw9,sw0,sw26,sw71,sw2,sw3,sw5,sw33]
-  | 13 => [sw9,sw0,sw1,sw209,sw2,sw3,sw5,sw33]
-  | 14 => [sw9,sw0,sw1,sw2,sw97,sw3,sw5,sw33]
-  | 15 => [sw9,sw0,sw1,sw2,sw97,sw3,sw5]
-  | 16 => [sw9,sw0,sw1,sw242,sw2,sw3,sw5,sw33]
-  | 17 => [sw9,sw0,sw1,sw287,sw2,sw3,sw5,sw33]
-  | 18 => [sw9,sw0,sw1,sw288,sw2,sw3,sw5,sw33]
-  | 19 => [sw9,sw0,sw1,sw71,sw2,sw3,sw5,sw136]
-  | 20 => [sw9,sw0,sw1,sw126,sw2,sw3,sw5,sw33]
-  | 21 => [sw9,sw0,sw1,sw126,sw3,sw5,sw33]
-  | 22 => [sw9,sw0,sw1,sw2,sw99,sw5,sw33]
-  | 23 => [sw0,sw1,sw70,sw2,sw145,sw3,sw5,sw33]
-  | 24 => [sw0,sw1,sw2,sw145,sw3,sw5,sw33]
-  | 25 => [sw9,sw0,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 26 => [sw9,sw0,sw1,sw70,sw71,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw71,sw2,sw98,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw2,sw98,sw3,sw5,sw33]
-  | 29 => [sw9,sw0,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 30 => [sw9,sw0,sw1,sw71,sw2,sw48,sw3,sw5,sw33]
-  | 31 => [sw9,sw0,sw1,sw71,sw2,sw49,sw3,sw5]
-  | 32 => [sw0,sw1,sw2,sw3,sw102,sw5,sw33]
-  | 33 => [sw0,sw1,sw73,sw26,sw2,sw3,sw5,sw33]
-  | 34 => [sw0,sw1,sw26,sw2,sw3,sw5,sw193]
-  | 35 => [sw11,sw0,sw1,sw30,sw2,sw3,sw5,sw33]
-  | 36 => [sw11,sw0,sw1,sw43,sw2,sw3,sw5,sw33]
-  | 37 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw151,sw33]
-  | 38 => [sw1,sw26,sw2,sw144,sw3,sw5,sw151,sw33]
-  | 39 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw33,sw152]
-  | 40 => [sw1,sw26,sw2,sw144,sw3,sw5,sw33,sw152]
-  | 41 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw153,sw33]
-  | 42 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw33,sw154]
-  | 43 => [sw0,sw1,sw29,sw26,sw144,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw29,sw144,sw3,sw5,sw33]
-  | 45 => [sw0,sw1,sw29,sw26,sw2,sw3,sw5,sw151,sw33]
-  | 46 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw158,sw33]
-  | 47 => [sw0,sw1,sw30,sw26,sw2,sw3,sw5,sw151,sw33]
-  | 48 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw33,sw160]
-  | 49 => [sw0,sw1,sw26,sw209,sw2,sw3,sw5,sw33]
-  | 50 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5,sw33]
-  | 51 => [sw0,sw1,sw26,sw2,sw97,sw3,sw5]
-  | 52 => [sw0,sw1,sw26,sw162,sw2,sw3,sw5,sw151,sw33]
-  | 53 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw33,sw136]
-  | 54 => [sw0,sw1,sw63,sw26,sw2,sw3,sw5,sw33]
-  | 55 => [sw0,sw1,sw26,sw2,sw3,sw116,sw33]
-  | 56 => [sw83,sw0,sw1,sw29,sw2,sw3,sw5,sw33]
-  | 57 => [sw83,sw0,sw1,sw26,sw70,sw2,sw3,sw5,sw33]
-  | 58 => [sw83,sw0,sw1,sw26,sw71,sw2,sw3,sw5,sw33]
-  | 59 => [sw83,sw0,sw1,sw26,sw2,sw48,sw3,sw5,sw33]
-  | 60 => [sw83,sw0,sw1,sw26,sw2,sw48,sw5,sw33]
-  | 61 => [sw0,sw1,sw30,sw26,sw2,sw23,sw5,sw33]
-  | 62 => [sw0,sw1,sw30,sw2,sw23,sw5,sw33]
-  | 63 => [sw0,sw1,sw26,sw242,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st8_1 : Nat → List Nat
-  | 0 => [sw0,sw1,sw26,sw2,sw240,sw3,sw5,sw33]
-  | 1 => [sw0,sw26,sw2,sw19,sw3,sw5,sw153,sw33]
-  | 2 => [sw0,sw26,sw2,sw19,sw3,sw5,sw33,sw154]
-  | 3 => [sw0,sw1,sw29,sw26,sw19,sw3,sw5,sw33]
-  | 4 => [sw0,sw1,sw29,sw19,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33]
-  | 6 => [sw0,sw1,sw26,sw256,sw2,sw3,sw5,sw33]
-  | 7 => [sw0,sw1,sw26,sw2,sw230,sw3,sw5,sw33]
-  | 8 => [sw168,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw30,sw26,sw2,sw20,sw5,sw33]
-  | 10 => [sw0,sw1,sw30,sw2,sw20,sw5,sw33]
-  | 11 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33]
-  | 12 => [sw0,sw1,sw26,sw71,sw2,sw3,sw5,sw154]
-  | 13 => [sw0,sw1,sw26,sw264,sw2,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw26,sw2,sw134,sw3,sw5,sw33]
-  | 15 => [sw0,sw1,sw289,sw26,sw2,sw3,sw5,sw33]
-  | 16 => [sw0,sw1,sw29,sw26,sw2,sw169,sw5,sw33]
-  | 17 => [sw0,sw1,sw26,sw2,sw3,sw5,sw117]
-  | 18 => [sw0,sw1,sw290,sw26,sw2,sw3,sw5,sw33]
-  | 19 => [sw0,sw1,sw291,sw26,sw2,sw3,sw5,sw33]
-  | 20 => [sw0,sw1,sw29,sw26,sw24,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw29,sw24,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw29,sw30,sw2,sw3,sw5,sw33]
-  | 23 => [sw0,sw1,sw29,sw43,sw2,sw3,sw5,sw33]
-  | 24 => [sw0,sw1,sw29,sw26,sw162,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw29,sw26,sw70,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw29,sw26,sw71,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw29,sw26,sw2,sw49,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw29,sw26,sw2,sw3,sw5,sw33]
-  | 29 => [sw0,sw1,sw29,sw2,sw48,sw3,sw5,sw33]
-  | 30 => [sw0,sw1,sw2,sw24,sw3,sw5,sw158,sw33]
-  | 31 => [sw0,sw1,sw2,sw24,sw3,sw5,sw33,sw160]
-  | 32 => [sw0,sw1,sw26,sw2,sw170,sw5,sw33]
-  | 33 => [sw0,sw1,sw26,sw105,sw2,sw3,sw5,sw33]
-  | 34 => [sw0,sw1,sw26,sw105,sw3,sw5,sw33]
-  | 35 => [sw0,sw1,sw26,sw2,sw171,sw3,sw5,sw33]
-  | 36 => [sw0,sw1,sw26,sw2,sw171,sw3,sw5]
-  | 37 => [sw0,sw1,sw46,sw26,sw2,sw3,sw5,sw33]
-  | 38 => [sw0,sw1,sw30,sw26,sw2,sw292,sw5,sw33]
-  | 39 => [sw0,sw1,sw30,sw2,sw292,sw5,sw33]
-  | 40 => [sw0,sw1,sw30,sw26,sw162,sw2,sw5,sw33]
-  | 41 => [sw0,sw1,sw30,sw26,sw71,sw2,sw3,sw5,sw33]
-  | 42 => [sw0,sw1,sw30,sw26,sw2,sw48,sw5,sw33]
-  | 43 => [sw0,sw1,sw30,sw26,sw2,sw49,sw5,sw33]
-  | 44 => [sw0,sw1,sw30,sw26,sw2,sw3,sw5,sw33]
-  | 45 => [sw0,sw1,sw30,sw17,sw2,sw3,sw5,sw33]
-  | 46 => [sw0,sw1,sw30,sw63,sw2,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw46,sw2,sw3,sw5,sw33]
-  | 48 => [sw0,sw1,sw30,sw162,sw2,sw5,sw33]
-  | 49 => [sw0,sw1,sw30,sw2,sw48,sw5,sw33]
-  | 50 => [sw0,sw1,sw30,sw2,sw49,sw5,sw33]
-  | 51 => [sw0,sw1,sw26,sw110,sw3,sw5,sw33]
-  | 52 => [sw0,sw1,sw26,sw108,sw2,sw3,sw5,sw33]
-  | 53 => [sw0,sw1,sw26,sw108,sw3,sw5,sw33]
-  | 54 => [sw0,sw1,sw26,sw2,sw109,sw3,sw5,sw33]
-  | 55 => [sw0,sw1,sw26,sw2,sw109,sw5,sw33]
-  | 56 => [sw0,sw1,sw26,sw287,sw2,sw3,sw5,sw33]
-  | 57 => [sw0,sw1,sw26,sw288,sw2,sw3,sw5,sw33]
-  | 58 => [sw0,sw1,sw111,sw26,sw2,sw3,sw5,sw33]
-  | 59 => [sw0,sw1,sw111,sw2,sw3,sw5,sw33]
-  | 60 => [sw0,sw1,sw26,sw71,sw3,sw21,sw5,sw33]
-  | 61 => [sw0,sw1,sw26,sw71,sw2,sw3,sw5,sw136]
-  | 62 => [sw0,sw1,sw26,sw2,sw49,sw3,sw5,sw136]
-  | 63 => [sw0,sw1,sw26,sw126,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st8_2 : Nat → List Nat
-  | 0 => [sw0,sw1,sw26,sw126,sw3,sw5,sw33]
-  | 1 => [sw0,sw1,sw26,sw2,sw99,sw3,sw5,sw33]
-  | 2 => [sw0,sw1,sw26,sw2,sw99,sw5,sw33]
-  | 3 => [sw0,sw1,sw26,sw70,sw2,sw35,sw3,sw5,sw33]
-  | 4 => [sw0,sw1,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 5 => [sw1,sw26,sw70,sw2,sw35,sw3,sw5,sw33]
-  | 6 => [sw1,sw26,sw2,sw35,sw3,sw5,sw33]
-  | 7 => [sw0,sw1,sw26,sw2,sw51,sw3,sw5,sw33]
-  | 8 => [sw0,sw26,sw70,sw2,sw51,sw3,sw5,sw33]
-  | 9 => [sw0,sw26,sw2,sw51,sw3,sw5,sw33]
-  | 10 => [sw0,sw1,sw26,sw2,sw52,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw70,sw2,sw52,sw3,sw5,sw33]
-  | 12 => [sw0,sw1,sw2,sw52,sw3,sw5,sw33]
-  | 13 => [sw0,sw1,sw26,sw70,sw71,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw26,sw70,sw2,sw49,sw3,sw5,sw33]
-  | 15 => [sw0,sw1,sw293,sw26,sw2,sw3,sw5,sw33]
-  | 16 => [sw0,sw1,sw293,sw2,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw26,sw71,sw2,sw37,sw3,sw5,sw33]
-  | 18 => [sw0,sw1,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 19 => [sw1,sw26,sw71,sw2,sw37,sw3,sw5,sw33]
-  | 20 => [sw1,sw26,sw2,sw37,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw26,sw2,sw54,sw3,sw5,sw33]
-  | 22 => [sw0,sw26,sw71,sw2,sw54,sw3,sw5,sw33]
-  | 23 => [sw0,sw26,sw2,sw54,sw3,sw5,sw33]
-  | 24 => [sw0,sw1,sw26,sw2,sw55,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw71,sw2,sw55,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw2,sw55,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw26,sw71,sw2,sw48,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw26,sw71,sw2,sw49,sw3,sw5,sw33]
-  | 29 => [sw0,sw1,sw26,sw71,sw2,sw49,sw3,sw5]
-  | 30 => [sw0,sw1,sw294,sw26,sw2,sw3,sw5,sw33]
-  | 31 => [sw0,sw1,sw294,sw2,sw3,sw5,sw33]
-  | 32 => [sw0,sw1,sw26,sw2,sw3,sw92,sw5,sw33]
-  | 33 => [sw0,sw1,sw26,sw2,sw3,sw93,sw5,sw33]
-  | 34 => [sw0,sw26,sw2,sw3,sw93,sw5,sw33]
-  | 35 => [sw0,sw1,sw26,sw2,sw3,sw176,sw5,sw33]
-  | 36 => [sw0,sw1,sw2,sw3,sw176,sw5,sw33]
-  | 37 => [sw0,sw1,sw295,sw26,sw2,sw3,sw5,sw33]
-  | 38 => [sw0,sw1,sw295,sw2,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw73,sw2,sw196,sw5,sw33]
-  | 40 => [sw0,sw1,sw73,sw2,sw3,sw5,sw296,sw33]
-  | 41 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33,sw297]
-  | 42 => [sw11,sw0,sw1,sw298,sw2,sw3,sw5,sw33]
-  | 43 => [sw11,sw0,sw1,sw299,sw2,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw73,sw144,sw3,sw5,sw33]
-  | 45 => [sw0,sw1,sw73,sw2,sw3,sw5,sw151,sw33]
-  | 46 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33,sw152]
-  | 47 => [sw0,sw1,sw73,sw2,sw3,sw5,sw153,sw33]
-  | 48 => [sw0,sw73,sw2,sw3,sw5,sw153,sw33]
-  | 49 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33,sw154]
-  | 50 => [sw0,sw73,sw2,sw3,sw5,sw33,sw154]
-  | 51 => [sw0,sw1,sw298,sw73,sw2,sw3,sw5,sw33]
-  | 52 => [sw0,sw1,sw298,sw2,sw3,sw5,sw33]
-  | 53 => [sw0,sw1,sw59,sw60,sw2,sw3,sw5,sw33]
-  | 54 => [sw0,sw1,sw73,sw2,sw3,sw5,sw300,sw33]
-  | 55 => [sw0,sw1,sw188,sw73,sw2,sw3,sw5,sw33]
-  | 56 => [sw0,sw1,sw188,sw2,sw3,sw5,sw33]
-  | 57 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33,sw301]
-  | 58 => [sw0,sw1,sw73,sw2,sw48,sw3,sw5,sw33]
-  | 59 => [sw0,sw1,sw73,sw2,sw49,sw3,sw5,sw33]
-  | 60 => [sw0,sw1,sw73,sw2,sw3,sw302,sw5,sw33]
-  | 61 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33,sw136]
-  | 62 => [sw0,sw1,sw303,sw2,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw2,sw304,sw3,sw5,sw193]
-  | _ => []
-noncomputable def s29_st8_3 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw305,sw5,sw193]
-  | 1 => [sw11,sw0,sw306,sw1,sw2,sw196,sw5,sw33]
-  | 2 => [sw0,sw1,sw2,sw144,sw3,sw5,sw193]
-  | 3 => [sw0,sw1,sw2,sw3,sw23,sw5,sw193]
-  | 4 => [sw0,sw199,sw1,sw2,sw3,sw5,sw193]
-  | 5 => [sw0,sw1,sw2,sw19,sw3,sw5,sw193]
-  | 6 => [sw0,sw14,sw1,sw2,sw3,sw5,sw193]
-  | 7 => [sw0,sw1,sw2,sw3,sw20,sw5,sw193]
-  | 8 => [sw0,sw1,sw162,sw2,sw3,sw5,sw193]
-  | 9 => [sw0,sw1,sw2,sw3,sw21,sw5,sw193]
-  | 10 => [sw0,sw1,sw307,sw2,sw3,sw5,sw33]
-  | 11 => [sw0,sw307,sw2,sw3,sw5,sw33]
-  | 12 => [sw11,sw0,sw1,sw2,sw308,sw3,sw5,sw33]
-  | 13 => [sw0,sw1,sw309,sw2,sw3,sw5,sw33]
-  | 14 => [sw0,sw309,sw2,sw3,sw5,sw33]
-  | 15 => [sw310,sw0,sw306,sw1,sw2,sw3,sw5,sw33]
-  | 16 => [sw11,sw0,sw306,sw1,sw144,sw3,sw5,sw33]
-  | 17 => [sw11,sw0,sw311,sw1,sw144,sw3,sw5,sw33]
-  | 18 => [sw11,sw0,sw1,sw2,sw103,sw3,sw5,sw33]
-  | 19 => [sw11,sw0,sw1,sw2,sw103,sw5,sw33]
-  | 20 => [sw11,sw0,sw1,sw312,sw2,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw312,sw2,sw3,sw5,sw33]
-  | 22 => [sw11,sw0,sw1,sw17,sw2,sw3,sw5,sw33]
-  | 23 => [sw11,sw0,sw1,sw313,sw2,sw3,sw5,sw33]
-  | 24 => [sw0,sw1,sw192,sw2,sw3,sw5,sw33]
-  | 25 => [sw11,sw0,sw1,sw203,sw2,sw3,sw5,sw33]
-  | 26 => [sw11,sw0,sw1,sw2,sw3,sw5,sw197]
-  | 27 => [sw11,sw0,sw1,sw2,sw221,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw204,sw2,sw3,sw5,sw33]
-  | 29 => [sw11,sw0,sw1,sw205,sw2,sw3,sw5,sw33]
-  | 30 => [sw11,sw0,sw1,sw2,sw3,sw314,sw5,sw33]
-  | 31 => [sw0,sw1,sw71,sw2,sw315,sw3,sw5,sw33]
-  | 32 => [sw0,sw1,sw2,sw315,sw3,sw5,sw33]
-  | 33 => [sw11,sw0,sw1,sw2,sw3,sw32,sw5,sw33]
-  | 34 => [sw11,sw0,sw1,sw2,sw3,sw122,sw5,sw33]
-  | 35 => [sw0,sw1,sw2,sw3,sw316,sw5,sw33]
-  | 36 => [sw11,sw0,sw1,sw2,sw99,sw5,sw33]
-  | 37 => [sw0,sw1,sw209,sw144,sw3,sw5,sw33]
-  | 38 => [sw0,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw2,sw97,sw3,sw5,sw151]
-  | 40 => [sw0,sw1,sw63,sw2,sw3,sw5,sw151,sw33]
-  | 41 => [sw0,sw1,sw2,sw144,sw3,sw116,sw33]
-  | 42 => [sw83,sw0,sw1,sw209,sw2,sw3,sw5,sw33]
-  | 43 => [sw83,sw0,sw1,sw2,sw103,sw5,sw33]
-  | 44 => [sw0,sw1,sw242,sw144,sw3,sw5,sw33]
-  | 45 => [sw0,sw1,sw2,sw97,sw3,sw5,sw152]
-  | 46 => [sw0,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw195,sw2,sw3,sw5,sw151,sw33]
-  | 48 => [sw1,sw195,sw2,sw3,sw5,sw151,sw33]
-  | 49 => [sw0,sw1,sw2,sw144,sw3,sw5,sw197]
-  | 50 => [sw0,sw199,sw1,sw2,sw103,sw3,sw5,sw33]
-  | 51 => [sw0,sw199,sw1,sw2,sw103,sw5,sw33]
-  | 52 => [sw0,sw1,sw2,sw317,sw3,sw5,sw33]
-  | 53 => [sw0,sw1,sw2,sw97,sw3,sw5,sw153]
-  | 54 => [sw0,sw1,sw17,sw2,sw3,sw5,sw151,sw33]
-  | 55 => [sw1,sw17,sw2,sw3,sw5,sw151,sw33]
-  | 56 => [sw0,sw14,sw1,sw209,sw2,sw3,sw5,sw33]
-  | 57 => [sw0,sw14,sw1,sw2,sw103,sw5,sw33]
-  | 58 => [sw0,sw1,sw2,sw97,sw3,sw5,sw154]
-  | 59 => [sw0,sw1,sw2,sw155,sw3,sw5,sw33]
-  | 60 => [sw0,sw1,sw2,sw318,sw3,sw5,sw33]
-  | 61 => [sw0,sw1,sw2,sw97,sw37,sw3,sw5,sw33]
-  | 62 => [sw0,sw1,sw2,sw97,sw127,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw2,sw127,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st8_4 : Nat → List Nat
-  | 0 => [sw0,sw1,sw162,sw2,sw103,sw5,sw33]
-  | 1 => [sw0,sw1,sw2,sw97,sw3,sw5,sw136]
-  | 2 => [sw0,sw1,sw2,sw97,sw37,sw3,sw5]
-  | 3 => [sw0,sw319,sw1,sw2,sw97,sw3,sw5]
-  | 4 => [sw0,sw1,sw2,sw97,sw127,sw3,sw5]
-  | 5 => [sw0,sw1,sw95,sw2,sw103,sw5,sw33]
-  | 6 => [sw0,sw1,sw2,sw97,sw3,sw5,sw129]
-  | 7 => [sw0,sw1,sw126,sw144,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw2,sw164,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw2,sw144,sw99,sw5,sw33]
-  | 10 => [sw0,sw1,sw63,sw219,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw63,sw2,sw3,sw5,sw320,sw33]
-  | 12 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33,sw321]
-  | 13 => [sw83,sw0,sw1,sw322,sw2,sw3,sw5,sw33]
-  | 14 => [sw83,sw0,sw1,sw63,sw2,sw48,sw5,sw33]
-  | 15 => [sw0,sw1,sw63,sw2,sw23,sw5,sw33]
-  | 16 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33,sw152]
-  | 17 => [sw0,sw1,sw63,sw2,sw3,sw5,sw153,sw33]
-  | 18 => [sw0,sw63,sw2,sw3,sw5,sw153,sw33]
-  | 19 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33,sw154]
-  | 20 => [sw0,sw63,sw2,sw3,sw5,sw33,sw154]
-  | 21 => [sw0,sw1,sw322,sw63,sw2,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw30,sw2,sw3,sw5,sw33]
-  | 23 => [sw0,sw1,sw222,sw223,sw2,sw3,sw5,sw33]
-  | 24 => [sw0,sw1,sw63,sw2,sw3,sw5,sw323,sw33]
-  | 25 => [sw0,sw1,sw224,sw223,sw2,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw224,sw2,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33,sw324]
-  | 28 => [sw0,sw1,sw63,sw70,sw2,sw3,sw5,sw33]
-  | 29 => [sw0,sw1,sw63,sw71,sw2,sw3,sw5,sw33]
-  | 30 => [sw0,sw1,sw63,sw2,sw48,sw3,sw5,sw33]
-  | 31 => [sw0,sw1,sw63,sw2,sw48,sw5,sw33]
-  | 32 => [sw0,sw1,sw63,sw2,sw49,sw3,sw5,sw33]
-  | 33 => [sw0,sw1,sw63,sw2,sw3,sw302,sw5,sw33]
-  | 34 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33,sw136]
-  | 35 => [sw0,sw1,sw2,sw325,sw3,sw116,sw33]
-  | 36 => [sw0,sw1,sw2,sw3,sw326,sw116,sw33]
-  | 37 => [sw83,sw0,sw1,sw219,sw48,sw5,sw33]
-  | 38 => [sw0,sw1,sw2,sw3,sw23,sw116,sw33]
-  | 39 => [sw0,sw199,sw1,sw2,sw3,sw116,sw33]
-  | 40 => [sw0,sw1,sw2,sw19,sw3,sw116,sw33]
-  | 41 => [sw0,sw14,sw1,sw2,sw3,sw116,sw33]
-  | 42 => [sw0,sw1,sw2,sw3,sw20,sw116,sw33]
-  | 43 => [sw0,sw1,sw162,sw2,sw3,sw116,sw33]
-  | 44 => [sw0,sw1,sw2,sw3,sw21,sw116,sw33]
-  | 45 => [sw0,sw1,sw71,sw2,sw3,sw116]
-  | 46 => [sw0,sw1,sw232,sw2,sw3,sw5,sw33]
-  | 47 => [sw0,sw232,sw2,sw3,sw5,sw33]
-  | 48 => [sw327,sw0,sw1,sw71,sw2,sw3,sw5]
-  | 49 => [sw83,sw0,sw306,sw1,sw2,sw23,sw5,sw33]
-  | 50 => [sw83,sw0,sw311,sw1,sw2,sw23,sw5,sw33]
-  | 51 => [sw83,sw0,sw1,sw2,sw220,sw5,sw33]
-  | 52 => [sw83,sw0,sw1,sw242,sw2,sw3,sw5,sw33]
-  | 53 => [sw83,sw0,sw1,sw131,sw2,sw3,sw5,sw33]
-  | 54 => [sw0,sw1,sw131,sw2,sw3,sw5,sw33]
-  | 55 => [sw83,sw0,sw1,sw195,sw2,sw3,sw5,sw33]
-  | 56 => [sw83,sw0,sw199,sw1,sw2,sw48,sw5,sw33]
-  | 57 => [sw83,sw0,sw1,sw17,sw2,sw3,sw5,sw33]
-  | 58 => [sw0,sw1,sw233,sw2,sw3,sw5,sw33]
-  | 59 => [sw83,sw0,sw1,sw203,sw2,sw3,sw5,sw33]
-  | 60 => [sw83,sw0,sw1,sw2,sw3,sw5,sw197]
-  | 61 => [sw83,sw0,sw1,sw256,sw2,sw3,sw5,sw33]
-  | 62 => [sw83,sw0,sw1,sw2,sw221,sw5,sw33]
-  | 63 => [sw0,sw1,sw234,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st8_5 : Nat → List Nat
-  | 0 => [sw83,sw0,sw1,sw205,sw2,sw3,sw5,sw33]
-  | 1 => [sw83,sw0,sw1,sw71,sw2,sw3,sw5,sw154]
-  | 2 => [sw83,sw0,sw1,sw264,sw2,sw3,sw5,sw33]
-  | 3 => [sw83,sw0,sw1,sw2,sw134,sw5,sw33]
-  | 4 => [sw0,sw1,sw2,sw165,sw3,sw5,sw33]
-  | 5 => [sw83,sw0,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 6 => [sw83,sw0,sw1,sw2,sw51,sw3,sw5,sw33]
-  | 7 => [sw83,sw0,sw1,sw70,sw2,sw48,sw33]
-  | 8 => [sw0,sw1,sw2,sw166,sw3,sw5,sw33]
-  | 9 => [sw83,sw0,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 10 => [sw83,sw0,sw1,sw2,sw54,sw3,sw5,sw33]
-  | 11 => [sw83,sw0,sw1,sw2,sw3,sw32,sw5,sw33]
-  | 12 => [sw83,sw0,sw1,sw2,sw3,sw122,sw5,sw33]
-  | 13 => [sw83,sw0,sw1,sw2,sw48,sw32,sw5,sw33]
-  | 14 => [sw83,sw0,sw1,sw2,sw32,sw5,sw33]
-  | 15 => [sw83,sw0,sw1,sw2,sw48,sw122,sw5,sw33]
-  | 16 => [sw83,sw0,sw1,sw2,sw48,sw33,sw136]
-  | 17 => [sw83,sw0,sw1,sw126,sw2,sw3,sw5,sw33]
-  | 18 => [sw83,sw0,sw1,sw126,sw3,sw5,sw33]
-  | 19 => [sw83,sw0,sw1,sw2,sw99,sw5,sw33]
-  | 20 => [sw0,sw1,sw2,sw240,sw23,sw5,sw33]
-  | 21 => [sw0,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 22 => [sw0,sw1,sw195,sw2,sw3,sw5,sw33,sw152]
-  | 23 => [sw1,sw195,sw2,sw3,sw5,sw33,sw152]
-  | 24 => [sw0,sw1,sw2,sw3,sw23,sw5,sw197]
-  | 25 => [sw0,sw199,sw1,sw2,sw240,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw2,sw328,sw3,sw5,sw33]
-  | 27 => [sw0,sw1,sw17,sw2,sw3,sw5,sw33,sw152]
-  | 28 => [sw0,sw14,sw1,sw242,sw2,sw3,sw5,sw33]
-  | 29 => [sw0,sw14,sw1,sw2,sw240,sw5,sw33]
-  | 30 => [sw0,sw1,sw2,sw3,sw329,sw5,sw33]
-  | 31 => [sw0,sw1,sw2,sw330,sw3,sw5,sw33]
-  | 32 => [sw0,sw1,sw242,sw3,sw21,sw5,sw33]
-  | 33 => [sw0,sw1,sw2,sw3,sw331,sw5,sw33]
-  | 34 => [sw0,sw1,sw2,sw240,sw21,sw5,sw33]
-  | 35 => [sw0,sw1,sw126,sw3,sw23,sw5,sw33]
-  | 36 => [sw0,sw1,sw2,sw99,sw23,sw5,sw33]
-  | 37 => [sw0,sw1,sw2,sw3,sw332,sw5,sw33]
-  | 38 => [sw0,sw1,sw244,sw195,sw2,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw244,sw2,sw3,sw5,sw33]
-  | 40 => [sw0,sw1,sw211,sw203,sw2,sw3,sw5,sw33]
-  | 41 => [sw0,sw1,sw195,sw2,sw3,sw5,sw333,sw33]
-  | 42 => [sw0,sw1,sw163,sw195,sw2,sw3,sw5,sw33]
-  | 43 => [sw0,sw1,sw163,sw2,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw195,sw2,sw3,sw5,sw33,sw248]
-  | 45 => [sw0,sw1,sw195,sw2,sw48,sw3,sw5,sw33]
-  | 46 => [sw0,sw1,sw195,sw2,sw49,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw195,sw2,sw3,sw302,sw5,sw33]
-  | 48 => [sw0,sw1,sw195,sw2,sw3,sw5,sw33,sw136]
-  | 49 => [sw0,sw1,sw162,sw2,sw3,sw5,sw197]
-  | 50 => [sw0,sw1,sw2,sw3,sw21,sw5,sw197]
-  | 51 => [sw0,sw199,sw1,sw2,sw3,sw32,sw5,sw33]
-  | 52 => [sw0,sw1,sw71,sw2,sw334,sw3,sw5,sw33]
-  | 53 => [sw0,sw1,sw2,sw334,sw3,sw5,sw33]
-  | 54 => [sw0,sw199,sw1,sw2,sw48,sw3,sw33,sw136]
-  | 55 => [sw0,sw199,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 56 => [sw0,sw1,sw2,sw3,sw335,sw5,sw33]
-  | 57 => [sw265,sw0,sw306,sw1,sw2,sw3,sw5,sw33]
-  | 58 => [sw0,sw199,sw1,sw2,sw99,sw3,sw5,sw33]
-  | 59 => [sw0,sw199,sw1,sw2,sw99,sw5,sw33]
-  | 60 => [sw0,sw1,sw256,sw19,sw3,sw5,sw33]
-  | 61 => [sw0,sw1,sw2,sw51,sw3,sw5,sw33]
-  | 62 => [sw0,sw1,sw264,sw19,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw2,sw230,sw3,sw5,sw154]
-  | _ => []
-noncomputable def s29_st8_6 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw54,sw3,sw5,sw33]
-  | 1 => [sw0,sw1,sw2,sw157,sw3,sw5,sw33]
-  | 2 => [sw0,sw1,sw256,sw3,sw21,sw5,sw33]
-  | 3 => [sw0,sw1,sw2,sw230,sw255,sw3,sw5,sw33]
-  | 4 => [sw0,sw1,sw2,sw255,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw2,sw230,sw54,sw3,sw5,sw33]
-  | 6 => [sw0,sw1,sw2,sw230,sw3,sw5,sw136]
-  | 7 => [sw0,sw1,sw126,sw19,sw3,sw5,sw33]
-  | 8 => [sw0,sw1,sw2,sw336,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw2,sw19,sw99,sw5,sw33]
-  | 10 => [sw0,sw1,sw337,sw17,sw2,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw214,sw205,sw2,sw3,sw5,sw33]
-  | 12 => [sw0,sw1,sw17,sw2,sw3,sw5,sw338,sw33]
-  | 13 => [sw0,sw1,sw239,sw205,sw2,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw239,sw2,sw3,sw5,sw33]
-  | 15 => [sw0,sw1,sw17,sw2,sw3,sw5,sw33,sw339]
-  | 16 => [sw0,sw1,sw17,sw70,sw2,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw17,sw71,sw2,sw3,sw5,sw33]
-  | 18 => [sw0,sw1,sw17,sw2,sw48,sw3,sw5,sw33]
-  | 19 => [sw0,sw1,sw17,sw2,sw49,sw3,sw5,sw33]
-  | 20 => [sw0,sw1,sw17,sw2,sw3,sw302,sw5,sw33]
-  | 21 => [sw0,sw1,sw17,sw2,sw3,sw5,sw33,sw136]
-  | 22 => [sw0,sw14,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 23 => [sw0,sw1,sw2,sw340,sw3,sw5,sw33]
-  | 24 => [sw0,sw14,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw2,sw341,sw3,sw5,sw33]
-  | 26 => [sw0,sw14,sw1,sw2,sw3,sw32,sw5,sw33]
-  | 27 => [sw0,sw14,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 28 => [sw265,sw0,sw311,sw1,sw2,sw3,sw5,sw33]
-  | 29 => [sw0,sw14,sw1,sw126,sw2,sw3,sw5,sw33]
-  | 30 => [sw0,sw14,sw1,sw126,sw3,sw5,sw33]
-  | 31 => [sw0,sw14,sw1,sw2,sw99,sw5,sw33]
-  | 32 => [sw168,sw0,sw1,sw2,sw48,sw5,sw33]
-  | 33 => [sw0,sw1,sw2,sw134,sw20,sw5,sw33]
-  | 34 => [sw0,sw1,sw2,sw3,sw93,sw5,sw33]
-  | 35 => [sw0,sw1,sw71,sw2,sw37,sw3,sw5,sw154]
-  | 36 => [sw0,sw1,sw2,sw37,sw3,sw5,sw154]
-  | 37 => [sw0,sw1,sw71,sw2,sw54,sw3,sw5,sw154]
-  | 38 => [sw0,sw1,sw71,sw3,sw21,sw5,sw154]
-  | 39 => [sw0,sw1,sw71,sw2,sw134,sw3,sw5]
-  | 40 => [sw0,sw1,sw2,sw161,sw3,sw5,sw33]
-  | 41 => [sw0,sw1,sw264,sw3,sw21,sw5,sw33]
-  | 42 => [sw0,sw1,sw2,sw3,sw342,sw5,sw33]
-  | 43 => [sw0,sw1,sw2,sw134,sw21,sw5,sw33]
-  | 44 => [sw0,sw1,sw126,sw3,sw20,sw5,sw33]
-  | 45 => [sw0,sw1,sw2,sw99,sw20,sw5,sw33]
-  | 46 => [sw0,sw1,sw2,sw3,sw343,sw5,sw33]
-  | 47 => [sw0,sw1,sw2,sw114,sw3,sw5,sw33]
-  | 48 => [sw0,sw1,sw2,sw177,sw3,sw5,sw33]
-  | 49 => [sw0,sw1,sw2,sw179,sw3,sw5,sw33]
-  | 50 => [sw0,sw1,sw2,sw180,sw3,sw5,sw33]
-  | 51 => [sw0,sw1,sw288,sw2,sw3,sw5,sw136]
-  | 52 => [sw0,sw1,sw162,sw2,sw99,sw5,sw33]
-  | 53 => [sw0,sw1,sw135,sw2,sw3,sw5,sw33]
-  | 54 => [sw265,sw0,sw1,sw2,sw48,sw5,sw33]
-  | 55 => [sw0,sw1,sw71,sw37,sw3,sw21,sw5,sw33]
-  | 56 => [sw0,sw1,sw2,sw3,sw32,sw33,sw136]
-  | 57 => [sw0,sw1,sw71,sw54,sw3,sw21,sw5,sw33]
-  | 58 => [sw0,sw1,sw71,sw2,sw48,sw3,sw136]
-  | 59 => [sw0,sw1,sw71,sw49,sw21,sw5,sw33]
-  | 60 => [sw0,sw1,sw71,sw49,sw21,sw5]
-  | 61 => [sw0,sw1,sw71,sw3,sw123,sw5,sw33]
-  | 62 => [sw0,sw1,sw71,sw3,sw123,sw33]
-  | 63 => [sw0,sw1,sw71,sw3,sw21,sw5,sw136]
-  | _ => []
-noncomputable def s29_st8_7 : Nat → List Nat
-  | 0 => [sw0,sw1,sw71,sw2,sw37,sw3,sw5,sw136]
-  | 1 => [sw0,sw1,sw2,sw37,sw3,sw5,sw136]
-  | 2 => [sw0,sw1,sw71,sw2,sw54,sw3,sw5,sw136]
-  | 3 => [sw0,sw1,sw2,sw54,sw3,sw5,sw136]
-  | 4 => [sw0,sw1,sw71,sw2,sw99,sw3,sw5]
-  | 5 => [sw0,sw1,sw71,sw2,sw99,sw5]
-  | 6 => [sw0,sw1,sw2,sw3,sw92,sw5,sw136]
-  | 7 => [sw0,sw1,sw2,sw3,sw93,sw5,sw136]
-  | 8 => [sw0,sw1,sw2,sw49,sw21,sw5,sw136]
-  | 9 => [sw0,sw1,sw126,sw2,sw49,sw3,sw5]
-  | 10 => [sw0,sw1,sw126,sw49,sw3,sw5]
-  | 11 => [sw0,sw1,sw2,sw182,sw3,sw5,sw33]
-  | 12 => [sw0,sw1,sw2,sw183,sw3,sw5,sw33]
-  | 13 => [sw0,sw1,sw126,sw3,sw21,sw5,sw33]
-  | 14 => [sw0,sw1,sw126,sw182,sw3,sw5,sw33]
-  | 15 => [sw0,sw1,sw126,sw183,sw3,sw5,sw33]
-  | 16 => [sw0,sw1,sw126,sw3,sw273,sw5,sw33]
-  | 17 => [sw0,sw1,sw2,sw3,sw271,sw5,sw33]
-  | 18 => [sw0,sw1,sw2,sw3,sw270,sw5,sw33]
-  | 19 => [sw0,sw1,sw2,sw99,sw21,sw5,sw33]
-  | 20 => [sw344,sw0,sw1,sw2,sw99,sw5,sw33]
-  | 21 => [sw0,sw1,sw2,sw99,sw271,sw5,sw33]
-  | 22 => [sw0,sw345,sw1,sw2,sw99,sw5,sw33]
-  | 23 => [sw0,sw1,sw2,sw99,sw270,sw5,sw33]
-  | 24 => [sw0,sw1,sw346,sw2,sw99,sw5,sw33]
-  | 25 => [sw0,sw1,sw2,sw99,sw272,sw5,sw33]
-  | 26 => [sw0,sw1,sw2,sw3,sw268,sw5,sw33]
-  | 27 => [sw0,sw1,sw2,sw35,sw51,sw3,sw5,sw33]
-  | 28 => [sw0,sw185,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 29 => [sw0,sw1,sw2,sw35,sw52,sw3,sw5,sw33]
-  | 30 => [sw0,sw1,sw2,sw347,sw35,sw3,sw5,sw33]
-  | 31 => [sw0,sw1,sw2,sw347,sw3,sw5,sw33]
-  | 32 => [sw0,sw1,sw2,sw35,sw49,sw3,sw5,sw33]
-  | 33 => [sw348,sw0,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 34 => [sw348,sw0,sw1,sw2,sw51,sw3,sw5,sw33]
-  | 35 => [sw0,sw1,sw2,sw51,sw52,sw3,sw5,sw33]
-  | 36 => [sw0,sw1,sw2,sw349,sw51,sw3,sw5,sw33]
-  | 37 => [sw0,sw1,sw2,sw349,sw3,sw5,sw33]
-  | 38 => [sw0,sw1,sw2,sw51,sw49,sw3,sw5,sw33]
-  | 39 => [sw0,sw1,sw70,sw71,sw48,sw3,sw33]
-  | 40 => [sw0,sw1,sw70,sw71,sw49,sw3,sw5]
-  | 41 => [sw0,sw1,sw70,sw2,sw3,sw92,sw5,sw33]
-  | 42 => [sw0,sw1,sw70,sw2,sw3,sw93,sw5,sw33]
-  | 43 => [sw0,sw1,sw2,sw3,sw281,sw5,sw33]
-  | 44 => [sw0,sw1,sw350,sw2,sw3,sw5,sw33]
-  | 45 => [sw0,sw1,sw2,sw37,sw54,sw3,sw5,sw33]
-  | 46 => [sw0,sw1,sw351,sw2,sw48,sw3,sw5,sw33]
-  | 47 => [sw0,sw1,sw71,sw2,sw97,sw37,sw3,sw5]
-  | 48 => [sw0,sw1,sw71,sw2,sw37,sw49,sw3,sw5]
-  | 49 => [sw0,sw186,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 50 => [sw0,sw1,sw2,sw37,sw55,sw3,sw5,sw33]
-  | 51 => [sw0,sw1,sw2,sw352,sw37,sw3,sw5,sw33]
-  | 52 => [sw0,sw1,sw2,sw352,sw3,sw5,sw33]
-  | 53 => [sw0,sw1,sw351,sw2,sw3,sw32,sw5,sw33]
-  | 54 => [sw0,sw1,sw71,sw2,sw3,sw32,sw5,sw33]
-  | 55 => [sw0,sw1,sw2,sw37,sw49,sw3,sw5,sw33]
-  | 56 => [sw353,sw0,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 57 => [sw0,sw1,sw269,sw2,sw48,sw3,sw5,sw33]
-  | 58 => [sw0,sw1,sw71,sw2,sw54,sw49,sw3,sw5]
-  | 59 => [sw353,sw0,sw1,sw2,sw54,sw3,sw5,sw33]
-  | 60 => [sw0,sw1,sw2,sw54,sw55,sw3,sw5,sw33]
-  | 61 => [sw0,sw1,sw2,sw354,sw54,sw3,sw5,sw33]
-  | 62 => [sw0,sw1,sw2,sw354,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw269,sw2,sw3,sw122,sw5,sw33]
-  | _ => []
-noncomputable def s29_st8_8 : Nat → List Nat
-  | 0 => [sw0,sw1,sw71,sw2,sw3,sw122,sw5,sw33]
-  | 1 => [sw0,sw1,sw2,sw54,sw49,sw3,sw5,sw33]
-  | 2 => [sw0,sw1,sw2,sw3,sw96,sw5,sw33]
-  | 3 => [sw0,sw1,sw71,sw2,sw48,sw49,sw5]
-  | 4 => [sw0,sw1,sw71,sw2,sw3,sw92,sw5,sw33]
-  | 5 => [sw0,sw1,sw71,sw2,sw3,sw93,sw5,sw33]
-  | 6 => [sw0,sw1,sw71,sw2,sw49,sw3,sw92,sw5]
-  | 7 => [sw0,sw1,sw71,sw2,sw49,sw3,sw93,sw5]
-  | 8 => [sw0,sw1,sw71,sw2,sw3,sw93,sw5]
-  | 9 => [sw0,sw1,sw355,sw2,sw3,sw5,sw33]
-  | 10 => [sw0,sw1,sw232,sw2,sw49,sw3,sw5,sw33]
-  | 11 => [sw0,sw232,sw2,sw49,sw3,sw5,sw33]
-  | 12 => [sw0,sw356,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 13 => [sw0,sw1,sw288,sw2,sw3,sw92,sw5,sw33]
-  | 14 => [sw0,sw357,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 15 => [sw0,sw1,sw358,sw2,sw3,sw92,sw5,sw33]
-  | 16 => [sw0,sw1,sw359,sw2,sw49,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw288,sw2,sw3,sw93,sw5,sw33]
-  | 18 => [sw0,sw1,sw360,sw2,sw3,sw93,sw5,sw33]
-  | 19 => [sw0,sw1,sw2,sw179,sw49,sw3,sw5,sw33]
-  | 20 => [sw0,sw1,sw2,sw180,sw49,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw361,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st8 (i : Nat) : List Nat :=
-  match i / 64 with
-  | 0 => s29_st8_0 (i % 64)
-  | 1 => s29_st8_1 (i % 64)
-  | 2 => s29_st8_2 (i % 64)
-  | 3 => s29_st8_3 (i % 64)
-  | 4 => s29_st8_4 (i % 64)
-  | 5 => s29_st8_5 (i % 64)
-  | 6 => s29_st8_6 (i % 64)
-  | 7 => s29_st8_7 (i % 64)
-  | 8 => s29_st8_8 (i % 64)
-  | _ => []
-noncomputable def s29_h8_0 : Nat → List (List Nat)
-  | 0 => [[2,3],[2],[],[2],[2],[2],[3],[3],[3],[3],[3],[],[3],[3],[3],[3,4],[3,5],[3,6,10000],[4],[4],[5]]
-  | 1 => [[2],[2],[2],[],[2],[2],[4],[4],[4,0],[7],[7],[4],[4],[4],[4],[],[4],[4],[4,8],[4,6],[8]]
-  | 2 => [[3,4],[4],[4],[4],[4],[4],[3,4],[3],[3,4],[3,10],[3,10],[],[],[4,11],[4,6],[3],[4],[4],[4],[4],[11]]
-  | 3 => [[3],[3],[4],[3,2],[4],[4],[3],[3],[3],[3],[3],[3],[],[3],[3,12],[],[4,13],[4,11],[3,13,10064],[3,6,10128],[11]]
-  | 4 => [[2,3],[2],[],[2],[2],[2],[3],[3],[3],[3],[3],[],[3],[3],[3],[3,4],[3,15],[3,16,10192],[4],[4],[16]]
-  | 5 => [[2],[2],[2],[],[2],[2],[4],[4],[4,0],[7],[7],[4],[4],[4],[4],[],[4],[4],[4,15],[4,12],[12]]
-  | 6 => [[3,4],[4],[4],[4],[4],[4],[3,4],[3],[3,4],[3,10],[3,10],[],[],[4,15],[4,18],[3],[4],[4],[4],[4],[18]]
-  | 7 => [[3],[3],[4],[3,2],[4],[4],[3],[3],[3],[3],[3],[3],[],[3],[3,12],[],[4,19],[4,12],[3,15,10257],[3,12,10320],[12]]
-  | 8 => [[],[2],[],[2],[2],[2],[3,10384],[3,0],[4],[2001,21],[2002,12],[],[3],[3],[3],[3,4],[3],[3,10448,10512],[4],[4],[23]]
-  | 9 => [[],[0,4],[],[4],[4],[4],[4],[2,0,24],[],[4,10384],[4],[2003],[4],[],[],[4],[2004,21],[2005,12],[4],[4],[10576],[],[4],[10640],[10704],[],[],[]]
-  | 10 => [[],[0,4],[],[4],[4],[4],[4],[2,4],[],[4],[4],[2012],[4],[],[4],[],[2013,21],[12],[4],[4],[],[],[4],[],[],[2014],[12],[]]
-  | 11 => [[],[],[0,4,2014,10768],[4],[4],[4],[4],[],[2,4,2002,10832],[3],[4],[21],[4],[2004,26],[10640],[],[10641],[],[],[4],[],[23],[],[],[23],[4],[],[]]
-  | 12 => [[],[],[0,4,2004,10896],[4],[4],[4],[4],[],[2,4,2001,10960],[3],[4],[23],[4],[2005,26],[10704],[],[],[2016],[],[4],[23],[],[4],[23],[],[],[4],[12]]
-  | 13 => [[],[],[0,4,28],[4,28],[4,20],[4,5],[4,9],[4],[2,4],[4],[],[],[],[0,25],[25],[],[],[],[],[4],[3,2],[23],[],[],[23],[],[],[]]
-  | 14 => [[],[],[3,1],[0,3,16],[3,4,27],[3,6],[3,12,16],[4,3,10448],[],[2,4],[],[],[4],[],[0,3],[],[],[3],[3],[3],[],[3],[4],[23],[],[],[4],[23]]
-  | 15 => [[],[],[3,1],[3,11024,10192],[3,4,27],[3,6,10000],[3,4,10512],[3],[4],[4],[4],[3],[3],[3],[3],[3],[3],[3],[4],[2001],[4]]
-  | 16 => [[],[],[0,4,29],[4,29],[4,20],[4,9],[4,9],[4],[2,4],[4],[],[],[4],[0,22],[22],[],[],[12],[],[4],[23],[3,2],[4],[23],[],[],[],[12]]
-  | 17 => [[],[],[0,4,30,11088],[4,27],[4,20],[4,11],[4,15],[4],[2,4],[],[],[],[],[0,10],[],[],[],[],[],[],[],[30,12],[4],[],[],[],[],[]]
-  | 18 => [[],[],[0,4,30,11152],[4,27],[4,20],[4,6],[4,12,18],[4],[2,4],[],[],[],[],[0,10],[],[],[],[],[],[],[30,21],[],[4],[],[],[],[],[12]]
-  | 19 => [[],[],[6,12,2001,11216],[11,12,31,32],[12,33],[12,6],[12,6],[12],[12],[],[],[12],[4,12],[22],[],[],[],[12],[],[12],[23],[],[12],[23],[12],[12],[12,11280],[]]
-  | 20 => [[],[],[0,11,12,30,11344],[12,30,32],[12,20],[12,5],[6,12,9],[12],[2,12],[12],[],[],[],[0,22],[22],[],[],[12],[],[12],[3,21],[3,12],[12],[21],[12],[12],[12],[]]
-  | 21 => [[],[],[12,11408,11473],[12,10256],[12,5],[12,9],[12],[12],[12],[12],[12],[22],[12],[21],[12],[12],[21],[12],[12],[12],[12]]
-  | 22 => [[],[],[12,31,10129],[12,11537],[12,5],[12,9],[12],[12],[12],[12],[12],[22],[12],[21],[12],[12],[21],[12,11280],[12],[12],[12]]
-  | 23 => [[2014],[4,2002],[],[4,5],[],[],[],[3,34],[],[3,11],[],[],[],[],[],[30,4],[],[30,23],[5,1,34],[],[],[30],[31,4],[1,34],[6,9],[35],[],[]]
-  | 24 => [[3,34,10768],[4],[4,2002,5],[4],[4,21],[4,23],[3],[3,34],[3,4],[3,21],[3,23],[30,3,34],[4],[30,3],[30,11600,3],[2003,31,4],[34],[2001,6,9],[35,11601,4],[2018],[23]]
-  | 25 => [[],[],[4,28],[],[4,36],[4,5],[4,15,17],[4,37,10832],[],[],[],[],[],[],[0,26],[],[],[],[4],[],[],[],[4],[3,2],[23],[],[],[]]
-  | 26 => [[],[],[11,23,30,11600],[6,23,30,11665],[23,20],[15,23,6],[6,23,9],[23],[],[],[],[],[4],[],[],[],[],[23],[21,12],[4],[],[23],[],[23],[],[2017],[2018],[23]]
-  | 27 => [[2004],[4,2001],[],[4,6],[],[],[4],[3,38],[],[3,6],[],[],[38],[],[],[30,4],[30,23],[],[9,1,38],[12],[30],[],[31,4],[15,6],[1,38],[],[2000],[2001]]
-  | 28 => [[3,38,10896],[4],[4,2001,16],[4],[4,23],[4,12],[3],[3,38],[3,4],[3,23],[3,12,38],[30,3,38],[4,12],[30,11665,3],[30,3],[2000,31,4],[2001,15,5],[38],[11729,4],[12,11792],[23,11216]]
-  | 29 => [[],[],[4,29],[],[4,39],[4,6,17],[4,12,16],[4,40,10960],[],[],[],[],[4],[],[0,26],[],[],[12],[4],[4],[],[],[4],[23],[4],[],[],[12]]
-  | 30 => [[],[],[4,11729],[27],[3,11728],[20],[6],[9],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[30,2001],[4],[21],[],[3],[12],[2017],[],[],[],[12],[],[11856],[12]]
-  | 31 => [[],[],[4,2000,11792],[4,27],[4,12,11920],[4,20],[4,6],[4],[],[],[4],[],[],[],[],[10],[],[],[],[3,4],[4],[23],[4],[4,12],[2018],[],[12],[11856]]
-  | 32 => [[4,12],[4],[4],[4,12],[4,12],[4,12],[7,4],[7],[7,12],[7,23],[7,12],[4,12],[12,11],[2018,4],[12,11920],[12,0],[12,11921],[12],[12,15],[12,0],[12]]
-  | 33 => [[2],[2],[],[2],[],[],[],[],[],[],[],[21],[12],[],[24],[41],[42,21],[2009,12],[11,3],[41],[2019,11],[11,12],[],[],[],[],[],[]]
-  | 34 => [[2],[],[2],[2],[2],[2],[],[22,4],[22,4],[22,21],[22],[2020,18,4],[2020,31,4],[42,21],[43],[4],[42,4],[43],[42,4],[12],[23]]
-  | 35 => [[],[4,41],[2,4,31,41],[],[4,41],[4,31],[4,12],[],[2,4],[4],[4],[],[],[3,2],[],[4],[],[],[4],[],[31],[11,12],[4],[],[],[31],[12],[]]
-  | 36 => [[],[21,2019],[2,15,21,31,44],[],[21,31,46],[15,21,44],[21,15],[],[2,21],[21],[],[21],[],[3,2],[],[],[21],[],[11,1],[31],[],[11,23],[],[31],[],[31],[],[23]]
-  | 37 => [[2],[],[2],[],[],[2],[],[],[],[],[25],[],[],[3],[],[11],[11,4],[],[31],[3,5],[],[],[],[],[2022],[],[],[2023],[2009,3],[11984],[],[11985],[],[],[],[]]
-  | 38 => [[],[47],[25,47],[],[48],[3,48],[],[2024],[25,11],[],[2025],[3,31],[],[],[47],[],[48],[],[47],[47],[47,48,12048],[47],[],[48],[],[],[48],[48]]
-  | 39 => [[2],[],[2],[],[],[],[2],[],[],[],[22],[],[],[],[3],[18],[18,4],[],[],[49],[3,12],[],[],[],[],[2026],[],[],[12112],[12176,3],[],[],[],[],[],[]]
-  | 40 => [[],[50],[50],[],[],[51],[3,51],[2027],[22,18],[],[],[2027],[3,49],[],[12],[],[],[51],[],[],[50],[50,51,12240],[],[],[],[51],[48],[]]
-  | 41 => [[3],[],[],[],[],[48],[2],[],[],[26],[0],[],[],[],[],[11],[0,3],[],[31],[2,5],[],[],[],[],[],[],[],[],[2020],[12304],[],[],[],[],[],[]]
-  | 42 => [[3],[],[],[],[],[],[51],[2],[],[26],[0],[],[],[],[],[18],[0,3],[],[],[49],[2,12],[],[],[],[],[],[],[],[12368],[12432,3],[],[],[],[],[],[]]
-  | 43 => [[4,3,10384],[2],[],[],[],[2024],[2027],[2],[],[41],[],[],[],[],[],[41],[],[],[41],[41],[2028,11],[11,18],[41],[2020],[41,12496,12560],[],[],[]]
-  | 44 => [[3,41],[4,41],[],[4],[4,11],[4,18],[3,41],[3,41],[3,4],[3,11],[3,18],[],[11,4,41],[11],[11],[4,41],[41,12624],[11,41,12688],[41],[11,4],[11]]
-  | 45 => [[2003],[25],[],[2024],[],[],[],[],[],[],[],[],[],[24],[],[],[],[12753],[],[24,21],[],[2030],[],[2031],[24,11],[],[],[],[45],[],[],[12816],[],[],[],[]]
-  | 46 => [[21],[],[],[],[],[],[],[],[],[],[25],[],[],[],[],[11],[11,26],[],[2032],[],[],[],[],[],[12880],[],[],[],[12944,3],[13008],[],[13072],[],[],[],[13136]]
-  | 47 => [[2012],[25],[],[],[2033],[],[],[],[],[],[],[],[],[55],[],[],[],[],[],[55,21],[],[],[2034],[31],[31,56],[],[],[],[],[],[],[13200],[],[],[],[]]
-  | 48 => [[12],[],[],[],[],[],[],[],[],[],[22],[],[],[],[],[18],[18,26],[],[],[2035],[],[],[],[],[],[13264],[],[],[13328],[13392,3],[],[],[13456],[],[13521],[]]
-  | 49 => [[4],[],[2,2009,45,12048],[2022],[],[],[],[],[0,26],[25],[],[],[],[24,11,26,45,13584],[45],[31,4],[2020,12625],[6,9],[],[45,4],[34,2],[45,12],[],[],[45],[],[],[]]
-  | 50 => [[4,3,10448],[],[],[2,12176,2001,12240],[],[],[4,12112],[],[],[0,26],[],[],[3,12368],[12496,11,1],[57,6,26,2001,13648],[31,4],[31,6],[13201,6,13328,12,16],[38,2],[12],[],[41],[41],[42,21],[],[],[41],[13713,13776]]
-  | 51 => [[3,4,10512],[],[4],[4,13840,13904],[4],[4,11984],[],[3],[3,13968],[3,4],[3,12304],[41,12560,12688],[14032,6,14096,14160],[41],[12817,31,13008,6],[41],[4,41],[41],[41],[14225,14288],[41]]
-  | 52 => [[4],[],[60],[],[],[],[],[],[],[],[],[],[],[10],[],[11,4],[11],[31],[31],[10,11],[],[],[],[],[45,4],[],[],[],[],[],[],[13712],[],[],[],[]]
-  | 53 => [[12],[],[],[],[],[48],[51],[48],[],[],[22],[],[],[],[],[11],[11,31],[],[],[12],[14353,5],[],[],[],[],[2036],[],[],[13776],[14416,3],[],[],[2037],[],[],[]]
-  | 54 => [[2],[2],[],[],[2],[],[],[],[],[],[],[21],[12],[],[41],[41],[42,21],[2009],[41],[31,4],[31,21],[49,12],[],[],[],[2020],[],[]]
-  | 55 => [[2],[],[2],[2],[2],[2],[],[25,4],[25,4],[25],[25,12],[2029,11,4],[2009,49,4],[44],[62],[4],[44],[62,14480],[44],[12],[23]]
-  | 56 => [[],[3,41],[2,4,20,41],[4,41],[],[4,11],[4,18],[4],[2,4],[4],[4],[],[],[4],[4],[],[],[],[],[4],[20,21],[20,12],[4],[20],[20],[14544],[],[]]
-  | 57 => [[],[],[],[2,14608],[41],[],[],[],[4],[],[2009],[],[],[],[],[],[26],[],[],[],[],[20,26],[20],[],[31],[],[],[],[],[],[],[],[],[2042],[],[]]
-  | 58 => [[],[],[],[2,14672],[41],[],[],[4],[4],[],[2043],[],[],[],[],[],[26],[],[],[],[],[20,26],[20],[],[],[49],[],[],[],[],[],[],[],[],[],[]]
-  | 59 => [[],[],[],[41],[2,44],[],[],[],[4],[],[],[14736],[],[],[],[],[],[26],[],[],[],[],[31,26],[31,4],[31],[],[],[],[],[],[],[],[],[],[],[]]
-  | 60 => [[],[2020],[],[21,41,14481],[21,44],[],[21],[4,21],[],[],[21,14800,14864],[],[],[],[],[2045],[],[],[14544,4],[31,2034],[2041,31],[23],[],[2042],[],[],[],[12]]
-  | 61 => [[4],[2],[],[],[],[2033],[],[2],[],[],[41],[],[],[],[4],[],[],[],[41],[41],[31,56],[49,12],[41],[],[],[2020],[2009],[]]
-  | 62 => [[4,41],[4,41],[4],[],[4,56],[4,12],[7,41],[7,4],[7,41],[7,56],[7,12],[31,4],[],[31],[31,12],[4,41],[31],[41],[31,4],[12,49],[31,12]]
-  | 63 => [[4],[],[2,12176,45,12240],[2026],[],[],[4],[],[0,26],[22],[],[],[43],[24,11,26,45,13648],[45],[49,4],[15,9],[2027,11],[],[45,4],[42,21],[38,2],[12],[45],[],[],[],[43]]
-  | _ => []
-noncomputable def s29_h8_1 : Nat → List (List Nat)
-  | 0 => [[4],[],[],[2,12],[12],[],[],[],[],[0,12],[22],[],[],[18,4],[55,12],[2009,31],[15,9],[2009,49],[45,3],[12],[],[],[],[42,12],[12],[62],[],[12]]
-  | 1 => [[],[26],[21],[],[26],[4],[],[26],[21,11],[],[26],[4,26],[],[],[],[],[26],[],[26],[26],[26,14928],[],[],[],[],[],[],[26]]
-  | 2 => [[],[26],[12],[],[],[26],[4,26],[26,11,18],[12,18],[],[],[26],[4,26],[],[],[],[67],[26],[12],[],[26],[26,14992],[],[],[],[68],[26],[]]
-  | 3 => [[4],[0],[],[26],[],[],[],[0],[],[],[],[26],[26],[],[],[41],[],[],[24,26,41],[41],[2019,11],[11,18],[41],[2020],[2009],[],[],[]]
-  | 4 => [[3,24],[4,24],[4,41],[4],[4,11],[4,18],[3,24],[],[3,4],[3,11],[3,18],[],[11,4,41],[11],[11],[4,41],[41,15056],[11,3],[41],[11,4],[11]]
-  | 5 => [[2],[2],[2],[2],[2],[2],[],[3],[3,4],[3,11],[3,12],[11,3],[41],[2000,15,11],[11,12],[4],[11],[11],[41],[11,4],[11]]
-  | 6 => [[21],[],[2,12944],[21],[],[],[],[],[0,26,45,14928],[26],[],[],[],[45,26,13584],[45],[31,10],[2020,15057],[6,9],[],[45,4],[34],[45,12],[2020],[],[45],[],[],[]]
-  | 7 => [[4],[],[],[2,2009],[],[],[4],[],[],[0,26,2009,14992],[],[],[26],[2009,11],[2009,6,13648],[31,4],[31,6],[2009,6],[38],[],[],[],[41],[42,21],[],[],[41],[2027]]
-  | 8 => [[2],[],[2],[2],[2],[2],[],[7,4],[7],[7,21],[7,12],[41],[41],[2020],[2009],[4],[41],[41],[41,15120],[12],[23]]
-  | 9 => [[4],[0],[],[],[26],[],[],[0],[],[],[],[26],[12],[],[3],[],[2020],[],[41],[26,41],[31,26],[49,12],[41],[],[],[2020],[2009],[]]
-  | 10 => [[4,26],[4,41],[4],[4,41],[4,56],[4,12],[7,26],[7,4],[],[7,26],[7,12],[31,3],[],[31,46],[31,12],[4,41],[31],[41],[31,4],[12,49],[31,12]]
-  | 11 => [[2],[2],[2],[2],[2],[2],[],[7,4],[7],[7,21],[7,12],[41],[31,4],[31,21],[49,12],[4],[31],[41],[31,15184],[12],[23]]
-  | 12 => [[12],[],[15248,2001,15312],[],[],[],[4,43,15121],[],[0,2027],[67],[12],[],[],[2027,18],[2027,18],[49,10],[15,6],[2027,15185],[],[],[23],[],[12],[62],[],[],[15376],[43]]
-  | 13 => [[12],[],[2,13392],[12],[],[],[],[],[0,26,45,14992],[26],[],[],[],[45,26,13648],[45],[49,10],[15,9],[2020,11],[],[45,4],[42,21],[38],[12],[45],[],[],[],[43]]
-  | 14 => [[12],[],[],[2,12],[12],[],[],[],[],[0,12],[12],[],[],[18,10],[2009,31,12],[2009,31],[15,9],[2009,49],[45,3],[12],[],[15376],[],[42,12],[12],[62],[],[12]]
-  | 15 => [[4],[2,0],[],[],[],[],[],[0,2],[],[],[],[],[],[],[],[],[42,21],[45,12],[11,4],[31,4],[31,11],[11,18],[],[],[],[],[],[]]
-  | 16 => [[4],[4,41],[],[41],[],[],[],[7,41],[],[41],[],[],[],[],[],[],[45,2020],[45,12],[41],[41],[2019,11],[11,18],[41],[45],[45],[41],[41],[]]
-  | 17 => [[12],[],[12,12752],[12],[12,23,62],[12],[],[22,2020],[22,12],[22,23],[22],[2020,18,31],[2020,31,12],[42,23],[43],[2020],[42,23],[43],[42,15441,12],[12,43],[23,43]]
-  | 18 => [[2004],[2,0,42],[],[],[],[],[],[0,2,42],[],[],[],[],[],[],[],[42,4,41],[],[42,12,43],[11,31],[31,20],[15,11],[11,15],[],[],[45],[42],[],[]]
-  | 19 => [[2005],[2,0,45],[],[],[],[],[],[0,2,45],[],[],[],[],[2027],[],[],[45,4,41],[42,45,21,44],[],[11,45],[49,20],[2027],[6,18],[],[45],[],[],[2036],[]]
-  | 20 => [[4],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[41],[],[],[],[41],[2020],[2009],[26,41,15504],[26,2020,15568],[26,2009,15632],[],[],[]]
-  | 21 => [[3,26],[4,41],[],[4],[4,2030],[4,2009],[3,26],[],[3,4],[3,26],[3,26],[],[41],[45,2020],[45,2027],[4,41,15696],[41,15760,15824],[41,11,15888],[41],[41],[2009,2027]]
-  | 22 => [[4],[4,41],[4,24],[41],[41],[],[],[7,41],[3,41],[41],[41],[],[],[11,31,41],[],[31,41],[31,56],[49,12],[11,41],[],[2019,11],[11,18],[41,15952],[2020],[16016],[2020],[16080],[]]
-  | 23 => [[10576],[21,78],[4,24],[2028],[],[2031],[],[25,2019],[3,2019],[2019],[],[2019],[],[11,15,41,44],[],[31,2019,46],[15,2019,44],[2027],[11,2019,41],[2019],[],[11,2019,18],[2019],[77,75,16144],[2027],[2019],[],[2019]]
-  | 24 => [[4],[],[],[41],[],[],[],[],[],[26],[],[],[],[],[41],[41],[],[],[11,26,4,41],[2009,15952],[2019,11],[11,18],[],[45],[45],[],[],[]]
-  | 25 => [[10640],[],[],[2009,45,16208],[],[],[],[],[],[26,45,16272],[],[],[],[],[45,44],[45],[],[45],[11,26,45,16336],[2020],[2020,16144],[11,18],[45],[],[45],[2020],[],[]]
-  | 26 => [[10704],[],[],[16400,45,16464],[],[],[2029],[],[],[26,45,16528],[],[],[2027],[],[45,43],[45,12,15440],[45],[],[11,26,45,16592],[16016,20],[2027],[2027,11],[45],[45],[],[],[2047],[2027]]
-  | 27 => [[],[],[],[],[],[],[],[],[],[],[],[16656],[],[],[],[],[],[45,12],[12],[],[2036],[41],[11,2019],[16080],[],[11],[45],[],[],[2047],[],[],[],[],[],[]]
-  | 28 => [[4],[2,0],[],[41],[],[],[],[0,2],[],[24],[],[],[],[],[],[41],[42,21],[45,12],[26,3,41],[41],[2019,11],[11,18],[41],[45],[45],[],[],[]]
-  | 29 => [[],[4,41],[41],[4,2003],[14544],[],[],[7,41],[41],[3,2003],[20],[],[],[],[11,2003,16721],[11,4,14],[11,15],[6,9],[11],[11],[11,20],[11],[],[],[11],[],[11],[11]]
-  | 30 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[45,26,16784],[],[26,56],[26,42,16785],[26,13584,1],[26,6],[],[31,26],[],[],[],[26,49]]
-  | 31 => [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[45,26,16848],[26,80],[26,15],[26,54,16912],[26,13648,1],[],[],[31,26],[54],[31,26],[]]
-  | 32 => [[3,4],[],[4],[4],[4,13137],[4,2009],[],[3],[3,4],[3,26],[3,26],[41,15504,15696],[41],[2020,31,56],[2009,49,80],[4],[41],[41],[41],[41],[2009,2027]]
-  | 33 => [[21],[],[2,12944],[21,12880],[],[],[],[],[0,26],[25,26],[],[],[],[24,11,26,45,13584],[45,26,16784],[56,20],[2020,15761],[6,9],[],[45,4],[34,21],[45,12],[45,2020],[44],[45,23],[],[],[]]
-  | 34 => [[21],[],[21,16976],[21,2009],[21],[21,23],[],[25,26],[25,26],[25],[25,23],[45,26,17040],[2009,56,20],[44,15569,15825],[62],[45,2020],[44],[45,23],[44],[62],[23]]
-  | 35 => [[4],[],[],[2,2009],[],[],[4,2009],[],[],[0,26],[],[],[3,26],[2009,11],[43,6,26,2001,13648],[31,4],[31,6],[2009,6,16912],[38,3],[],[],[41],[41],[42,21],[],[],[41],[2009,2027]]
-  | 36 => [[3,4],[],[4],[4,2009],[4],[4,13073],[],[3],[3,26],[3,4],[3,26],[41,15632,15888],[2009,6,17104],[41],[2020,31,6],[41],[4],[41],[41],[2009,2027],[41]]
-  | 37 => [[12],[2,0],[],[],[],[],[],[0,2,2009],[],[],[],[],[],[],[45,3],[],[42,21],[],[11,31],[31,12],[31,6],[6,12],[],[],[2029],[2041],[],[]]
-  | 38 => [[4],[],[],[],[],[],[],[],[],[],[],[],[],[],[4],[],[],[],[41],[],[2020],[2009],[41,17168],[],[],[26,2020,17232],[26,2009,17296],[]]
-  | 39 => [[4,26],[4,41],[4],[],[4,2034],[4,12],[7,26],[7,4],[],[7,26],[7,12],[41],[],[2020],[2009],[4,41,17360],[41],[41],[41,31,17424],[12,41,49,17488],[2009,12]]
-  | 40 => [[4],[],[],[41],[],[],[],[],[],[26],[],[],[],[],[41],[3],[],[],[31,26,4,41],[2009,41,15952],[31,56],[49,80],[],[2009],[2009],[],[],[]]
-  | 41 => [[],[],[],[2043],[],[],[],[],[],[],[2009],[],[],[],[],[],[45,2009],[41],[],[],[2029],[49,2009],[16016],[41],[],[49],[],[2009],[],[],[],[],[],[],[2049],[]]
-  | 42 => [[2014],[21],[],[],[17552,2020,17616],[],[],[2020],[],[],[26,2020,17680],[],[],[],[41],[2009,44],[],[2041],[2020],[31,26,2020,17744],[2020,31],[49,80],[2009],[2020],[],[],[2009],[2052]]
-  | 43 => [[12],[],[],[],[2009],[],[],[],[],[],[26,12,17808],[],[],[],[41],[2009,43],[2053],[],[16080,31],[31,26,12,17872],[31,56],[2009,49],[2009],[],[2049],[2009],[],[2054]]
-  | 44 => [[4],[2,0],[],[],[41],[],[],[0,2],[],[],[26],[],[],[],[41],[],[42,21],[2009],[41],[26,4,41],[31,56],[49,12],[41],[],[],[2020],[2009],[]]
-  | 45 => [[],[4],[],[],[41],[31],[],[0,41],[7,41],[],[41],[],[],[],[31],[],[31],[31,12],[31],[41],[31],[49],[31],[],[],[31],[31],[]]
-  | 46 => [[4],[2,41],[4,41],[],[41],[],[],[7],[],[],[26],[31],[12],[],[31],[],[31],[31,12],[31],[26,4,41],[31],[49],[31],[],[],[31],[31],[]]
-  | 47 => [[12,2009],[6,0],[11],[12],[6],[6],[6,2],[11],[31],[6],[6],[6,1],[],[6],[],[11],[6],[6],[6],[6],[6]]
-  | 48 => [[4,41],[4,31],[4,41],[4],[4,31],[4,49],[10,31],[10,41],[10],[10,31],[10,49],[31,1],[31],[31],[31],[],[31],[31],[31],[31],[31]]
-  | 49 => [[65,2020],[31],[31],[31,17936],[31],[49],[31,15184],[31],[31,18000],[31],[49],[31],[31,5],[31],[31],[31],[31],[31],[],[31],[31,49]]
-  | 50 => [[12,2009],[12,31],[12,31],[12,18064],[12,31],[12],[31],[31],[31,18128],[31],[49],[31],[31,9],[31],[31],[31],[31],[31],[31],[],[31]]
-  | 51 => [[4],[],[4],[4],[4,13520],[4,12],[],[7,4],[7],[7,26],[7,12],[41],[41,17168,17360],[2020,46,11],[2009,11,12],[4,41],[41],[41],[41],[12],[2009,12]]
-  | 52 => [[12],[],[2,13392],[12,13264],[],[],[],[],[0,26],[22,26],[],[],[],[24,11,26,45,13648],[45,26,16848],[80,12],[15,9],[2020,11],[],[45,4],[42,21],[38,12],[45,12],[45,23],[43],[],[],[43]]
-  | 53 => [[12],[],[12,18192],[12],[12,23],[12],[],[22,26],[22,12],[22,23],[22],[45,26,18256],[2009,80,12],[62],[43,17233,17425],[45,12],[45,23],[43],[62],[12],[23,43]]
-  | 54 => [[12],[],[],[2,12],[12],[],[],[],[],[0,12],[22,12],[],[],[18,31],[41,12],[2009,31,12],[15,9],[2009,49],[45,3],[2009,12],[],[],[],[42,12],[12],[62],[12],[12]]
-  | 55 => [[12],[],[12,13456],[12],[12,23],[12],[],[22,26],[22,12],[22,23],[22],[2020,18,31],[2009,31,12],[62],[43,17297,17489],[2009,12],[62],[43],[62],[12],[23,43]]
-  | 56 => [[4],[],[2,2009,18320],[],[],[],[],[],[0,26,42,18384],[],[],[],[],[42,26,18448],[45],[2009,31],[42],[11,15],[],[],[],[42,12],[41],[],[],[],[],[]]
-  | 57 => [[4],[],[2,2009,18512],[],[],[],[],[],[0,26,45,18576],[],[],[],[],[45,26,18640],[45],[2009,31],[31,6],[2009,6],[],[],[42,21],[],[41],[],[],[],[],[2020]]
-  | 58 => [[4],[2,0],[],[41],[41],[],[],[0,2],[],[],[41],[],[],[],[24,3],[41],[42,21],[2009,12],[41],[41],[2020],[2054],[41],[],[2054],[2020],[2054],[]]
-  | 59 => [[3,4,41],[4,41],[4,41],[4,41],[4,14352],[4,12],[3,41],[3],[3,4,41],[3,2020],[3,12],[41],[41],[2020,15,5],[2054,6,9],[4,41],[41],[41,18704],[41,18768],[12,18832],[2020,12]]
-  | 60 => [[4],[],[12,2043,18897],[12],[],[],[4],[],[2040],[12],[],[],[12],[11,2032],[12],[2054,18704],[31,11],[2054,49],[45],[],[],[],[],[2056],[12,18960],[12,2053,19024],[12],[12]]
-  | 61 => [[12],[],[19088,2001,19152],[],[],[62],[4],[],[2020,2027,19216],[],[],[],[43],[6,2020,2001,19280],[2027,11],[31,12],[15,6],[2027,18769],[],[2020],[42],[],[12],[62],[43],[2057],[2037,43,19344],[]]
-  | 62 => [[12],[],[],[12],[],[12],[],[],[],[12],[],[],[],[11,31],[6,12],[2054,31],[15,6],[2054,18833],[2020],[12],[],[2036,12,19408],[],[42],[],[12,62,18961],[12],[]]
-  | 63 => [[12],[],[2,2036,19472],[12,2036],[],[],[],[],[0,26,45,19536],[22,2027],[],[],[43],[45,26,19600],[45,2027,32],[31,12],[15,5],[6,9],[],[45,4],[34,21],[38,12],[45,12],[44],[43],[2036],[2036],[]]
-  | _ => []
-noncomputable def s29_h8_2 : Nat → List (List Nat)
-  | 0 => [[12],[],[12,2036,19664],[12],[12,21],[12],[],[22,2027,19728],[22,12],[22,21],[22,43],[45,2027,19792],[2036,56,12],[44],[43],[45,12],[44],[43],[44,19025],[12,19408],[23]]
-  | 1 => [[12],[],[],[2,12],[12],[],[],[],[],[0,12],[22,12],[],[],[11,31],[2009,31,12],[2009,31,12],[15,5],[6,9],[45,3],[2009,12],[],[2037],[],[41,12],[12],[44],[12],[]]
-  | 2 => [[12],[],[12,2037],[12],[12,21],[12],[],[22,2021],[22,12],[22,21],[22],[2027,11,31],[2009,31,12],[44],[43],[2009,12],[44],[43,19344],[44],[12],[23]]
-  | 3 => [[2002],[],[42],[],[],[],[],[],[],[2058],[],[34],[],[],[],[11,2002],[11],[11,42],[],[15],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]
-  | 4 => [[4,37,10832],[],[45,47],[],[2009],[42,48],[2002,53],[],[],[0,2009],[],[],[],[2009,11,79],[0,79,26,2002,13584],[31,4],[2009,15,84],[11,15],[44,2],[],[],[],[2009],[41,2],[2009],[],[],[]]
-  | 5 => [[],[37,2002,19856],[],[2002],[],[],[],[42,2002],[45],[34,11],[],[42],[],[],[],[42,60],[],[42,53],[],[],[],[45],[],[],[],[42],[],[]]
-  | 6 => [[],[37,47],[37,19920,2002],[37,60],[37,48],[37,53],[45,16208,47],[2009,0,79],[2009],[42,16209,48],[2002,53],[45,47],[45,47],[42,47],[45,47],[2009],[42,48],[2002],[42,48],[2009],[42,48]]
-  | 7 => [[26],[],[],[2,26],[],[],[],[],[34,26],[],[34,26],[34,26],[34,26],[26,11,79],[2,26,13584],[31,10],[26,15,84],[11,15],[34],[],[],[],[2009,4],[34],[2009,12],[],[],[]]
-  | 8 => [[],[26,2058,19856],[],[4],[],[],[],[42,26],[45],[42],[],[42],[],[],[],[42,81],[],[42,85],[],[],[],[45],[],[],[],[42],[],[]]
-  | 9 => [[],[26,81],[26,2],[26,81],[26,85],[26,85],[45,16272,26],[26,2,79],[2020],[42,16273,26],[2021],[45,26],[45,81],[42,81],[45,81],[2020],[42,26],[2021],[42,81],[2021],[42,85]]
-  | 10 => [[26],[],[],[],[],[],[],[],[],[],[],[],[],[26,45,16336],[],[2009],[26,42,16337],[2002,26],[44,26],[],[],[],[26,2009,19984],[26,41],[26,2009,19985],[],[],[]]
-  | 11 => [[],[26,2002],[],[],[],[],[],[37,26],[],[],[],[],[],[],[],[42,61],[],[42,54],[5,45],[],[],[45],[2002,31],[42],[2002,11],[42],[],[]]
-  | 12 => [[26],[26,61],[],[26,61],[26,54],[26,54],[37,26],[],[37,26],[37,26],[37,26],[45,17040,5,26,1],[45,61],[42,54],[45,54],[2009,20048,31,20112,4],[42,17041,1,26,5],[2002,20049,6,20113,9],[42,54],[2009],[42,54]]
-  | 13 => [[23],[],[45],[45],[],[],[2059],[],[45],[45],[],[],[62],[45],[45],[31,20],[2027,15],[2027,6],[44,43],[12],[],[45],[],[45],[],[20176],[20240],[62]]
-  | 14 => [[],[],[2009],[],[],[],[],[],[],[2021],[],[20304],[],[],[],[11,2009],[11],[6,2019],[31],[15],[6],[],[42,12],[12],[],[12],[],[],[],[20240],[],[],[],[20241],[],[]]
-  | 15 => [[4],[2,0],[],[],[],[],[],[0,2],[],[],[],[],[],[],[24,3],[41],[42,21],[62],[41],[41],[44],[62],[],[],[],[],[],[]]
-  | 16 => [[3,4,41],[4,41],[4],[4],[4,21],[4,23],[3,41],[3],[3,4],[3,21],[3,23],[41],[41],[44],[62],[4],[41],[41],[41],[41],[23]]
-  | 17 => [[2001],[],[45],[],[],[],[],[14801],[],[2040],[],[38],[],[],[],[6,2001],[11],[6,45],[],[],[6],[],[],[],[],[],[],[],[],[],[],[],[41],[],[],[]]
-  | 18 => [[4,40,10960],[],[45,50],[],[2043,52],[2001,53],[4,14737,14865,51],[],[],[0,2016,26],[],[],[15248],[16400,11,79,4],[0,79,26,2001,13648],[49,4],[2001,6],[17553,6,17937,12],[43,2],[12],[],[],[2009],[42,21],[13840,41,2],[],[],[19088]]
-  | 19 => [[],[40,2001,20368],[],[2001],[],[],[2001],[45,2001],[45],[38,6],[],[],[2027],[],[],[45,52],[45,53],[],[],[2043],[45],[],[],[],[2001],[],[2043],[2001]]
-  | 20 => [[],[40,50],[40,20432,2001],[40,52],[40,53],[40,51,15312],[45,16464,50],[20496,0,79,2001],[2043,52],[2001,53],[2027,17617],[45,50],[45,50,18897],[45,50],[45,50],[2043],[2001],[2001,13904],[20561,52],[2043],[53,19152]]
-  | 21 => [[26],[],[],[2,26],[],[],[],[],[38,26],[],[38,26],[38,26],[38,26],[26,11,79],[2,26,13648],[49,10],[2001,6],[26,6,18001],[38],[],[],[],[2009],[42,21],[38],[],[],[2020]]
-  | 22 => [[],[26,2040,20368],[],[4],[],[],[2040],[45,26],[45],[45],[],[],[2027],[],[],[45,82],[45,85],[],[],[2040],[45],[],[],[],[2027],[],[2040],[2027]]
-  | 23 => [[],[26,67],[26,2],[26,82],[26,85],[26,68],[45,16528,79,26],[26,2,79],[2009],[2020],[2009,17681],[45,26],[45,67],[45,67],[45,67],[2009],[2020],[2009],[2020],[2009],[85,19216]]
-  | 24 => [[26],[],[],[],[],[],[],[],[],[],[],[],[],[26,45,16592],[],[2009],[2001,26],[26,2009,17745],[43,26],[],[],[],[26,2009,20624],[26,42,20689],[26,41],[],[],[2020]]
-  | 25 => [[],[26,2001],[],[],[],[],[2035],[40,26],[],[],[],[],[2001],[],[],[45,83],[45,54],[],[9,45],[2032],[45],[],[2001,31,49],[2001,20753],[2001,1],[],[2032],[2001]]
-  | 26 => [[26],[26,59],[],[26,83],[26,54],[26,54],[40,26],[],[40,26],[40,26],[40,26],[45,18256,9,26,1],[45,59],[45,54],[45,54],[2009,20816,31,20880,4],[2001,20945,15,84,5],[2001,17104,1,9],[2020],[2009],[54,19280]]
-  | 27 => [[],[],[20561],[],[20560],[],[],[],[],[2020],[],[2027],[],[],[],[6,2020],[11],[15,2018],[31],[15],[6],[],[42,2061],[41],[44],[],[41],[2056],[20176],[],[],[],[43],[],[21008],[2057]]
-  | 28 => [[],[],[2043],[],[],[],[],[],[],[2009],[],[12],[],[],[],[6,2009],[11],[6,12],[31],[],[6,9],[],[41],[12],[],[],[12],[12],[],[],[],[],[],[],[],[]]
-  | 29 => [[4],[],[2043],[],[4],[],[],[],[2040],[],[21072,12,21136],[],[],[2036,6,2032],[2047,11,4],[2029,6,12],[2049,31,4],[31,6],[],[41],[41],[62],[12],[41,18960],[20240],[],[62],[21008]]
-  | 30 => [[4],[2,0],[],[],[],[],[],[0,2],[],[],[],[],[],[],[41],[41],[42,21],[62],[41],[31,4],[31,21],[62],[],[],[],[],[],[]]
-  | 31 => [[4,41],[4,31,0],[4],[4],[4,21],[4,12],[7,31,2],[7,4],[7],[7,21],[7,12],[31],[31],[31],[31,9],[4],[31],[31],[31],[12],[23]]
-  | 32 => [[4],[],[52],[],[],[73],[],[],[],[],[0,12],[],[],[11,4],[2009,18064],[0,12],[31,6],[2009,18065],[12],[45,3],[],[],[12],[],[],[42,12],[12],[12]]
-  | 33 => [[12],[],[],[],[2,12],[],[],[],[87,26],[12],[],[87,26],[12],[11,10],[26,12,18128],[2,12],[31,6],[26,6,18129],[12],[45,3],[],[21072],[12],[21073],[],[42,12],[12],[12]]
-  | 34 => [[],[12],[12],[12,2],[12],[12],[16656,26],[12,17808],[12,2],[16657,26],[12,17809],[12],[12],[20304,82],[12,21136],[12],[12,21137],[12],[12],[12],[12]]
-  | 35 => [[12],[],[],[],[],[],[],[],[],[],[],[],[],[2019,26],[26,12,17872],[],[2019,26],[26,12,17873],[12],[45,12,21200],[],[],[12,43],[],[],[12,42,21201],[12,41],[12]]
-  | 36 => [[12],[12],[12],[],[12],[12],[88,26],[12],[],[88,26],[12],[12],[12,11,79],[2019],[12],[12,9],[12],[12],[12,15,84],[12,14],[12]]
-  | 37 => [[4],[2,0],[],[],[],[],[],[0,2],[],[],[],[],[],[],[41],[41],[42,21],[43],[41],[41],[62],[43],[],[],[],[],[],[]]
-  | 38 => [[4,41],[4,41],[4],[4],[4,23],[4,12],[7,41],[7,4],[7],[7,23],[7,12],[41],[41],[49,5],[43],[4],[41],[41],[41],[12],[23]]
-  | 39 => [[2],[2],[2],[2],[2],[2],[],[10],[10],[10,11],[10,12],[11,4],[41],[2000,46,11],[11,12],[4],[11],[11],[41],[11,4],[11]]
-  | 40 => [[2],[2],[2],[],[2],[2],[],[],[],[],[11],[3,11],[11],[11],[31,4],[11],[24,11],[6,9],[],[],[11],[],[],[2003],[],[],[11],[11]]
-  | 41 => [[2],[2],[2],[],[],[2],[2],[],[],[],[11],[12],[3,12],[11],[12],[11],[11],[11,12],[],[],[],[11],[],[],[11,4],[11],[11],[]]
-  | 42 => [[],[4,41],[2,4,31,24],[],[4,41],[4,31],[4,12],[],[2,4],[4],[],[],[],[3,2],[],[4],[],[],[4],[],[31],[11,12],[],[],[],[],[],[]]
-  | 43 => [[],[11,2000],[2,11,31,24],[],[11,31,46],[11],[11],[],[2,21],[21],[],[],[],[3,2,11],[],[],[11],[],[11],[31],[],[11,23],[],[],[],[31],[],[]]
-  | 44 => [[2],[2],[],[2],[2],[2],[],[3,41],[3,4],[3,21],[3,12],[41],[41],[2028],[2021],[4],[41],[41],[41],[12],[23]]
-  | 45 => [[2],[2],[2],[],[2],[],[],[],[],[],[11],[3,11,24],[11],[11],[31,4],[11],[24,11],[6,9],[],[],[11],[],[],[2003,21264],[],[],[11],[11]]
-  | 46 => [[2],[2],[2],[],[],[2],[],[],[],[],[11],[12],[3,12,24],[11,4],[12],[15,6],[6,9],[24,12],[],[],[],[11,3],[],[],[12],[12],[23],[]]
-  | 47 => [[21],[21],[21],[],[11],[2,11],[],[],[11],[24,26],[3,11,24],[],[11],[11],[31,7],[26,11,84],[2,11],[6,9],[],[],[11,79],[],[],[2003],[],[],[],[11]]
-  | 48 => [[21],[11,21],[21],[11],[11,2],[11],[11],[2003],[11,21329],[11,2],[11],[11],[11],[11],[11],[11],[11],[11],[],[11],[11]]
-  | 49 => [[12],[12],[12],[],[],[12],[2,12],[],[11,18],[12],[23],[3,11,24],[],[11,0],[12],[15,6],[26,6,21392],[2,12],[],[],[18],[11,12,79],[],[],[12],[12],[23],[]]
-  | 50 => [[12],[11,12],[12],[12],[11,12],[12],[11,18],[12],[23],[11,21456,12],[12,2],[11,12],[11],[11,18],[11,12],[12],[11,12],[12],[11,12],[12],[]]
-  | 51 => [[4],[2,24],[4,41],[41],[],[],[],[3,2],[],[],[26],[2003],[12],[],[11,3],[],[2000,11],[11,12],[20,4],[26,4,41],[31,56],[49,12],[],[],[],[],[],[]]
-  | 52 => [[4,41],[4,31,0],[4],[4],[4,31],[4,12],[10,31,2],[10],[10,41],[10,31],[10,12],[20,4],[],[31],[31,9],[4],[20,4],[20,4],[31],[12],[31]]
-  | 53 => [[4],[2,78],[4,45],[],[],[2029],[],[25,2,2001],[],[26,4,21328],[4],[],[],[],[],[31,2001,4,21521],[15,21],[2001],[4],[31,4],[31,11],[11,18],[],[],[2001],[],[],[]]
-  | 54 => [[21],[21],[21],[],[],[2,11],[],[],[],[],[11],[],[11],[11],[56,26],[11],[],[6,9],[],[],[11,79],[],[],[2003],[],[],[],[11]]
-  | 55 => [[12],[2,24],[12,2009],[2021],[],[],[],[3,2,11],[],[],[],[11],[26,11,21456],[],[11],[11,4],[11],[],[11],[49,12],[11],[11],[],[],[],[],[11],[]]
-  | 56 => [[12,2009],[6,0],[11],[12],[6],[6],[6,2],[11],[49],[6],[6,21392],[6,0],[6,4],[6],[],[11],[6],[6],[6],[6],[6]]
-  | 57 => [[12],[12],[12],[],[],[],[2,12],[],[],[],[11],[12],[],[11,18],[12],[15,9],[11],[],[],[],[],[11,12,79],[],[],[12],[12],[23],[]]
-  | 58 => [[4],[4,41],[41],[2,2003],[21],[],[],[],[],[3,26,2003,21584],[41],[11],[12],[11,4],[2000,15,26,2003,21649],[31,41],[2000,15,5],[6,9],[11,3],[41],[20],[],[],[],[11,12],[],[11],[12]]
-  | 59 => [[4],[4,12],[12],[2,12],[],[],[],[],[],[3,12],[],[11],[11],[11],[11,12],[12],[11],[11],[11],[11],[],[11],[],[11],[],[11],[],[11]]
-  | 60 => [[12],[12,23],[23],[],[2,23],[],[],[],[],[],[3,23],[11],[11],[11],[31,12],[11,23],[11],[6,9],[],[11],[],[],[11,4],[],[],[],[],[11]]
-  | 61 => [[12],[12],[12],[],[11],[12],[2,11],[],[],[],[11],[12],[3,11],[11],[12],[11],[6,12],[2000,11,21712],[],[],[11],[11,79],[12],[11],[12,21776],[11],[],[]]
-  | 62 => [[2],[2],[2],[2],[2],[2],[],[10],[10],[10,11],[10,12],[11,4],[31,4],[31,11],[11,12],[4],[11],[11],[31],[11,4],[11]]
-  | 63 => [[2],[2],[2],[2],[2],[2],[4],[4,22],[4],[15,17],[17],[],[4],[4],[4,17],[4],[4,15],[4,17],[4],[4],[15]]
-  | _ => []
-noncomputable def s29_h8_3 : Nat → List (List Nat)
-  | 0 => [[2],[2],[2],[2],[2],[2],[4],[4],[4,22],[15,21],[12],[4],[4],[4],[4],[],[4],[4,12],[4,15],[4,12],[12]]
-  | 1 => [[],[2,7,11,10,21841],[7,10],[],[],[11],[11],[2,21],[],[10],[],[],[],[],[10],[10],[],[10,11,12],[],[],[10],[],[],[],[],[10],[],[]]
-  | 2 => [[2],[2],[],[2],[2],[2],[4],[4,22],[4],[17],[16],[],[4],[4],[4,16],[4],[4,15],[4,16,21904],[4],[4],[16]]
-  | 3 => [[2],[2],[2],[],[2],[2],[4],[4],[4,22],[31,21],[12],[4],[4],[4],[4],[],[4],[4,12],[4,15],[4,12],[12]]
-  | 4 => [[4,18,21968],[4,22],[4],[4],[4,11,63],[4,18],[],[],[11,18,4,22033],[11,15,9],[11,18],[4,22],[22],[22],[18],[4],[11],[11,18],[31],[18],[18]]
-  | 5 => [[4],[4],[4],[4],[4],[4],[4,22],[],[4],[22,26],[22],[],[4],[4],[4],[4],[4,15,84],[4,70],[4],[4],[31]]
-  | 6 => [[4,22,22096],[4,22],[4],[4],[4,31,63],[4,12],[],[22,4],[],[22,9],[22],[22],[4,22],[22],[22],[4],[31],[22],[31],[12,22],[22]]
-  | 7 => [[4],[4],[4],[4],[4],[4],[4],[4,22],[],[22,26],[12],[4],[4],[4],[4],[],[4,46],[4],[4,15,84],[4,12],[12]]
-  | 8 => [[4],[4],[4],[4],[4],[4],[4,18],[4],[4],[31],[18],[],[],[4,15],[4,18],[4],[4],[4],[4],[4],[18]]
-  | 9 => [[4],[4],[4],[4],[4],[4],[4],[4],[4,22],[19],[12],[4],[],[4],[4,12],[],[4,19],[4,12],[4,15,84],[4,12,22160],[12]]
-  | 10 => [[2],[2],[2],[2],[2],[2],[],[11,4],[31,4],[15,11],[11,12],[11,4],[31,4],[15,11],[11,12],[4],[11],[11],[15,4],[11,4],[11]]
-  | 11 => [[2],[2],[2],[2],[2],[11,4],[31,4],[15,11],[11,12],[4],[11],[11],[15,4],[11,4],[11]]
-  | 12 => [[],[4,2003],[],[2,4,31,36],[4,36],[4,5],[4,9],[],[4],[2,4],[4],[],[],[],[3,26],[4],[],[],[4],[4],[],[],[],[4],[11],[],[11],[11]]
-  | 13 => [[2],[2],[2],[2],[2],[2],[],[11,4],[49,4],[89,22225,6],[6,12],[11,4],[49,4],[2000,15,6],[6,12],[4],[11],[6,4],[49,4],[6,4],[6]]
-  | 14 => [[2],[2],[2],[2],[2],[11,4],[49,4],[22289,6],[6,12],[4],[11],[6,4],[49,4],[6,4],[6]]
-  | 15 => [[],[2,0,6,89,22353],[0,6,89,22225],[],[6,7],[6,5],[],[2,21],[],[],[],[],[],[],[11],[49,4],[],[6,23],[],[],[6],[],[],[],[],[],[],[]]
-  | 16 => [[],[2,21,3,22417],[3],[],[10],[],[],[2,21,3,22480],[],[],[],[],[],[],[3],[3,4],[],[3,12],[3],[],[3],[],[],[3],[3],[],[],[]]
-  | 17 => [[],[2,11,22544],[3],[],[10],[],[],[2,12,3,22608],[],[],[],[],[],[],[3],[3,4],[3,11],[],[],[],[],[3],[],[],[3],[],[],[]]
-  | 18 => [[],[4,2003],[],[2,4,31,36],[4,11,36],[4,5],[4,9],[],[4],[2,4],[4],[],[],[],[3,26],[31,4],[],[],[4],[4],[],[],[],[4],[11],[11],[11],[11]]
-  | 19 => [[],[4,11,21264],[],[4,11,22673,21905],[4,11],[4,6,11],[4,21],[4,21],[4,21],[4,11],[4,11],[11],[31,2003],[11],[11],[11],[11],[11],[11],[11],[11]]
-  | 20 => [[],[3,24],[],[],[4,41],[4,2003],[4,12],[],[1,4],[4],[],[],[],[3,2],[],[4],[],[],[4],[4],[31,11],[11,12],[],[],[],[],[],[]]
-  | 21 => [[3,24],[4,24],[4,41],[4],[4,2003],[4,12],[3,24],[3],[3,4,24],[3,24],[3,12],[20,3],[31,4,41],[31,2003,5],[49,12],[4],[20,3],[20,3],[31],[12],[31,12]]
-  | 22 => [[],[0,24],[],[],[4,41],[4,25],[4,12],[],[],[4],[],[2003],[],[3,2],[],[4],[],[],[4],[4],[31,11],[11,12],[],[],[],[],[],[]]
-  | 23 => [[],[3,24],[],[],[11,10,21841],[11],[11],[],[1,21],[21],[],[],[],[3,2],[],[],[11],[],[11],[31,4],[11],[11],[],[],[],[],[],[]]
-  | 24 => [[4,78],[4,78],[4],[4],[4,11,22416],[4,63],[25,78],[11,4,78],[25,4],[25],[11,63],[11,4],[31,4],[31,11],[11,63],[4],[11],[11],[31],[11,4],[11]]
-  | 25 => [[],[0,24],[],[],[21,7,21969],[15,21],[21,15],[3],[],[21,3,22480],[10],[],[],[3,2],[],[],[21],[],[11,1],[31,4],[21],[11,12],[],[],[],[],[],[]]
-  | 26 => [[],[3,12,24],[],[11,12,22032],[11,12,9],[11,12],[3,12],[3,12],[12],[12],[12],[3],[3,10],[3,11],[3,12],[10],[11],[11,12],[12],[12],[12]]
-  | 27 => [[],[7,2003],[],[2,11,31,22737],[11,7,90],[11],[6,9],[],[21],[2,21],[21],[],[],[],[3,26],[26],[],[],[11],[11],[],[],[],[4,11],[11],[],[11],[]]
-  | 28 => [[3,24],[11,0],[11,22544],[12],[11],[11],[3,11,2],[3],[3,10],[3,11],[3,11,24],[11],[11,4],[11],[11],[10],[11],[11],[11],[11],[11]]
-  | 29 => [[],[0,24],[],[],[11,7,22097],[11],[6,11],[],[],[12,3,22608],[],[],[],[3,2],[],[],[],[12],[11],[12],[11],[11],[],[],[],[],[],[]]
-  | 30 => [[],[4,2003],[],[4,36],[],[4,11],[4,11],[],[4],[4],[1,4],[],[],[],[4],[3,26],[],[],[4],[4],[],[],[4],[],[11],[4],[11],[11]]
-  | 31 => [[],[4,17],[],[4,6],[],[6],[4],[6,2001],[],[3,2001],[],[],[17],[],[],[6,4],[6],[],[9,1],[12],[6],[],[31,4],[6],[1,17],[],[6],[6]]
-  | 32 => [[4,2027],[4],[4,17],[4],[4,6,17],[4,12],[11,4],[2001,0,21648],[31,4],[15,6],[6,12,17],[11,4],[4,12],[11],[6,4],[31,4],[15,6],[6,12,17],[15,4],[6,31,4],[6,17]]
-  | 33 => [[],[4,2003],[],[4,36],[],[4,8],[4,12],[2003],[4],[4,21],[],[],[],[],[4],[3,26],[],[],[4],[4],[],[],[4,21],[],[],[4],[11,12],[12]]
-  | 34 => [[],[7,26,21584],[],[26,7,90],[2,26,21649],[15,25],[26,15],[26],[26],[],[2,26],[],[],[],[],[],[31],[],[92],[11,26],[],[],[11,4],[],[],[4,11],[11,12],[]]
-  | 35 => [[4,12],[4,12],[4],[4,11,12],[4,11],[4,11],[11],[12],[11,12],[11],[11],[4,11],[11],[11],[11],[11,2],[11],[11],[11],[11],[11]]
-  | 36 => [[],[11,21776],[],[11,12,22801],[11],[11],[12],[11,12],[12],[11],[11],[11],[12],[11],[11],[11],[11],[11],[11],[11],[11]]
-  | 37 => [[4,2022],[4,5],[],[4],[4,5],[4,17],[11,79,22865],[28,25],[31,4],[5],[11,17],[],[11,4],[5],[11],[4],[5],[11,28,22928],[5],[11,4],[5]]
-  | 38 => [[4,2009,12048],[4],[],[4],[4,5],[4,15],[11,4],[37,2002,13584],[31,4],[5],[11,15],[5],[4],[5],[11],[31,4],[5],[11,15],[5],[11,4],[5]]
-  | 39 => [[4,11984],[4],[4,6],[4],[4],[],[11],[6],[31,4],[6],[6,3],[6],[4,28],[6],[6,11,22928],[6],[6],[6],[6],[6,31,22992],[]]
-  | 40 => [[2],[2],[],[2],[2],[],[],[],[],[],[21],[7,21,55],[12],[11,4],[31,4],[15,5],[55,21],[6,9],[],[],[2012],[],[21],[31,21,23056],[],[],[12],[23]]
-  | 41 => [[2],[2],[],[2],[2],[2],[4],[4,25],[4],[5],[11,12],[],[4],[4,5],[4],[4],[4,5],[4,6,23120],[4,5],[4],[5]]
-  | 42 => [[],[4,2012],[2,4,20,28],[4,28],[],[4,5],[4,9],[],[2,4],[4],[4],[],[],[7,26],[20],[],[],[],[],[4],[4],[20,12],[],[],[20],[21],[],[]]
-  | 43 => [[],[4,21,23056],[4,11,21,31,23121],[],[4,21],[4,6,12,9],[4,21],[4],[21],[4,21],[4,12],[31],[31],[21],[23],[31],[21],[23],[21],[23],[21]]
-  | 44 => [[4,2026],[4,16],[],[4],[4,11],[4,12],[11,79,23185],[29,22],[39],[17],[11,12,16],[],[11,4],[11],[11],[4,12],[17],[11,29],[17],[11,4],[11,16]]
-  | 45 => [[4,12112],[4],[4,16],[4],[4,6],[],[11,4],[6,2001,23248],[39],[17],[16,3],[6,4],[4,12],[11],[11,4],[6,4],[6,9],[],[17],[12,31,4],[16,17]]
-  | 46 => [[4,12176,12240],[4],[],[4],[4,6],[4,12],[11,4],[40,2001,13648],[39],[17],[6,12,16],[11,4],[4,12],[11],[6,4],[39],[17],[6,29],[17],[6,4],[6,16]]
-  | 47 => [[25],[],[11],[2012,60],[4,11,22481],[],[11],[25],[25],[],[11],[0,11],[],[11],[31,4],[2023,11,84],[0,11],[6,9],[],[],[11,79],[],[],[23312,11,23376],[],[],[11],[11]]
-  | 48 => [[25],[11,25],[25],[11],[11,0],[11],[11],[2012,60],[11,23441],[11,0],[11],[11],[11],[11],[11],[11],[11],[11],[],[11],[11]]
-  | 49 => [[3],[3,12],[],[10],[12,17],[12],[3],[3],[3],[3],[3],[],[3],[3],[3],[3,10],[3,15],[3,16,23504],[10],[10],[16]]
-  | 50 => [[4,23312],[],[],[4,36],[31,36],[],[],[],[],[0,11,31,23569],[11,4,36],[11],[6,9],[25],[0,25],[25],[],[],[11],[11],[],[],[],[7,11],[11],[11],[11],[11]]
-  | 51 => [[11,23376],[25],[11],[31,2003],[11],[11],[],[],[11,23633,23697],[11],[11],[11,25],[25],[11],[11],[11],[11],[11],[11],[11],[11]]
-  | 52 => [[3,2020],[11,21,3],[5],[21,10],[5],[11,17],[3,92],[3,92],[3,10],[3,5],[3,17],[5],[10,92],[5],[11],[31,10],[5],[11,17],[5],[11,10],[5]]
-  | 53 => [[3,12304],[11],[6],[23,10],[6],[6,4],[3],[3,6],[3,10],[3],[],[6],[10,56],[6],[6,11],[6],[6],[6],[6],[6,31],[]]
-  | 54 => [[25],[],[2003,31],[31,56],[4,25,22609],[],[56],[25],[],[25],[25],[0,25],[],[11,4],[31,2],[2040,15,84,5],[0,25],[6,9],[],[],[2033,3],[],[],[31,25,23760],[],[],[12],[49,12]]
-  | 55 => [[25],[25],[25],[25],[25],[25],[2003,31],[31,56],[25,23825],[25,0],[56],[31],[25],[25],[56],[25],[25],[31,56],[],[25],[25]]
-  | 56 => [[4,2033],[],[3,31],[31],[],[],[],[],[0,11,25,20,23888],[11,4],[],[25],[6,9],[0,25],[20],[20],[],[],[],[20],[3,25],[20,12],[],[],[20],[],[],[]]
-  | 57 => [[25,23760],[25],[31],[31],[25],[49],[],[25,31],[25,5],[25],[25,9],[25],[25],[25],[25],[31],[25],[31],[25],[31],[25]]
-  | 58 => [[3,12368],[11,3],[6,16],[12],[12,6],[12,4,16],[3],[3,95],[3,10],[3,6],[],[6,9,3],[10,12],[11],[11,3],[6,10],[6,9],[],[17],[12,31,4],[16,17]]
-  | 59 => [[3,12432],[12,3],[12,16],[12],[12,17],[12,16],[3,95],[3,95],[3,10],[3,17],[3,12],[16],[10,12],[17],[16,95],[49,10],[17],[16,95],[17],[12],[16]]
-  | 60 => [[25,26],[11,61,22865],[26,1,13584],[26,20],[26,11],[11,18],[11,25,26],[],[25,20],[25],[11,18],[11,69],[11,20],[11],[11],[2003,31,4],[69],[11,18],[69],[11,18],[11]]
-  | 61 => [[2001],[],[4],[],[],[],[4,16],[],[6,2001],[3,2001],[],[],[6,16],[6,4],[11],[12],[],[6,4],[],[6,4],[6],[],[31,4],[6],[16],[],[6,4],[6]]
-  | 62 => [[],[],[6,2001],[4,2001],[],[],[6,2001],[],[3],[],[],[],[3,95],[6,3],[11],[49],[],[6,3],[],[6,10],[6],[],[31,4],[6],[6,95],[],[6,10],[6]]
-  | 63 => [[3,26],[11,3],[26,2,13648],[26,10],[26,6],[6,54,23248],[3],[],[3,10],[3,6],[3,26],[11,3],[10],[11],[6,95],[49,10],[2001,15,5],[6,95],[49,6],[6,10],[6,23952]]
-  | _ => []
-noncomputable def s29_h8_4 : Nat → List (List Nat)
-  | 0 => [[4,13712],[4,11,36],[4],[4,31],[4,11],[4,11],[11,36],[11],[31],[11],[11],[],[11,5],[11],[11],[11,31,1],[11],[11],[11],[11],[11]]
-  | 1 => [[12,13776],[11],[6,16],[12],[6],[6,4],[11],[6,23952],[31,12],[6],[6,3],[6],[11,12],[6],[6,11,24016],[6],[6],[],[6,33],[6,31,24080],[]]
-  | 2 => [[4,13840,13904],[4],[4],[],[4],[4,6],[11,4],[6,2001,24144],[2001,3,14160],[39],[2001],[6,4],[11,4],[4,29],[11],[],[6,4],[6,17],[39],[2001,31,6],[39]]
-  | 3 => [[3,24208,24272],[3],[3],[6],[10],[6],[],[3,1],[],[3,4,27],[3,6,24336],[3],[3],[3],[3],[3],[3],[3],[6],[6],[6]]
-  | 4 => [[3,13968],[11,3],[6,2001,24144],[2002,4,2001,14160],[49,10],[2001,6],[3],[3],[],[3,10],[3,6],[6,95],[11,3],[10,95],[11],[],[6,10],[6,24400],[49,10],[2001,31,6],[49,6]]
-  | 5 => [[2003,14224],[11,24464],[11],[31],[11],[11],[11,24529],[11],[31],[11],[11],[],[],[11],[11],[11,31,24592],[11],[11],[11],[11],[11]]
-  | 6 => [[23,14288],[11],[6,17],[23,33],[6],[6,4],[11],[6,24400],[31,33],[6],[6,3],[6],[11,32],[6,11],[6,11,24016],[6],[6,24593],[],[6,33],[6,31,24656],[]]
-  | 7 => [[12,2036],[11,2,5],[],[12],[5],[11,12],[11,79,24721],[32,22],[31,12],[5],[11,12,16],[],[11,12],[5],[11],[31,33],[5],[11,32,24016],[5,33],[11,31,12],[5]]
-  | 8 => [[12,14416],[11,12,5],[5],[12],[5],[11,12,16],[11,31,32],[2001,0,24784],[31,12],[5],[11,12,16],[5],[11,12],[5],[11,32],[31,12],[5],[11,32],[5,33],[11,31,12],[5]]
-  | 9 => [[12,2037],[11,12],[],[12],[5],[11,12],[11,31],[31,22],[31],[5],[11,12],[],[11,12],[5],[11,31],[31],[5],[11,31,24080],[5],[11,12],[5]]
-  | 10 => [[2],[2],[2],[2],[2],[2],[],[10],[10],[10,21],[10,12],[41],[31,4],[31,21],[49,12],[4],[31],[41],[31,24848],[12],[23]]
-  | 11 => [[2],[2],[],[2],[2],[2],[],[],[],[],[21],[7,21],[12],[11,4],[31],[21],[31,21],[6,9],[],[],[31],[],[21],[31,23056],[],[],[12],[23]]
-  | 12 => [[2],[2],[],[2],[],[2],[2],[],[],[],[21],[12],[7,12],[18,4],[12],[15,9],[12],[49,12],[],[],[],[49],[23],[],[12],[12],[23],[]]
-  | 13 => [[],[4,41],[2,4,20,41],[4,41],[],[4,11],[4,18],[],[2,4],[],[4],[],[],[4],[4],[],[],[],[],[4],[20,21],[20,12],[],[],[],[31],[],[]]
-  | 14 => [[],[21],[],[21,31,24848],[21,31,23056],[21],[21,23],[4],[4,21],[],[21],[],[],[],[],[31],[21],[12],[31],[31],[21],[23],[],[31],[],[],[],[12]]
-  | 15 => [[2],[2],[2],[],[2],[2],[],[7,4],[7,41],[7,21],[7,12],[41],[41],[2033],[2009],[4],[41],[41],[41,24912],[12],[23]]
-  | 16 => [[2],[2],[],[2],[],[2],[],[],[],[],[21],[12],[7,12,55],[11,4],[12],[15,6],[6,9],[55,12],[],[],[],[2043],[23],[],[12],[12],[23],[]]
-  | 17 => [[21],[21],[],[21],[21],[2,21],[],[],[55,26],[31,26],[7,21,55],[],[23],[11,3],[31,0],[26,15,84],[2,21],[6,9],[],[],[2012],[],[21],[31,21,24976],[],[],[],[23]]
-  | 18 => [[21],[21],[21],[21],[21],[21],[2012],[31,26],[21,25041],[21,2],[23],[31],[21],[21],[23],[21],[21],[23],[],[21],[21]]
-  | 19 => [[12],[12],[],[12],[],[12],[2,12],[],[55,26],[12],[23],[7,12,55],[],[11,3],[12],[15,6],[26,6,25105],[2,12],[],[],[2043],[2020,4],[23],[],[12,25168],[12],[23],[]]
-  | 20 => [[12],[12],[12],[12],[12],[12],[2043],[12],[23],[12,25233],[12,2],[12],[23],[12,25296],[12],[12,23],[12],[12],[12],[12],[]]
-  | 21 => [[4],[2,41],[4,41],[],[41],[],[],[7,2],[],[26],[],[2012],[2043],[],[],[31,41],[31,21],[49,12],[26,4,41],[31,4],[31,11],[11,18],[],[],[],[2012],[],[]]
-  | 22 => [[4,41],[4,31,0],[4],[4,41],[4,31],[4,12],[7,31,2],[7,4],[7,41],[7,31],[7,12],[31],[],[31],[31,9],[4,31],[31],[31],[31],[12,31],[31]]
-  | 23 => [[4],[2,57],[4,45],[],[],[],[2027],[11,2],[],[26,4,25040],[4],[],[],[],[],[11,4,25361],[11],[6,11],[4],[49,4],[11],[11],[],[11],[11],[],[],[]]
-  | 24 => [[21],[21],[],[21],[],[2,21],[],[],[],[],[21],[],[23],[11,26],[31,25],[21],[],[6,9],[],[],[2012],[],[21],[31,21,25424],[],[],[],[23]]
-  | 25 => [[4],[2,57],[4,2009],[],[],[],[2009],[22,2,49],[],[4],[26,4,25232],[],[],[],[11,4],[],[49,6],[6,12],[49],[4],[31,56],[49],[],[],[49],[49],[],[]]
-  | 26 => [[4,2009],[4,31,0],[4],[4],[4,31],[4,12],[31,2],[31],[31,25104],[31],[49],[31],[],[31],[31,0],[4],[31],[31],[31],[12],[31]]
-  | 27 => [[12],[12],[],[12],[],[],[2,12],[],[],[],[23],[12],[],[18,26],[12],[15,9],[12],[],[],[],[],[2020],[23],[],[12,25488],[12],[23],[]]
-  | 28 => [[4],[4,34],[2,2009],[],[41],[],[],[],[7,26,31,25552],[],[],[21],[23],[31,26,25616],[11,1],[31],[31],[6,9],[],[31],[],[31,12],[],[],[56],[31,25680],[],[]]
-  | 29 => [[4],[4,38],[2,2043],[],[41],[],[4],[],[7,26,49,25744],[],[],[23],[2043,25296],[49,26,25808],[11,1],[31,4],[15,6],[49],[],[31,4],[31,21],[],[12],[56],[],[49],[31],[56]]
-  | 30 => [[4],[4,41],[],[2,25872],[21,41],[],[],[],[],[7,26,31,25936],[31,41],[21],[12],[11,4],[31,26,71],[31,41],[15,5],[6,9],[31],[31],[31],[],[],[],[31,12],[21],[31,23],[12]]
-  | 31 => [[21,2020],[21,2020],[21,31],[21,26000,26064],[21],[21,23],[],[65,31],[31,2012,26128],[31,21],[49,23],[2012,27],[31,2012,71],[31,21],[49,23],[31],[31,25680],[49],[],[31,23],[23,26192]]
-  | 32 => [[4],[4,12],[],[2,12],[12],[],[],[],[],[7,12],[31],[23],[12],[11,4],[31,12],[31],[15,6],[6,9],[31],[12],[],[31],[],[31],[],[31],[],[12]]
-  | 33 => [[12],[12,23],[],[23],[2,23],[],[],[],[],[],[7,23],[21],[12],[11,31],[31],[31,23],[15,5],[6,9],[],[31],[],[],[31],[23],[],[],[],[21]]
-  | 34 => [[12],[12],[],[12],[12],[12],[2,12],[],[],[],[21],[12],[7,12],[11,31],[12],[15,5],[6,12],[2009,12,26256],[],[],[56],[2036,12,26320],[12,21,26192],[12],[12,26384],[21],[],[]]
-  | 35 => [[2],[2],[2],[2],[2],[2],[4],[4,11],[4],[11],[6,11],[],[4],[4,11],[4],[4],[4,11],[4,6,23120],[4,11],[4],[6]]
-  | 36 => [[2],[2],[2],[2],[2],[2],[4],[4],[4,25],[56],[6,12],[4],[4],[4],[4],[],[4,49],[4],[4,49],[4,6],[6]]
-  | 37 => [[],[4,21,24848],[],[4,21,31,23121],[4,21],[4,21,23],[4,21],[4],[4,21],[4,21],[4,12],[27],[31],[21],[23],[27],[21,27],[23,27],[],[23],[21]]
-  | 38 => [[2],[2],[2],[],[2],[2],[4],[4],[4,25],[8],[12],[4],[4],[4],[4],[],[4,8],[4],[4,8],[4,6],[8]]
-  | 39 => [[4,11,26448],[4,25],[4],[4],[4,11],[4,11,63],[],[],[11,4,26512],[11],[11],[4,25],[25],[11],[11],[4],[11],[11],[11],[11],[11]]
-  | 40 => [[4],[4],[4],[4],[4],[4],[4,25],[],[4],[25],[11,26],[],[4],[4],[4],[4],[4,69],[4,6,26576],[4,49],[4],[11]]
-  | 41 => [[4,25,26640],[4,25],[4],[4],[4,25],[4,12,63],[],[25,4],[],[25],[25,9],[25],[4,25],[25],[25],[4],[25],[49],[25],[12],[25]]
-  | 42 => [[4],[4],[4],[4],[4],[4],[4],[4,25],[],[25],[12],[4],[4],[4],[4],[],[4,71],[4],[4,71],[4,6,26704],[12]]
-  | 43 => [[4],[4],[4],[4],[4],[4],[4,11],[4],[4],[11],[11],[],[],[4,11],[4,6],[4],[4],[4],[4,11],[4],[11]]
-  | 44 => [[4],[4],[4],[4],[4],[4],[4],[4],[4,25],[13],[11,12],[4],[],[4],[4,12,26768],[],[4,13],[4,11],[4,13,26832],[4,6,26896],[11]]
-  | 45 => [[4,14480],[4,26960,27024],[4],[4],[4,6],[6,27088],[11,4],[49,4],[9],[],[6,4],[6],[4,26768],[9],[9]]
-  | 46 => [[2],[2],[2],[2],[2],[2],[],[11,4],[31,4],[31,6],[6,12],[11,4],[31,4],[31,6],[6,12],[4],[11],[6,27152,4],[31,27153],[6,4],[6]]
-  | 47 => [[2],[2],[2],[2],[2],[11,4],[31,4],[31,6],[6,12],[4],[11],[6,27216,4],[31,27217],[6,4],[6]]
-  | 48 => [[],[4,27152,27216],[4,1],[4],[],[4,6,9],[4],[4],[4],[4],[4],[6],[4],[4],[6],[],[4],[6],[4],[4,6],[4,6]]
-  | 49 => [[],[2,21,7,27281],[7],[10],[],[],[],[2,21,7,27344],[],[],[],[],[],[],[7,4],[7],[],[7,12],[],[],[7],[],[],[],[],[7,21,31],[],[]]
-  | 50 => [[],[2,12,7,27409],[7],[10],[],[],[],[2,12],[],[],[],[],[],[],[7,4],[7],[7,21],[],[],[],[],[7],[],[],[],[23],[7],[]]
-  | 51 => [[],[4,21,24912],[4,21,27],[4,21],[4,21],[4,12],[4,21],[4],[4,21],[4,21],[4,12],[27],[31],[21,31],[23],[27],[21,27],[23],[],[23],[21]]
-  | 52 => [[],[4,2043],[2,4,20,29],[4,29],[],[4,9],[4,9],[],[2,4],[4],[4],[],[4],[7,26],[20],[],[],[12],[],[4],[20,21],[4],[4],[20],[],[23],[],[12]]
-  | 53 => [[],[4,41],[],[4,41],[],[4,31],[4,49],[],[2,4],[],[4],[],[],[4],[4],[],[],[],[4],[4],[31],[49],[],[],[],[31],[],[]]
-  | 54 => [[4,41],[4,41],[4],[4,41],[4,2012],[4,2043],[7,41],[7,4,41],[7],[7,55],[7,55],[20,4,41],[31,4,41],[31,2012,5],[49,2043,9],[4],[20,4],[20,4],[31,27472],[31,4],[31,2066]]
-  | 55 => [[],[0,41],[],[4,41],[],[4,11],[4,18],[4],[],[],[4],[2012],[2043],[4],[4],[],[],[],[4],[4],[31,21],[49,12],[],[],[],[27536],[],[]]
-  | 56 => [[],[4,31,65,27472],[65],[27],[31,11],[],[11],[4,27536],[],[],[27600],[],[],[],[],[31,65,27664],[31],[49],[27],[],[],[],[],[20],[],[],[],[49]]
-  | 57 => [[],[0,41],[],[4,41],[],[4,25],[4,12],[4],[],[],[4],[31],[],[4],[],[4],[],[],[4],[4],[31],[12],[4],[],[],[31],[12],[]]
-  | 58 => [[4,57],[4,11,0],[4],[4],[4,11],[4,11,27280],[11,2],[11,57],[22,4],[11],[11],[11],[11,4],[11],[11],[4],[11],[11],[11],[11],[11]]
-  | 59 => [[],[0,55],[],[21,3,26449],[],[15,21],[21,15],[7],[],[10],[21,7,27344],[],[],[7,2],[],[],[21],[],[20,4],[31],[21],[23],[],[],[],[21],[],[]]
-  | 60 => [[],[7,12,55],[12,3,26513],[],[12,9],[12],[7,12],[12],[7,12],[12],[12],[7,10],[7],[7,23],[7,12],[10],[23],[12],[12,23],[12],[12]]
-  | 61 => [[],[3,2012],[2,11,21,20,27728],[11,21,3,92],[],[21],[6,9],[],[2,21],[20],[20],[],[],[4,26],[26],[],[],[],[],[20],[4,21],[20,12],[20],[],[20],[21],[],[]]
-  | 62 => [[],[21,24976],[21,31,26577],[21,5],[21],[21],[21],[21],[21],[21],[21],[31],[31],[21],[23],[31],[21],[23],[21],[23],[21]]
-  | 63 => [[4,57],[4,49,0],[4],[4],[4,56],[4,12,27408],[22,49,2],[22,4],[22,4,57],[22,56],[22],[49],[49],[49,5],[49],[4],[49],[49],[49],[12],[49]]
-  | _ => []
-noncomputable def s29_h8_5 : Nat → List (List Nat)
-  | 0 => [[],[0,55],[],[11,12,3,26641],[],[12,6],[6,12],[7],[],[10],[12],[],[],[7,2],[],[],[],[12],[20,4],[12],[23],[12],[],[],[],[23],[],[]]
-  | 1 => [[],[3,12,2043,25296],[6,12,49,27792],[11,12,3,95],[],[12,6],[4,12],[],[12],[],[12],[],[4],[7],[],[],[],[],[],[],[23],[],[12],[23],[],[23],[12,31],[12]]
-  | 2 => [[],[3,2020],[2,11,12,20,27856],[11,12,3,95],[],[12,9],[11,9],[],[2,12],[12],[12],[],[],[4,26],[26],[],[],[],[],[12],[20,21],[4,12],[12],[20],[],[23],[],[12]]
-  | 3 => [[],[12,25168],[12,31,26705],[12,9],[12],[12],[12],[12],[12],[12],[12],[31],[12],[23],[12],[12],[23],[12,31],[12,23],[12],[12]]
-  | 4 => [[4,14608],[4],[4,31,5],[4,36],[4,21],[4,23],[20,4],[31,25616],[31],[31],[49,23],[20,4,31,1],[4],[20,4],[20,56,4],[31],[31],[31,9],[31],[31],[23]]
-  | 5 => [[],[4,2009],[4,28],[],[],[4,5],[4,15],[2009],[4],[],[4],[],[],[],[7,26],[],[],[],[4],[],[],[],[4],[4],[23],[21],[],[]]
-  | 6 => [[],[3,26,25552],[11,26,3,92],[2,26,25616],[],[15,11],[11,15],[26],[],[2,26],[26],[],[],[],[],[],[],[],[20,4],[],[],[],[26,31],[4,21],[49,12],[31],[],[]]
-  | 7 => [[],[4,31,25680],[4,31],[4,27],[4,31],[4,11,23],[4,2042],[4,31],[4],[4,31],[4,23],[20,31],[20,4],[31],[49],[],[20,27],[20,23],[20,4,27],[20,49],[31]]
-  | 8 => [[4,14672],[4],[4,39],[4,39],[4,23],[4,12],[20,4],[49,25808],[31,4],[31,23],[49,27792],[20,4,39],[4,12],[20,56],[20,4],[31,4],[31,23],[39],[31,49],[12],[23,56]]
-  | 9 => [[],[4,2043],[4,29],[],[],[4,6],[4,12],[2043],[4],[],[4],[],[4],[],[7,26],[],[],[12],[4],[4],[],[],[4],[23],[4],[23],[],[12]]
-  | 10 => [[],[3,26,25744],[11,26,3,95],[2,26,25808],[],[26,6],[6,18],[26],[],[2,26],[26],[],[],[20],[],[],[],[],[12,4],[],[],[],[26,31],[31,21],[4,12],[49],[],[56]]
-  | 11 => [[],[4,25872],[4,36],[],[],[4,8],[4,12],[14736],[4],[4],[],[4],[12],[],[31,4],[7,26],[],[],[4],[4],[],[],[4,21],[21],[12],[4],[12],[12]]
-  | 12 => [[],[7,26,25936],[26,10,92],[],[2,26,71],[15,25],[26,15],[26],[],[26],[2,26],[],[],[],[26],[],[31],[],[31],[20,4],[],[],[21,26],[31],[],[4,21],[49],[]]
-  | 13 => [[],[26000],[21,31,26961],[4,21,8],[],[],[21],[14800],[21],[4],[],[21],[23],[],[31,2045],[65,2034],[],[],[31],[31],[31],[],[],[],[23],[14,21],[23],[12]]
-  | 14 => [[],[4,21,26064],[4,21,36,27025],[],[4,21],[4,12],[4,21,14864],[4,21],[],[4,21],[4,12,23],[27600,4],[2065,2045],[21],[23],[2063],[21],[23],[21],[23],[21]]
-  | 15 => [[],[31,2012,26128],[31,27089],[31,71],[4,31,71],[],[31],[2045],[],[2045],[4,2034],[],[],[],[31],[],[31],[],[31],[31],[31],[],[],[],[],[14,21],[49],[49]]
-  | 16 => [[],[12,26192],[12,33,26769],[12,5],[12],[12],[12],[12],[12],[12],[12],[49],[31,49],[12],[12],[31],[12,49],[12,49,27920],[12,31],[],[]]
-  | 17 => [[],[12,2036],[2,11,12,20,27984],[12,20,32],[],[12,5],[6,9],[],[2,12],[12],[12],[],[],[7,26],[20,31],[],[],[12],[],[12],[4,21],[4,12],[12],[20,21],[12],[12,21,49],[12],[]]
-  | 18 => [[],[12,26320],[12,28048,28113],[],[12,5],[12],[12],[12],[12],[12],[12],[20,2036],[12],[21],[12],[12],[20,21],[12],[12,21,27920],[12],[12]]
-  | 19 => [[],[12,26384],[12,31,26897],[12,5],[12,5],[12],[12],[12],[12],[12],[12],[31],[12],[21],[12],[12],[21],[12,31],[12,14],[12],[12]]
-  | 20 => [[4,12],[4],[4,12],[],[4,12],[4,12],[39],[12],[12,22],[31,23],[12],[12],[4,12],[31],[12],[],[12],[12],[12,15],[12],[12]]
-  | 21 => [[4,12],[4],[4],[],[4,6],[4,12],[11,4],[12],[12,0],[31,6],[6,12],[4,12],[11,4],[11],[6,4],[12],[12],[6,4],[12,15],[6,12],[6,12]]
-  | 22 => [[22],[],[11,18],[2043,52],[63],[4,11,27345],[],[22],[22],[],[],[18],[0,18],[11,2],[49,4],[15,6],[2053,28176],[0,18],[],[],[],[11,18,79],[],[],[2068],[18],[63],[]]
-  | 23 => [[22],[11,18,22],[22],[22],[11,18],[18,0],[11,18],[2043,52],[63],[11,28240,18],[18,0],[11,18],[11],[11],[11,18],[63],[11,18],[18],[11,18],[18],[]]
-  | 24 => [[7],[10],[7,12],[],[12],[12],[7],[7],[7],[7],[7],[7],[7,10],[10],[10],[],[7],[7],[7,15,84],[7,12],[12]]
-  | 25 => [[4,2068],[],[],[4,11],[39],[],[],[],[],[0,18,12],[18,4,12],[15,9],[18],[22],[0,22],[22],[],[],[11,1],[18],[],[],[],[31],[7,18],[31],[],[18]]
-  | 26 => [[4,2021],[4,29],[4,29],[4],[4,63],[4,18],[18,22,4],[22,70],[22,4],[22,63],[22,70],[18,4],[4],[18,4],[18],[39],[100],[29],[39],[39],[49,18,70]]
-  | 27 => [[],[],[49],[],[56],[4],[],[12],[],[12],[],[12],[0,12],[11,4],[12],[15,6],[2009,28305],[0,12],[],[],[],[2040],[],[],[12,28368],[12],[31,12],[]]
-  | 28 => [[4,2040],[],[3,39],[39],[],[],[4],[],[0,11,22,20,28432],[11,22,4,29],[],[15,9],[11,22,9],[0,22],[20],[20],[],[22],[],[20],[20,25],[3,12],[12],[20],[],[],[],[22]]
-  | 29 => [[12,22,28368],[12,22],[12,31],[12],[12,31],[12],[],[22,31],[22,9],[22],[22],[22],[22],[22],[22],[31],[31],[22],[31],[12],[22]]
-  | 30 => [[7,12],[12],[12],[12],[12],[12],[7,10],[7,12],[7,12],[7,23],[7,12],[10,12],[12,11],[66,10],[12,101],[12],[12],[12],[12,15],[12],[12]]
-  | 31 => [[22,26],[11,59,23185],[26,1,13648],[26,20],[26,11],[11,18],[11,22,26],[],[22,20],[22,11],[11,18],[11,70],[11,20],[11],[11],[2000,31,4],[100],[11,18],[100],[11,18],[11,70]]
-  | 32 => [[4,12],[4,12],[4,12],[4,12],[4,11],[4,12],[11,20],[12],[12,22],[19],[11,12],[11,4],[],[11],[11,1],[],[12,19],[11,4],[12,15,28496],[11,12],[11,12]]
-  | 33 => [[12],[12],[12],[12],[12],[12],[22,26],[12,22],[],[22,26],[12],[12],[12,11],[31],[12],[12,9],[12,102],[12],[12,15],[12],[12]]
-  | 34 => [[4,12],[4,12],[4,12],[4,12],[4,12],[4,12],[18,4],[12],[12,22],[19],[12],[12,11],[],[18,4],[12],[],[12,19],[12],[12,15,28561],[12],[12]]
-  | 35 => [[12],[12],[12],[],[8],[12],[20],[12],[12,22],[8],[12],[12],[12,11],[8],[12],[],[8,12],[12],[8,12,28497],[12,28560],[8]]
-  | 36 => [[12],[12],[12],[],[8],[12],[33],[12],[12,22],[8],[12],[12],[12,11],[8],[12,33],[],[8],[12],[8],[12],[8]]
-  | 37 => [[12],[12],[12],[8],[8],[12],[33],[12],[12,0],[8],[12],[12],[12,11],[8],[12,33],[8],[8],[12],[8],[12],[8]]
-  | 38 => [[7],[4,0],[],[],[41],[2012],[2043],[0,41],[7,41],[41],[],[],[],[],[11,41],[],[2029,11],[11,18],[20,4],[41],[31,56],[49,80],[],[],[],[28624],[],[]]
-  | 39 => [[4,41],[4,31,0],[4],[4,41],[4,31],[4,49],[7,31,2],[7,4],[7],[7,31],[7,49],[20,4,31,1],[],[31],[31,9],[4],[20,4],[20,4],[31],[31],[31]]
-  | 40 => [[3],[21,0,24],[],[2022,3,23440],[10],[],[],[0,24],[3,24],[],[],[24],[],[],[],[31,2036,28689],[15,21],[2036,15],[3],[31,10],[31,11],[11,18],[],[],[2069],[],[],[]]
-  | 41 => [[25],[],[],[],[11],[],[11],[25],[25],[],[],[0,11],[],[11],[56,61],[11],[],[6,9],[],[],[11,79],[],[],[2070,28752],[],[],[11],[11,28816]]
-  | 42 => [[22],[4,0,11],[],[],[],[11],[2053,28240],[0,57],[22,57],[57],[],[],[57],[],[11],[11,4],[11,28880],[],[11],[49,66],[11],[2053,28944],[],[],[11],[],[11],[11]]
-  | 43 => [[22,57],[6,0],[11],[49],[6],[6,28176],[6,2],[11],[22,49],[6],[6,57],[6,1],[6,4],[6,5],[],[11],[6],[6],[6],[6],[6]]
-  | 44 => [[22],[],[],[],[11],[18],[],[22],[22],[],[],[],[0,18],[11,12],[80,12],[15,9],[2053,28944],[],[],[],[],[11,18,79],[],[],[2068],[18],[63],[]]
-  | 45 => [[7],[],[],[4,29008,2003,29072],[27536],[11],[63],[7,41],[41],[0,91],[41],[],[],[11,4],[2029,15,2070,2003,29137],[28624,31,4],[2029,15,5],[6,9],[11,3],[41],[20],[],[],[],[11,18],[],[11],[29200]]
-  | 46 => [[7],[],[],[4,2068,29264],[],[11],[11],[7,12],[41],[0,87],[],[],[],[11],[11,2068,12],[31,4],[11],[11],[11],[11],[],[11],[],[11],[],[11],[],[11]]
-  | 47 => [[22],[],[],[],[4,63],[11],[11],[22,23],[63],[],[0,63],[],[],[11],[31,12],[11,63],[11],[11],[],[11],[],[],[11,4],[],[],[],[],[11]]
-  | 48 => [[22],[],[],[],[11],[18],[4,11],[22],[22],[],[],[18],[0,11],[11],[31,12],[11],[6,18],[2053,29328,5],[],[],[11],[11,79],[29200],[11],[2037,11,29392],[11],[],[]]
-  | 49 => [[3,10],[10,12],[10],[10],[12,11],[12],[3,10],[3],[3,7],[3,10],[3,10],[],[],[10,15],[10,18],[3],[10],[10],[10],[10],[18]]
-  | 50 => [[3],[3],[7],[3,12],[12],[12],[3],[3],[3],[3],[3],[3],[],[3],[3,12],[],[7,19],[7,12],[3,15,84],[3,12,29456],[12]]
-  | 51 => [[4,29008,103,29072],[103],[],[27600],[],[],[],[],[],[31,36],[0,103,2003,29137],[15,8],[49,12],[36],[36],[0,103],[],[],[36],[11,2003],[],[],[11,2003],[],[],[7,11],[11,18],[2071]]
-  | 52 => [[],[6,2001],[],[4,2001],[],[],[6],[3,38],[],[3,6],[],[6],[38],[],[],[6,10],[6],[],[9,1],[56],[6],[],[31,4],[6],[1,38],[],[6],[6]]
-  | 53 => [[3,38],[11,3],[2000,2,2001,29136],[31,10],[15,6],[6,27665,15],[3],[3,38],[3,10],[3,6,38],[3,15,38],[11,3],[10,29521],[11],[6,3],[31,10],[15,6],[6,15,38],[15,6],[6,31,10],[6,100]]
-  | 54 => [[11,29200],[],[],[2071],[49],[63],[],[],[],[11,49,29520],[11,12],[6,11,9],[11],[25],[],[25],[25],[],[],[11],[11],[11,20],[],[11],[],[11],[11],[]]
-  | 55 => [[4,2068,29264],[],[],[],[],[],[],[],[],[11,4,12],[0,11,12],[11],[6,11],[39],[],[0,88],[],[],[11],[11],[],[],[18,4],[],[],[11],[7,11],[11]]
-  | 56 => [[7,12],[11],[12],[11,12],[11],[11],[7,10],[7],[7,11,12],[7,11],[7,11],[10,11],[11],[11],[11],[11,0],[11],[11],[11],[11],[11]]
-  | 57 => [[],[2,0,21,3,29585],[0,3],[3],[7],[15,5],[6,9],[2,21],[3],[3],[7],[],[],[],[3],[3,4],[],[3,12],[],[],[3],[],[],[],[],[21],[],[]]
-  | 58 => [[11,2037],[],[],[4,2000],[31,33],[],[],[],[],[0,11,12],[11,12],[11],[6,9],[22],[0,22],[22],[],[],[11],[11],[],[11],[],[7,11],[7,11],[11],[11],[]]
-  | 59 => [[11,29392],[22],[11],[31,2037],[11],[11],[],[],[11,12,29649],[11],[11],[11,22],[22],[11],[11],[11],[11],[11],[11],[11],[11]]
-  | 60 => [[3,26],[11,79,29713],[26,21],[26,10],[26,11],[11,18],[3,26],[],[3,10],[3,11],[3,18],[],[11,10],[11],[11],[10,20],[31],[11,3],[31],[11,10],[11]]
-  | 61 => [[3,26,14928],[11,3],[26,2,13584],[26,10],[15,11],[11,15],[3],[],[3,10],[3,11],[3,15],[11,3],[10],[11],[11],[31,10],[15,11],[11,15],[15,10],[11,10],[11]]
-  | 62 => [[3,26],[11,79,29777],[26,12],[26,10],[26,11],[11,18],[3,26],[],[3,10],[3,11],[3,18],[],[11,10],[11],[11],[10,12],[95,15],[11,3],[49,10],[11,10],[11,70]]
-  | 63 => [[3,26],[11,3],[6,2001,29840],[26,10],[26,6],[26,4],[3],[3,26],[3,10],[3,6],[],[6,9,3],[10],[11],[11,3],[6,10],[6,9],[],[49,6],[49,10],[63,6]]
-  | _ => []
-noncomputable def s29_h8_6 : Nat → List (List Nat)
-  | 0 => [[3,26,14992],[11,3],[26,2,13648],[26,10],[26,6],[6,18],[3,11],[],[3,10],[3,6],[3,18],[11,3],[10],[11],[6,3],[49,10],[100],[6,18],[49,6],[6,10],[6,70]]
-  | 1 => [[21,12944],[11,21,5],[],[21,20],[5],[11,17],[11,61,29713],[37,2002,13584],[37,20],[5],[11,17],[5],[11,20,29905],[5],[11],[2012,31,4],[5],[11,29968,30032,17],[5],[11,17],[5]]
-  | 2 => [[3,2020],[11,20,29905],[20],[20,21],[13],[11,18],[3,20],[3,10,20],[3,20],[3,11],[3,18],[11,10],[],[11],[11,19],[],[13],[11,10],[13,20],[11,20,30096],[11]]
-  | 3 => [[],[],[4],[],[],[],[4],[],[6,2001],[3,2001],[],[],[2001],[6,4],[11],[],[],[],[],[6,4],[6],[],[31,4],[6],[6],[],[6],[6]]
-  | 4 => [[4,2009],[4],[],[4],[4,6],[4,29],[11,4],[40,2001,13648],[39],[40,6],[6,54,29840],[11,4],[4],[11],[6,4],[39],[2001,15,5],[6,29],[39],[6,4],[6,30160]]
-  | 5 => [[2009],[],[6,2001],[4,2001],[],[],[6],[11],[3],[],[],[],[26],[6,3],[11],[],[],[],[],[6,10],[6],[],[31,4],[6],[26,6,38],[],[6],[6]]
-  | 6 => [[22,2027],[11],[6,30160],[31,33],[6],[6,4],[11],[6,70],[22,33],[6],[6],[6],[11],[6],[6],[6],[6],[],[6,33],[6,31,30224],[]]
-  | 7 => [[22,2027],[11,79,30289],[32,12],[31,20],[31,11],[11,18],[11,0,69],[],[22,20],[22,11],[11,18,70],[],[11,20],[11],[11],[31,33],[31,15,5],[11,18],[31,33],[11,31,18],[11]]
-  | 8 => [[22,2027],[11,31,32],[2000,2,2001,30352],[31,33],[31,11],[11,18],[11,22,31],[22,69],[22,33],[22,11],[11,18,70],[11,69],[11,31],[11],[11],[31,33],[31,11],[11,18],[31,33],[11,31,18],[11]]
-  | 9 => [[22,2021],[11,31],[31,12],[31],[31],[11,18],[11,22],[],[22,31],[22,11],[11,18],[],[11,31],[11],[11,31],[31],[31,30097],[11,31,30224],[31],[11,18],[11]]
-  | 10 => [[],[4,0],[],[41],[],[2003],[],[0,24],[3,24],[],[24],[],[],[],[],[31,41],[31,25],[49,12],[3],[31,4],[31,11],[11,18],[],[],[],[],[],[]]
-  | 11 => [[],[11,0],[],[2026,3,23824],[],[],[],[0,24],[3,24],[],[],[],[24],[],[],[11,7,30417],[11],[6,11],[3],[49,10],[11],[11],[],[11],[],[],[],[]]
-  | 12 => [[],[],[],[],[25],[],[],[25],[],[25],[],[0,25],[],[11,31],[31,8],[25],[],[6,9],[],[],[2033],[],[],[31,25,30480],[],[],[],[49,12]]
-  | 13 => [[],[12,0],[],[10],[2009],[],[],[0,55],[7,55],[],[],[],[55],[],[11,3],[],[49,6],[6,12],[49],[7],[31,56],[49],[],[],[],[49],[],[]]
-  | 14 => [[7,55],[12,31,0],[12,10],[12,28304],[12,31],[12],[7,31,2],[7,10],[7],[7,31],[7,12],[31],[],[31],[31,2],[10],[31],[31],[31],[12],[31]]
-  | 15 => [[],[],[],[],[56],[],[],[12],[],[12],[],[],[0,12],[18,49],[12],[15,9],[12],[],[],[],[],[2033],[],[],[12,30544],[12],[31,12],[]]
-  | 16 => [[],[],[4,2009,31,30608],[],[],[25],[],[3,34],[0,34],[],[34],[],[],[31,2009,30672],[11,1],[31],[31],[6,9],[],[31],[],[31,12],[],[],[56],[31],[],[]]
-  | 17 => [[],[],[4,2040,30736],[],[],[56],[4],[3,38],[0,38],[],[38],[],[38],[49,2009,30800],[11,1],[31,4],[15,6],[49],[],[31,4],[31,25],[],[12],[56],[],[],[31],[56]]
-  | 18 => [[],[],[],[4,2063,31,30864],[31],[25],[],[7,41],[],[0,91],[41],[],[],[11,4],[31,2009,8],[31],[15,5],[6,9],[31],[31],[31],[],[],[],[31,12],[],[31],[12]]
-  | 19 => [[],[],[],[4,12],[12],[31],[],[7,12],[],[0,12],[12],[],[],[11,4],[31,12],[31],[15,6],[6,9],[31],[12],[],[31],[],[31],[],[31],[],[12]]
-  | 20 => [[],[],[],[],[4,63],[25],[],[22,23],[],[63],[0,63],[],[],[11,31],[31],[31,63],[15,5],[6,9],[],[31],[],[],[31],[],[],[],[],[25]]
-  | 21 => [[],[],[],[],[12,25],[12],[4,12],[12],[],[12],[],[12],[0,12],[11,31],[12],[15,5],[6,12],[2021,12,30928],[],[],[56],[2036,12,30992],[12],[12],[12,31056],[25],[],[]]
-  | 22 => [[4,2009,30608],[37],[],[],[],[],[],[],[11,4],[0,31,2002,30672],[],[15,5],[11,15],[],[0,37],[36],[],[],[20,3],[],[],[],[31],[3,25],[49,12],[],[],[]]
-  | 23 => [[3,34],[20,3],[31,30672],[31],[31],[49,63],[3],[3,31,34],[3,10,34],[3,25],[3,34],[20,3],[10],[20,3],[20,56,3],[31],[31],[31,9],[31],[31],[31]]
-  | 24 => [[4,2040,30736],[40],[],[],[],[],[4],[],[11,39],[0,40,2001,30800],[],[40,6],[6,40,12,16],[],[0,40],[39],[],[40],[20,3],[12],[],[],[49],[31,25],[39],[],[],[56]]
-  | 25 => [[3,38],[20,3],[49,30800],[31,10],[31,56],[49],[3],[3,38],[3,10,38],[3,38],[3,22],[20,3],[10],[20,3],[20,3],[31,10],[31,49,5],[38],[31],[31,10],[31,22,56]]
-  | 26 => [[4,2063,30864],[103],[],[31],[],[],[],[],[31],[],[0,31,8],[15,8],[31,12],[],[36],[0,103],[],[],[31],[20,3],[],[],[25,31],[],[],[7,25],[49],[12]]
-  | 27 => [[4,12],[],[],[12],[],[],[],[],[11,4],[],[0,12],[31],[6,12],[],[12],[0,12],[],[],[12],[20,3],[],[],[12,22],[],[],[31],[7,12],[12]]
-  | 28 => [[],[2,0,12,3,31121],[0,3],[3],[7],[12,6],[6,9],[2,12],[3],[3],[7],[],[],[],[3],[3,4],[3,21],[],[],[],[],[3],[],[],[],[23],[],[]]
-  | 29 => [[12,2036],[],[4,2001],[12,31],[],[],[],[],[0,11,22,20,31184],[20,22,32],[],[15,5],[6,22,9],[0,22],[20,22],[20],[],[22],[],[20],[3,25],[3,12],[20],[20,25],[20,12],[20],[20],[]]
-  | 30 => [[12,22,30992],[12,22],[12,2001],[12],[12,25],[12],[],[20,22,31248],[],[22,5],[22,9],[20,22],[12,22],[22],[22],[20],[20,25],[20,12],[25,49],[12,31],[22]]
-  | 31 => [[12,22,31056],[12,22],[12,31],[12],[12,25],[12],[],[22,31],[22,5],[22,5],[22],[22],[22],[22],[22],[31],[25],[22,31],[25],[12],[22]]
-  | 32 => [[],[4,21,15184],[4,21,27],[4,21,31313,10193],[4,21],[4,6,12],[4,21,15120],[4,21],[4,21],[4,21],[4,12],[27],[46,2012],[21],[23],[27],[21,27],[23],[],[23],[21]]
-  | 33 => [[7,12],[12],[12],[12],[12],[12],[7,10],[7,12],[],[7,26],[7,12],[12],[10,12],[31],[12,101],[],[12,46],[12],[12,15],[12],[12]]
-  | 34 => [[7,12],[11,10],[12],[12],[12],[6,12],[7,10],[7],[],[7,6],[6,12],[10,12],[11,10],[11],[6,101],[12],[12,102],[6,7],[12,15],[6,12],[6,12]]
-  | 35 => [[2001],[12],[],[],[],[],[4],[18,2001],[],[3,2001],[],[],[],[],[],[18,12],[17],[],[9,3],[12],[17],[],[49,10],[15,6],[2001,31312],[],[49],[6]]
-  | 36 => [[12,15248,15312],[12,16],[],[12],[12,17],[12,4],[18,96],[40,2001],[40,12],[17],[],[16],[18,12],[17],[16],[2040],[17],[16,31376,10192],[17],[12],[16]]
-  | 37 => [[2027],[2001],[],[12,2001],[],[],[2002],[3],[11],[],[],[],[],[],[],[],[63],[],[9,3],[95],[18],[],[49,10],[15,6],[],[],[49],[6]]
-  | 38 => [[3,12],[12],[12],[12],[12],[12],[3,95],[3,10,12],[3],[3,19],[],[12,18],[],[18,19],[],[],[12,19],[12,31440],[12,15,31504],[12],[12]]
-  | 39 => [[10,15376],[12,49],[12,10],[12,4],[12,31],[9],[10,49],[10],[10,12,101],[10,101],[9],[],[18,12,49],[18,10,49],[9],[18,10,12],[10,31,31440],[9],[],[9],[9]]
-  | 40 => [[12,13392],[11,12,16],[],[12],[12,11],[11,12],[11,59,29777],[40,2001,13648],[40,12],[17],[11,12],[11,16],[11,12],[11],[11],[2028,31,4],[17],[11,31568,1,12],[17],[11,12],[11,16]]
-  | 41 => [[3,12],[11,12],[12],[12],[12],[11,12],[3,20],[3,10,12],[3,12],[3,11],[3,12],[11,10],[],[11],[11,1],[],[12,19],[11,10],[12,15,31632],[11,12],[11,12]]
-  | 42 => [[12],[12],[12],[],[12],[12],[88,31],[12],[12,0],[31,23],[12],[12],[12,11],[31],[12],[12,9],[12],[12],[12,15],[12],[12]]
-  | 43 => [[7,12],[12],[12],[12],[12],[12],[7,10],[7,12],[7,12],[7,19],[7,12],[12,11],[],[18,10],[12,31,31440],[],[12,19],[12],[12,15,31697],[12],[12]]
-  | 44 => [[12],[12],[12],[12],[12],[12],[20],[12,22],[],[22,25],[12],[12],[12,11],[20],[12],[],[12,71,31505],[12],[12,15,31633],[12,31696],[12]]
-  | 45 => [[12],[12],[12],[12],[12],[12],[22,31],[12,0],[],[22,25],[12],[12],[12,11],[31],[12,33],[],[12,14],[12],[12,15],[12],[12]]
-  | 46 => [[12],[12],[12],[12],[12],[12],[22,33],[12,22],[12,0],[22,25],[12],[12],[12,11],[33],[12,33],[12,5],[12,71],[12],[12,14],[12],[12]]
-  | 47 => [[4,2009,18320],[4],[],[4],[4,15,11],[4,15],[11,4],[2009,0,18448],[31,4],[15,11],[11,15],[11,4],[4,36],[11],[11],[31,4],[15,11],[11,15],[15,4],[11,4],[11]]
-  | 48 => [[10,26,18384],[11,10],[26,2,18448],[26,10],[15,11],[11,15],[10],[],[10],[10,15,11],[10,15],[11,10],[10,79],[11],[11],[31,10],[15,11],[11,15],[15,10],[11,10],[11]]
-  | 49 => [[4,2009,18512],[4],[],[4],[4,6],[4,6,12],[11,4],[2009,0,18640],[31,4],[31,6],[6,12],[11,4],[4,39],[11],[6,4],[31,4],[31,6],[6,12],[31],[6,4],[6,31760]]
-  | 50 => [[10,26,18576],[11,10],[26,2,18640],[26,10],[26,6],[6,18],[10,11],[],[10],[10,6],[6,18],[11,10],[10,79],[11],[6,10],[31,10],[31,6],[6,18],[31],[6,10],[6,31824]]
-  | 51 => [[12,2020],[6,31760],[11],[12],[6],[6],[6,31824],[11],[31],[6],[6],[],[],[6],[],[11],[6],[6],[6,31],[6],[]]
-  | 52 => [[12,2009],[11,33],[11],[12],[11],[11],[11,33],[11],[31],[11],[11],[],[11,5],[11],[11],[11],[11],[11],[11],[11],[11]]
-  | 53 => [[2],[2],[2],[2],[2],[2],[],[3],[3,4],[3,21],[3,12],[41],[41],[2020,15,5],[2021,6,9],[4],[41],[41],[41,31888],[12],[23]]
-  | 54 => [[],[4,21,31888],[4,21,27],[4,21,31953,21905],[4,21],[4,6,12],[4,21],[4,21],[4,21,32016,32080],[4,21],[4,12],[27],[31,2045],[21],[23],[27],[21,27],[23],[],[23],[21]]
-  | 55 => [[2043],[4],[],[12],[12],[],[4],[20,2040],[3,2032],[12],[],[],[12],[],[11,12,79],[],[20,56],[],[49],[12],[31,11],[29],[],[49],[12,32144],[12,56,32208],[12],[12]]
-  | 56 => [[12,18896],[12],[12],[],[12],[8],[2071,49],[12],[2071],[12],[8],[12],[2063],[12,32272],[8],[8],[12],[8],[12,32336],[8],[]]
-  | 57 => [[2040],[2040],[4,2032],[20],[],[],[49],[3],[],[20],[20],[],[95],[],[11],[],[56],[],[49],[20],[31,11],[1,95],[],[49],[20,11,32400],[20,56,32464],[20],[56]]
-  | 58 => [[12,2057],[6,49,32529],[11,31],[12,49,32272],[12,49],[9],[6,49,32593],[11,31],[15,49],[31,12,33],[9],[],[6,15,33],[6,31,12,33],[],[11,31,33],[11,12,33],[9],[],[],[9]]
-  | 59 => [[12],[11,12],[11,12],[12],[11],[11,12],[11],[11,12],[12],[11],[11,12],[11],[],[11],[],[],[11],[],[11,12,32656],[11,12],[11]]
-  | 60 => [[12,18960],[11,32144],[11,12],[12],[12,11],[11,32400],[11,12,32720],[27],[31,11],[11],[],[11],[],[11],[27,32784,32848]]
-  | 61 => [[12,2053],[11,56],[12],[12,15],[12,11,19],[11,56],[11,56],[27],[15],[15,19],[11,12,15],[11,12],[11,15,19],[11,15,19],[],[15,12],[15,12],[11,27,32784],[],[11,12,15],[11,15,32912]]
-  | 62 => [[12,19024],[12,32208],[12],[12,32976],[12,27921],[20,32464],[27],[15,33040],[49,12,31504],[20],[15,33104],[],[15,12],[12,27,32656,32848],[15,33168]]
-  | 63 => [[12],[11,12],[12],[12],[12],[12],[11,56],[12],[12],[19],[12],[11,12],[],[11],[],[],[12,19],[12,33232],[12,15,32912],[12,33296],[]]
-  | _ => []
-noncomputable def s29_h8_7 : Nat → List (List Nat)
-  | 0 => [[2001],[6],[],[],[],[6],[4,6,32017],[6,2001],[],[22,2001],[],[],[6],[],[],[6,12],[6],[],[9,11],[12],[6],[6],[31,12],[6],[2001,31952],[49],[49,6,33360],[]]
-  | 1 => [[12,19088,19152],[11,16],[],[12],[12,6,17],[12,4,16,32081],[11,109],[2001,19280],[56,12],[17],[16],[11,16],[11,12],[11],[11,16],[56,12],[17],[16,33424,21904],[17,32529],[12,16],[]]
-  | 2 => [[2027],[6,2001],[],[12,2001],[],[6],[2040],[6],[11],[],[],[],[6],[],[],[6,56],[6],[],[9,11],[56],[6],[6],[31,12],[2001,33489],[6],[49],[49,6,33552],[]]
-  | 3 => [[22,2020,19216],[11,110],[2002,2001,19280],[56,111],[100],[70],[11,70],[],[22,111],[22,6],[22,70],[11,70],[11,110],[11],[11,70],[56,111],[100,33617,84],[70],[56,32593],[56,70],[]]
-  | 4 => [[12,2037],[6,49],[11,31],[12,4],[12,31,33],[9],[6,49],[11,31],[31,33680],[31,33],[9],[],[6,12,33],[6,12,33],[6],[11,12],[11,12,31,33232],[9],[],[9],[9]]
-  | 5 => [[11280,19344],[6,33360],[11,31],[31,33744],[9],[6,33552],[11,31],[31,33808],[9],[],[6,49],[6],[11,31,33872],[9],[9]]
-  | 6 => [[12],[11,12],[12],[],[12],[12],[11,31],[12],[12],[31,6],[12],[11,12],[11,12],[11],[11,12],[12],[12],[12],[12,15],[12],[]]
-  | 7 => [[12],[11,12],[12],[12],[12],[12],[11,31],[12],[],[22,6],[12],[11,12],[11,12],[11],[11,33936,12,34000],[12],[12,102,32721],[12],[12,15,84],[12],[]]
-  | 8 => [[12],[11,12],[11,12],[12],[11],[11],[11],[11,12],[12],[11],[11],[11],[],[11],[11,34064],[],[11],[],[11,12,34065],[11,12,34128],[]]
-  | 9 => [[12,2036],[11],[11,31],[6,11],[12],[9],[11],[11,31],[6,11,33936],[20],[9],[],[6,11],[11],[9],[6,11],[11,12,34064],[9],[],[6],[9,20,32785]]
-  | 10 => [[12,19408],[11,34192],[6,12],[12],[9],[11,34256],[6,12,34000],[31,12],[9],[6,11],[11,12,34320],[9],[],[6],[9,32657,32849]]
-  | 11 => [[12,2036,19472],[11,12,5],[],[12],[5],[11,12],[11,79,30289],[2001,0,19600],[2001,12],[5],[11,12,16],[5],[11,12],[5],[11],[2012,31,4],[5],[11,34384,1,12],[5],[11,12],[5]]
-  | 12 => [[22,26,19536],[11,79,24721],[26,2,19600],[26,20],[26,11],[11,18],[11,22,26],[],[22,20],[22,11],[11,18],[11,69],[11,20],[11],[11],[2000,31,4],[69],[11,18],[69],[11,18],[11]]
-  | 13 => [[12],[11,12],[12],[12],[12],[11,12],[11,20],[12],[12,22],[13],[11,12],[11,12],[],[11],[11,1],[],[12,13,32913],[11,12,34064],[12,13,34448],[11,12,34512],[11]]
-  | 14 => [[12,2036,19664],[11,12],[],[12],[5],[11,12],[11,79,34577],[2001,22,19792],[2001,12],[5],[11,12,16],[],[11,12],[5],[11],[2036,56,12],[5],[11,34640,24016,12],[5,32977],[11,34192,12],[5]]
-  | 15 => [[22,2027,19728],[11,79,34577],[2000,12,2001,19792],[2036],[69],[11,18],[11,22],[],[22,20],[22,11],[11,18,70],[],[11,20],[11],[11],[2000,56,12],[69],[11,18],[69,33041],[11,34256,18],[11]]
-  | 16 => [[12],[11,12],[12],[12],[12],[11,12],[11,20],[12],[12,22],[13],[11,12],[11],[],[11],[11,12],[],[12,13,33169],[11,12,34320],[12,13,34448],[11,12,34512],[11]]
-  | 17 => [[12],[12],[12],[],[8],[12],[2000],[12],[12,0],[8],[12],[12],[12,11],[8],[12],[8],[8],[12],[8],[12],[8]]
-  | 18 => [[12],[12],[12],[12],[12],[12],[22,26],[12,22],[],[22,25],[12],[12],[12,11],[31],[12,33680],[12,5],[12,71],[12],[12,14],[12],[12]]
-  | 19 => [[12],[11,12],[12],[12],[12],[11,12],[11,31],[12],[12,22],[13],[11,12],[11,12],[],[11],[11,31,12,33232],[],[12,13],[11,12],[12,13,34513],[11,12,34704],[11]]
-  | 20 => [[],[12,34768,34832],[12,31,34897],[],[12,5],[12,9],[12],[12],[12],[12],[12],[31],[12],[21],[12],[12],[21],[12,31],[12,21],[12],[12]]
-  | 21 => [[12],[12],[12],[],[8],[12],[2037],[12],[12,22],[8],[12],[12],[12,11],[8],[12,33744],[],[8],[12],[8],[12],[8]]
-  | 22 => [[12,22,34960],[12,22],[12,31],[12],[12,25],[12],[],[22,31],[],[22,5],[22,9],[22],[12,22],[22],[22],[31],[25],[22,31],[25],[12],[22]]
-  | 23 => [[12],[12],[12],[12],[12],[12],[22,31],[12,22],[],[22,25],[12],[12],[12,11],[31],[12,33808],[],[12,71],[12],[12,15],[12],[12]]
-  | 24 => [[12,2009],[11,35024],[11],[12],[11],[11],[11,35088],[11],[31],[11],[11],[],[],[11],[11],[11],[11],[11],[11],[11],[11]]
-  | 25 => [[12],[11,12],[12],[12],[12],[11,12],[11,31],[12],[12,22],[13],[11,12],[11],[],[11],[11,31,12,33872],[],[12,13],[11,12],[12,13,34513],[11,12,34704],[11]]
-  | 26 => [[12],[11,12],[12],[12],[12],[11,12],[11,31],[12],[12,0],[13],[11,12],[11,12],[11,12,5],[11],[11,32,12,33296],[12,5],[12,13,33297],[11,12,34128],[12,1],[11,12,1],[11,13]]
-  | 27 => [[2058,2002,19856],[],[],[4,2002],[],[],[],[],[3,26],[],[],[],[],[11,3],[5,4],[],[],[79],[2002,34,13584],[31,10],[15,11],[11,15],[31,4],[15,5],[11,15],[84],[],[]]
-  | 28 => [[4,79,37],[2009,19920],[],[],[],[],[],[],[11,37,4,28],[],[31,37,4,36],[15,37,5],[11,37,15,17],[],[37],[],[],[],[25,3],[],[],[],[2009],[3,25],[2002],[],[],[]]
-  | 29 => [[2002],[],[],[],[],[],[],[],[37],[],[],[],[],[45,61],[5,2002],[],[],[],[],[2009],[42,54],[2002],[2002,31,35152],[2002,28],[2002,35153],[],[],[]]
-  | 30 => [[2009],[],[4,36],[],[36],[],[],[],[31,2009],[2009],[31],[],[],[11,4,31,28],[20,4],[31],[],[],[],[],[15,5],[11,15],[36],[31],[49,80],[31],[],[]]
-  | 31 => [[4,2009],[4],[4,31,36],[4,36],[4,31],[4,49],[20,4],[31,35216],[31],[31],[49],[20,4,31,1],[4,31],[20,4],[20,4],[],[31],[31,9],[31],[31],[31]]
-  | 32 => [[2009],[],[],[4,2009,35280],[],[],[],[],[7,2009],[11,2009],[],[],[],[6,4],[11],[11],[],[11],[11,2002,12],[31],[11],[6,9],[],[11],[],[11],[],[11]]
-  | 33 => [[],[3,4,11],[2,4,30,34],[4,1],[4,20],[4,5],[4,9],[4],[2,4],[],[],[],[],[30,26],[],[],[],[],[],[4],[],[23],[],[],[23],[4],[],[]]
-  | 34 => [[],[3,26,79],[11,26,3,34],[],[26,10,92],[15,26,11,34],[11,26,15,100],[26],[],[26],[],[],[],[],[],[],[],[],[21,4],[],[],[],[2003],[4,21],[2001],[],[],[]]
-  | 35 => [[26],[],[26],[],[],[],[],[],[],[],[],[],[],[45,26],[11,26,69],[],[],[],[],[2009,26],[42,26],[2002],[26,31,35344],[26,15,84],[26,11,35345],[],[],[]]
-  | 36 => [[2020],[],[26,2021],[2003,2009],[26],[],[],[],[3,26],[],[26],[],[],[11,3],[20,10],[31],[],[],[],[],[15,11],[11,15],[26,10,92],[31],[49,80],[],[],[]]
-  | 37 => [[10,2009],[20,10],[31,35408],[31],[31],[49],[10],[10,31,79],[10,92],[10,31],[10,49],[20,10],[10,31],[20,10],[20,10],[],[31],[31,9],[31],[31],[31]]
-  | 38 => [[2021],[],[4,2009],[11,2021],[],[],[],[],[],[3,26,11,35472],[],[],[],[6,4],[11],[11],[],[11],[11,26,12],[31],[11],[6,9],[],[11],[],[11],[],[11]]
-  | 39 => [[2017,20176],[11,15],[6,20],[15],[20,49],[6,49],[11,15],[6,20],[15],[20],[6,9],[6,9],[11,15,1],[11,15],[6,9],[6,15,20,35536],[6,20],[],[],[6,9],[6,20,35600]]
-  | 40 => [[2018,20240],[11],[6],[6],[20],[6],[11],[6],[6,35664],[20],[6],[6,9],[6,11,35728],[11,12,27],[],[6],[6],[6],[],[6],[6,20,35600]]
-  | 41 => [[],[4,2009,11,35280],[],[],[],[],[],[11,2021],[],[],[3,2019],[],[],[],[11,4,12],[11,12],[],[6,11,12],[11],[11],[],[6],[9,4],[31],[],[11],[6,9],[11]]
-  | 42 => [[20304],[11,2009],[],[],[4,2019],[],[],[7,26,11,35472],[],[],[],[],[],[],[11,7,12],[11,12],[],[6,11,12],[11],[11],[],[11,35664],[9,4],[31,35665],[],[11],[6,9],[11]]
-  | 43 => [[12],[11],[12],[11,12],[11],[6,11],[11],[12],[11,12],[11],[6,11],[11],[11],[11],[6,11,35728],[11,4],[11,12,35729],[6,11],[11],[6,11],[6]]
-  | 44 => [[2],[2],[2],[2],[2],[2],[],[3],[3,4],[3,21],[3,12],[41],[41],[44],[62],[4],[41],[41],[41],[12],[23]]
-  | 45 => [[2040,2001,20368],[],[],[4,2001],[],[],[2040],[11],[3,26],[],[],[],[2001],[11,3],[11,4],[2040],[79],[],[2001,38,13648],[49,10],[2001],[2001,95],[49,4],[2001],[6,2001,16],[],[2040],[2001]]
-  | 46 => [[],[4,15],[31],[4,36],[31],[],[],[7,2003],[11],[31,2003],[20],[],[],[],[11,31,36],[11,4,14],[11],[6,9],[11,31,36],[11],[11],[],[],[],[11],[],[11],[11]]
-  | 47 => [[2001],[4],[],[4],[],[],[],[6,2001],[],[2001],[3,2001],[],[],[],[],[],[6,4],[6],[],[11],[29],[6],[],[6],[6],[31,4],[6],[]]
-  | 48 => [[2043],[4],[],[],[4],[],[],[2040],[],[10,2032],[2043],[],[],[],[],[6,29],[6],[6],[9,4],[6],[11,12,32144],[6],[6],[20],[6],[],[6],[6]]
-  | 49 => [[4,79,40],[2016,40,20432],[],[],[],[],[2058],[],[11,40,4,29],[],[40,4,39],[40,6,17],[6,40,12,16],[],[40],[],[40],[40],[22,3],[2043],[],[],[2043],[2001],[2001,3],[],[],[2001]]
-  | 50 => [[2001],[],[],[],[],[],[2040],[],[40],[],[],[],[2001],[45,59],[11,2001,16],[2040],[],[],[],[2009],[2001],[2001,14160],[2001,49,35792],[2001,35857],[2001,29],[],[],[2001]]
-  | 51 => [[2043],[],[4,39],[],[39],[],[4],[],[40,2043],[2043],[49],[],[2040],[11,4,39],[20,4],[39,32337],[],[],[],[],[49,6],[6,12],[39],[31,56],[39],[49],[],[56]]
-  | 52 => [[4,2009],[4],[4,31,39],[4,39],[4,31],[4,12],[20,4],[31,35920],[31],[31],[49],[20,4,31,1],[4,31],[20,4],[20,4],[],[31],[31,2],[31],[12],[31]]
-  | 53 => [[2003],[4,36],[36],[2063],[],[],[],[103,2003],[2003],[36],[2003],[],[],[],[31,36],[],[15,8],[49,12],[36],[4,36],[],[],[11,2003],[],[],[20,11],[11,18],[2063]]
-  | 54 => [[20560],[4,2063,35984],[],[23],[],[],[4],[49,36049],[],[36],[3,2018],[],[117],[],[31,36],[6,49,2003,36112],[15,49,8],[],[36,32528],[11,1],[15],[],[6,49],[],[31],[15,6],[49],[56,32272]]
-  | 55 => [[2043],[],[],[4,12],[],[],[4],[],[7,2009],[6,12],[],[],[12],[9,4],[6,4,12],[11,12],[],[6],[6,12],[12],[6],[6],[],[6],[],[6],[],[6]]
-  | 56 => [[],[3,4,6],[2,4,30,38],[4,1],[4,20],[4,6],[4,9],[4],[2,4],[],[],[],[4],[30,26],[],[],[],[12],[],[4],[23],[],[4],[23],[],[],[4],[12]]
-  | 57 => [[],[4,2067],[11],[31,2003],[31],[],[],[7,15],[31],[10,92],[20],[],[],[],[11,31,91],[11,4,14],[11],[6,9],[11,31,92],[11,20,33488],[11],[],[],[],[11],[],[11],[11]]
-  | 58 => [[2040],[2040],[],[4,2032],[6],[],[],[6],[11],[],[101],[],[],[],[],[6,95],[6],[6],[9,4],[6],[11,20,32400],[6],[6,95],[20],[6],[],[6],[6]]
-  | 59 => [[],[3,26,79],[11,26,3,38],[],[26,10,101],[26,6,100],[6,26,18,38],[26],[],[26],[],[],[],[30],[],[],[],[],[12,4],[],[],[],[2000],[2002],[4,12],[],[],[2002]]
-  | 60 => [[26],[],[26],[],[],[],[],[45],[],[],[],[],[],[45,26],[11,26,70],[],[],[],[],[2009],[2001],[2001],[26,49,36176],[26,2001,36241],[26,6,95],[],[],[2001]]
-  | 61 => [[2009],[],[26,2009],[2000,2009],[26],[],[],[20],[3,26],[],[26],[],[],[11,3],[20,10],[49],[],[],[],[],[49,6],[6,18],[26,10,101],[31,56],[31,49],[],[],[56]]
-  | 62 => [[10,2009],[20,10],[31,36304],[31],[31],[49],[10],[10,31,79],[10,101],[10,31],[10,49],[20,10],[10,31],[20,10],[20,10],[],[31],[31,0],[31],[31],[31]]
-  | 63 => [[2020],[26,2076],[26],[],[2012,2003],[],[],[7,26],[26],[],[],[31],[],[],[31,92],[],[15,25],[49,15],[92,33616],[10,26,92],[],[],[11,10],[],[],[20,11],[11,18],[]]
-  | _ => []
-noncomputable def s29_h8_8 : Nat → List (List Nat)
-  | 0 => [[2027],[26,36048],[],[],[4,2018],[],[49],[7,26,49,36368],[],[],[],[15],[102],[],[31,49,90],[6,49,26,36432],[15,49,25,71],[],[49,32592],[11,1],[15],[],[6,4],[],[31],[15,6],[6,102],[56]]
-  | 1 => [[2009],[],[4,2009],[6,2009],[],[],[70],[11],[],[3,26],[],[],[6],[9,4],[6,3],[11],[],[6],[6,26,12],[31,4],[6],[6],[],[6],[],[6],[],[6]]
-  | 2 => [[2001,2061],[11,31],[31,20],[49,36112],[15,6],[6,15],[11,31],[31,20,33],[49,36432],[15,6],[6,15,19],[11,19],[11,19],[11,20,15,35536],[6,11],[19],[15,6],[6,31,36496,15],[15,6],[6,15],[6]]
-  | 3 => [[11856,21008],[6],[11],[15,31],[6],[6],[6],[11],[15,31],[6,36560],[6],[],[6,31,36496],[6,14],[6,9],[11,27],[6],[6,11,35600],[6,9],[],[6]]
-  | 4 => [[],[4,12],[],[],[],[],[4],[6,2009],[],[],[3,12],[],[12],[],[6,4,12],[6,12],[6],[],[11,12],[11],[6],[],[9,4],[],[6],[6],[6],[6]]
-  | 5 => [[12],[6,12],[],[],[4,12],[],[6,12],[6,26],[],[],[],[],[6,12],[],[6,7,12],[6,12],[6],[],[11,12],[11],[6],[10],[9,4],[6],[6,10],[6],[6,12,9],[6]]
-  | 6 => [[],[],[],[4],[],[],[],[],[],[12],[],[10,12],[],[],[6,12],[6],[6],[6],[6],[11,12],[11],[6],[],[],[6],[9,4],[6],[6]]
-  | 7 => [[12],[],[],[6,12],[],[4,12],[],[],[],[6],[],[],[],[],[6,12],[6],[6],[6],[6,10,12],[11,12],[11],[6],[],[],[6],[9,4],[6],[6]]
-  | 8 => [[10,21072,21136],[6,2043],[11,10],[12],[12,4],[12,6],[6,101],[10],[10],[],[10,6],[],[6,10,101],[6,12,95],[6,102],[10,101,32720],[11,10],[11,35664],[12,9],[31,36560],[31,6]]
-  | 9 => [[2],[2],[2],[2],[2],[2],[],[7,4],[7],[7,21],[7,12],[41],[31,4],[31,21],[62],[4],[31],[41],[31],[12],[23]]
-  | 10 => [[4,12],[4,12],[],[2,12],[],[],[],[],[11],[6,12],[12],[6],[6],[11],[6,12],[12],[6],[6],[6,4],[11],[],[6],[],[6],[],[6],[],[6]]
-  | 11 => [[4,12],[4],[4,6,12],[4],[4,6],[4,6],[11],[6,12],[12],[6],[6],[6,4],[4,11],[6],[6],[],[6],[],[6],[4],[6]]
-  | 12 => [[4,12],[],[],[],[],[],[],[],[6,4],[],[],[6],[],[],[],[0,12],[],[],[11],[11],[],[],[12],[],[],[6],[6],[6]]
-  | 13 => [[],[4,12],[],[],[],[],[],[6,2009],[],[],[10,12],[],[],[],[],[],[6],[],[11],[11],[],[],[12],[],[],[6],[6],[6]]
-  | 14 => [[4,12],[12],[],[],[],[],[],[],[11,4],[12],[],[31,6],[6,12],[],[],[12],[],[],[12],[2000,3],[],[],[12],[],[],[2021,12],[7,12],[12]]
-  | 15 => [[],[4,12],[12],[],[],[],[],[11,2021],[11],[],[2000,12],[],[],[],[11,4,12],[],[11],[6,11],[11],[4],[],[],[12],[],[],[11],[11],[11]]
-  | 16 => [[],[],[10],[6,12],[],[6],[],[7,12],[],[0,12],[],[],[],[11],[6,12],[12],[6],[6],[6,3],[11],[],[6],[],[6],[],[6],[],[6]]
-  | 17 => [[12],[6,12],[],[],[4,12],[],[],[6,26],[],[],[],[],[],[],[],[],[6],[],[11],[11],[],[6],[12],[6],[],[6],[6],[6]]
-  | 18 => [[12],[11,12],[11],[],[12],[],[],[7,26],[26],[],[],[],[],[],[11,7,12],[],[11],[6,11],[11,12],[10,12],[],[11],[12],[11],[],[11],[11],[11]]
-  | 19 => [[2009],[],[],[4,12],[],[6],[6],[],[7,2009],[6,12],[],[],[],[11],[6,4],[11],[],[6],[6,12],[12],[6],[6],[],[6],[],[6],[],[6]]
-  | 20 => [[2009],[],[4,2009],[6,2009],[],[],[],[11],[],[6,26],[],[6],[6],[11],[6,10],[11],[],[6],[6,26,12],[31],[6],[6],[],[6],[],[6],[],[6]]
-  | 21 => [[2],[2],[2],[2],[2],[2],[],[7,4],[7],[7,21],[7,12],[41],[41],[62],[43],[4],[41],[41],[41],[12],[23]]
-  | _ => []
-noncomputable def s29_h8 (i : Nat) : List (List Nat) :=
-  match i / 64 with
-  | 0 => s29_h8_0 (i % 64)
-  | 1 => s29_h8_1 (i % 64)
-  | 2 => s29_h8_2 (i % 64)
-  | 3 => s29_h8_3 (i % 64)
-  | 4 => s29_h8_4 (i % 64)
-  | 5 => s29_h8_5 (i % 64)
-  | 6 => s29_h8_6 (i % 64)
-  | 7 => s29_h8_7 (i % 64)
-  | 8 => s29_h8_8 (i % 64)
-  | _ => []
-noncomputable def s29_chk8 (j : Nat) : Bool := stOKF false s29_T s29_t 7 416 s29_st7 (s29_st8 j) (s29_h8 j)
+theorem s29_C7_10 : sp s29_chk7 8 80 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_0 : ∀ j, 0 ≤ j → j < 32 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 0 = true)
+theorem s29_C7_11 : sp s29_chk7 8 88 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_1 : ∀ j, 32 ≤ j → j < 64 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 32 = true)
+theorem s29_C7_12 : sp s29_chk7 8 96 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_2 : ∀ j, 64 ≤ j → j < 96 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 64 = true)
+theorem s29_C7_13 : sp s29_chk7 8 104 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_3 : ∀ j, 96 ≤ j → j < 128 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 96 = true)
+theorem s29_C7_14 : sp s29_chk7 8 112 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_4 : ∀ j, 128 ≤ j → j < 160 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 128 = true)
+theorem s29_C7_15 : sp s29_chk7 8 120 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_5 : ∀ j, 160 ≤ j → j < 192 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 160 = true)
+theorem s29_C7_16 : sp s29_chk7 8 128 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_6 : ∀ j, 192 ≤ j → j < 224 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 192 = true)
+theorem s29_C7_17 : sp s29_chk7 8 136 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_7 : ∀ j, 224 ≤ j → j < 256 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 224 = true)
+theorem s29_C7_18 : sp s29_chk7 8 144 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_8 : ∀ j, 256 ≤ j → j < 288 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 256 = true)
+theorem s29_C7_19 : sp s29_chk7 8 152 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_9 : ∀ j, 288 ≤ j → j < 320 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 288 = true)
+theorem s29_C7_20 : sp s29_chk7 8 160 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_10 : ∀ j, 320 ≤ j → j < 352 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 320 = true)
+theorem s29_C7_21 : sp s29_chk7 8 168 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_11 : ∀ j, 352 ≤ j → j < 384 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 352 = true)
+theorem s29_C7_22 : sp s29_chk7 8 176 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_12 : ∀ j, 384 ≤ j → j < 416 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 384 = true)
+theorem s29_C7_23 : sp s29_chk7 8 184 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_13 : ∀ j, 416 ≤ j → j < 448 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 416 = true)
+theorem s29_C7_24 : sp s29_chk7 8 192 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_14 : ∀ j, 448 ≤ j → j < 480 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 448 = true)
+theorem s29_C7_25 : sp s29_chk7 5 200 := span_ok (by decide +kernel)
+theorem s29_C7 : sp s29_chk7 205 0 := (range_split s29_C7_0 (range_split s29_C7_1 (range_split s29_C7_2 (range_split s29_C7_3 (range_split s29_C7_4 (range_split s29_C7_5 (range_split s29_C7_6 (range_split s29_C7_7 (range_split s29_C7_8 (range_split s29_C7_9 (range_split s29_C7_10 (range_split s29_C7_11 (range_split s29_C7_12 (range_split s29_C7_13 (range_split s29_C7_14 (range_split s29_C7_15 (range_split s29_C7_16 (range_split s29_C7_17 (range_split s29_C7_18 (range_split s29_C7_19 (range_split s29_C7_20 (range_split s29_C7_21 (range_split s29_C7_22 (range_split s29_C7_23 (range_split s29_C7_24 s29_C7_25)))))))))))))))))))))))))
+theorem s29_I7 : LevelNF false s29_T 7 205 s29_st7 := levelStepF s29_B s29_W s29_I6 s29_C7
+noncomputable def s29_stT8 : BTree (Nat × Nat) := TN (TN (TN (TN (TN (TN (
+  TL [(0x406c003002001,86175),(0xf004003002001,86175),(0x406c003002001,655367),(0x406c003010005,86023),(0x3010011001005,0x15007004),(0x302a010001005,0x15007004),(0x302b010001005,0x15007004),(0x30a1002001005,0x15007004)]) (
+  TL [(0x30c00ce002001,0x15007004),(0x400308e002001,0x150cf007),(0x308e074002001,0x15007004),(0x400308e002001,0xd0015007),(0x1800308e002001,0x15007004),(0x2c00308e002001,0x15007004),(0x400308e002001,0x150070b9),(0x400308e002001,0x5e015007)])) (
+  TL [(0x401d003010001,86023),(0x22003010002001,0x15007004),(0x302b010002001,0x15007004018),(0x302b010002001,0x1500700402c),(0x302b010002001,0x700402c),(0x30100b1002001,0x15007004),(0x40030b1002001,86023),(0x4003010002001,0x15007041)])) (TN (TN (
+  TL [(0x30a6010002001,0x15007004),(0x7a003010002001,0x15007004),(0x30100a7002001,0x15007004),(0x3010011002001,0x1500707b),(0x4003010002001,360455),(0x30100a8002001,0x15007004),(0x30100a9002001,0x15007004),(0xaa010011002001,0x15007004)]) (
+  TL [(0xe02c003002001,385031),(0x2c003085002001,28676),(0x402c085002001,7),(0x40d5003002001,86023),(0x4086003002001,86023),(0xe004085002001,86023),(0x40d5085002001,86023),(0x4086085002001,86023)])) (
+  TL [(0x4a003002095001,86023),(0x40c4003002001,86023),(0x4049003002001,430087),(0x400300a002001,0x15067007),(0x700400300a002,86119),(0x4a003002006001,86023),(0x4049003002001,434183),(0x406b003002001,86023)]))) (TN (TN (TN (
+  TL [(0x6c010011002001,0x15007004),(0x406c011002001,86023),(0x3010011002001,0x15067007004),(0x6c003010002001,0x1506e007004),(0x3010017002001,0x15067007004),(0x6c003010002001,0x70015007004),(0x30a1010002001,0x15007004),(0x49003010002001,0x15007004)]) (
+  TL [(0x42004003002001,86023),(0x1c00302b002001,0x6a007004),(0x401c003002001,434183),(0x1d00302b002001,0x6a007004),(0xe00402b002001,434183),(0x7a00302b002001,28676),(0x4071003002001,86023),(0xe0040a6002001,86023)])) (
+  TL [(0xf004003002001,585735),(0x4003002095001,585735),(0x400c003002001,585735),(0x4003002006001,585735),(0xd004003002001,585735),(0x4003072002001,585735),(0xe004003002001,585735),(0x40030bd002001,86023)])) (TN (TN (
+  TL [(0x404f010002001,86023),(0x50003010002001,0x15007004),(0x50003010002001,86023),(0x30ad010002001,0x15007004),(0x30ae010002001,0x15007004),(0x3010052002001,0x15007004),(0x4003052002001,86023),(0x402b010002001,0x1500700e)]) (
+  TL [(0x61004003002001,86023),(0x1800302b002001,28716),(0x400302b002001,0x15007042),(0x2c00302b002001,0x7042004),(0x400302b002001,28738),(0x40030dd002001,86023),(0x40030de002001,0x15007042),(0x40030df002001,86023)])) (
+  TL [(0x4003002095001,86103),(0x400c003002001,86103),(0xe004003002001,86103),(0x400302b002001,87),(0x40030c9002001,86023),(0x70040030c9001,21),(0x94003002001038,86023),(0x400305b002001,86023)])))) (TN (TN (TN (TN (
+  TL [(0x19003002001005,0x15007004),(0x2b02a002001005,0x15007004),(0x6400302b002001,0x15007004),(0x4064003002001,86023),(0x1c003002001005,0x15007004),(0x302b002001005,0x15007004018),(0x302b002001005,0x700402c),(0x48004003002001,86023)]) (
+  TL [(0x401d003002001,86023),(0x406d003002001,86023),(0xe0040a4002001,86023),(0x40a5003002001,385031),(0x400c085002001,86023),(0x40d3003002001,86023),(0x302a00a002001,0x15007004),(0x302b00a002001,0x15007004)])) (
+  TL [(0x400302e002001,0x15067007),(0x400302e002001,0x68015007),(0x400302e002001,0x15069007),(0x700400302e001,86121),(0x400302e002001,0x6a015007),(0x700400302e001,434197),(0x400302e002001,0x150b7007),(0x400302e002001,0xb8015007)])) (TN (TN (
+  TL [(0x18003011002001,0x15007004),(0x7c003010002001,86023),(0x304c010002001,0x15007004),(0x404c010002001,86023),(0x7e003010002001,0x15007004),(0x7e003010002001,28676),(0x30100ab002001,0x15007004),(0x3010017002001,0x150070ac)]) (
+  TL [(0x2c02b02a002001,28676),(0x400302a002001,0x15007042),(0x40030d9002001,86023),(0x1d01c003002001,0x15007004),(0x4900302b002001,0x700401c),(0x1c00302b002001,0x700402c),(0x1c003002089001,0x15007004),(0x2201c003002001,0x15007004)])) (
+  TL [(0x4049003002001,479239),(0x406c085002001,86023),(0x4076003002001,86023),(0x4093020002001,86023),(0x4003020002001,0x150c7007),(0x3020002001038,0x15007018),(0xf003020002001,86023),(0x4003020002001,0x15069007)]))) (TN (TN (TN (
+  TL [(0x3010002001038,0x15007004018),(0x3010002001038,0x15007018),(0x3010017002001,0x1500700f),(0x30a2010002001,0x15007004),(0xa3003010002001,0x15007004),(0x400c003010001,0x15069007),(0x400c003010001,0x6a015007),(0xc010011002001,0x15007004)]) (
+  TL [(0x401c02b002001,0x1500700e),(0x14004003002001,385045),(0x401d02b002001,0x1500700e),(0x1800302b002001,385028),(0xe02c02b002001,86023),(0xe02c02b002001,7),(0x5f00402b002001,86023),(0x5f00402b002001,21)])) (
+  TL [(0x4003002001043,0x15007014),(0x4003002001043,0x15007081),(0xc3004003002001,86023),(0x8c003002001043,86023),(0x406c0a1002001,86023),(0x4019003002001,86023),(0x4049003002001,421895),(0x4003020002001,0x15067007)])) (TN (
+  TL [(0x1900302a010002,0x15007004),(0x4019003010002,86023),(0x1a003010002001,0x15007004),(0x1a00302a010001,0x15007004),(0x401a003010001,86023),(0xaf003010002001,0x15007004),(0x2b02a010002001,0x15007004),(0x302a010002001,0x1500700402c)]) (
+  TL [(0x1c003002001038,0x15007004),(0x4003002001038,0x15007014),(0x18003002001038,0x15007014),(0x14003002001038,86023),(0x18003002001038,0x15007081),(0x18003002001038,385045),(0x3085002001038,0x15007004),(0x4085002001038,86023)]))))) (TN (TN (TN (TN (TN (
+  TL [(0x49003002001005,0x15007004),(0x49003002001005,28676),(0x30a2002001005,0x15007004),(0x302b002001005,0x5e007004),(0x4085002001005,86023),(0x8c003002001005,86023),(0x6300302a002001,0x15007004),(0x4063003002001,86023)]) (
+  TL [(0x4003002095001,0x15007014),(0x40d1003002001,86023),(0x18003002095001,0x5e015004),(0x30020d200109b,0x15007004),(0x8c003002095001,86023),(0x400c0a4002001,86023),(0x401a003002001,86023),(0x400c0a6002001,86023)])) (
+  TL [(0x4003010002001,0x15007042),(0x42004003010001,86023),(0x4003010002001,0x150070b2),(0x30100b3002001,0x15007004),(0xb400302e002001,86023),(0x400302e002001,0x150b5007),(0x400302e002001,0xb6015007),(0x406c02e002001,86023)])) (TN (TN (
+  TL [(0x40aa011002001,86023),(0x3017011002001,0x15007004),(0x3046011002001,0x15007004),(0x72010011002001,0x15007004),(0x2a010011002001,0x15007004),(0x2b010011002001,0x15007004),(0x3010011002001,0x1500700402c),(0x3010011002001,0x15007004)]) (
+  TL [(0xd6004085002001,86023),(0xd7004003002001,86023),(0xd708c003002001,86023),(0x9d004003002001,86023),(0x1a019003002001,0x15007004),(0x19003002087001,0x15007004),(0x302a0020010d8,0x15007004),(0x1802b02a002001,86020)])) (
+  TL [(0x40c5003002001,86023),(0x1c049003002001,0x15007004),(0x4a003072002001,86023),(0x4049003002001,385031),(0x1c049003002001,28676),(0x490030020c6001,28676),(0x73049003002001,28676),(0x4a003045002001,86023)]))) (TN (TN (TN (
+  TL [(0x49003010002001,28676),(0x3072010002001,0x15067007004),(0x6c003010002001,0x5e015007004),(0x3010020002001,0x15007004),(0x4003010002001,86103),(0x3011002001038,0x15007004),(0x2a010002001038,0x15007004003),(0x2b010002001038,0x15007004003)]) (
+  TL [(0xe07a003002001,86023),(0x4055003002001,86023),(0x4082003002001,86023),(0x4083003002001,86023),(0x4084003002001,86023),(0x40030ae002001,385031),(0x400305d002001,86023),(0x1800300200109b,86023)])) (
+  TL [(0x70040030bd001,21),(0x40030be002001,86023),(0x70040030be001,21),(0x4a003002001043,86023),(0x40030bf002001,86023),(0x30c0002001043,0x15007004),(0x40030c1002001,86023),(0x40c2003002001,86023)])) (TN (
+  TL [(0x302b010002001,0x5e007004),(0x2c003010002001,0x5e007004),(0x3085010002001,0x15007004),(0x4085010002001,86023),(0x8c003010002001,0x15007004),(0x8c003010002001,86023),(0x302a010002001,0x15007004019),(0x19003010002001,0x15007004)]) (
+  TL [(0x308e002001038,0x15007004),(0x3002095001038,0x15007018),(0x40030ca002001,86023),(0x30c0002001038,0x15007004),(0x4077003002001,86023),(0x1a003002001038,0x15007004),(0x302a002001038,86040),(0x4078003002001,86023)])))) (TN (TN (TN (TN (
+  TL [(0x301002e002001,0x15007004),(0x4003010002001,585735),(0x6c003010002001,0x15067007004),(0x406c003010002,0x15067007),(0x6c003010002001,0x68015007004),(0x406c003010002,0x68015007),(0x6c003010002001,0x15069007004),(0x6c003010002001,0x6a015007004)]) (
+  TL [(0x1800300a002001,0x15007004),(0x400300a002001,0x5e015007),(0x19003002006001,0x15007004),(0x40d4003002001,86023),(0x1c003002006001,0x15007004),(0x4003002006001,0x15007014),(0x4085002006001,86023),(0x18003002001079,86023)])) (
+  TL [(0x1800302e002001,0x15007004),(0x2c00302e002001,0x15007004),(0x400302e002001,0x150070b9),(0x400302e002001,0x5e015007),(0x40030ba002001,86023),(0x40bb003002001,585735),(0xbc004003002001,585735),(0x406c003002001,585735)])) (TN (TN (
+  TL [(0x72010017002001,0x15007003),(0x2b010017002001,0x15007004003),(0x3010017002001,0x15007018),(0x3010017002001,0x1500702c),(0x3010017002001,0x15007004),(0x18003017002001,86023),(0x4051010002001,86023),(0x304f010002001,0x15007004)]) (
+  TL [(0x1c0da003002001,0x15007004),(0x40030db002001,0x15007014),(0x400302b002001,0x15007014),(0x2c01c003002001,0x15007004),(0x302b0020010dc,0x15007004),(0x1d00302b002001,0x700402c),(0x400309e002001,0x15007081),(0x400302b002001,0x15007081)])) (
+  TL [(0x7004003020001,86121),(0x302a020002001,0x15007004),(0x302b020002001,0x15007004),(0x18003020002001,0x15007004),(0x18003020002001,86023),(0x4003020002001,0x5e015007),(0x40c8003002001,86103),(0x18093002001038,86023)]))) (TN (TN (TN (
+  TL [(0x400c011002001,86023),(0x400302e002001,86023),(0x30a4010002001,0x15007004),(0xa5003010002001,0x15007004),(0x4003010002079,86023),(0x3010017002001,0x1500700d),(0x4003020002001,86023),(0x302b010002001,0x6a007004)]) (
+  TL [(0xe00402b002001,385031),(0x1c00302b002001,0x5e007004),(0x401c003002001,385031),(0x1d00302b002001,0x5e007004),(0x401d003002001,385031),(0x8c00302b002001,7),(0x41004003002001,385031),(0x42004003002001,385031)])) (
+  TL [(0x406c003002001,86103),(0x4a003002001038,86023),(0x406c0a2002001,86023),(0x4049003002001,425991),(0x401c003002001,86023),(0x400308e002001,0x15067007),(0x700400308e002,86119),(0x4a003002095001,0x15007004)])) (TN (
+  TL [(0x30100b0002001,0x15007004),(0x40030b0002001,86023),(0x302b010002001,0x1500700401c),(0x1c003010002001,0x15007004),(0x1c00302b010002,0x15007004),(0x401c003010002,86023),(0x1d003010002001,0x15007004),(0x1d00302b010001,0x15007004)]) (
+  TL [(0x400308e002001,0x68015007),(0x700400308e002,426005),(0x40cb003002001,86023),(0x40cc003002001,86023),(0xe0040a2002001,86023),(0xe0a3003002001,86023),(0xcd004003002001,86023),(0x308e096002001,0x15007004)])))))
+noncomputable def s29_st8 (i : Nat) : List Nat := getW swAt (s29_stT8.get (0,0) i)
+noncomputable def s29_hT8 : BTree (List Nat) := TN (TN (TN (TN (TN (TN (
+  TL [[0x7006005003004,20482321],[0x1001009008003005,7],[0xc00d005003004,61442321],[0x100f001005003004,73744,0xfcc124138b886,0xea6634403f384a,61450513],[0x100f013003001005,16,0xfd672c138ba09,0xfda34403f60d0,0xea7235c3a9b8d4,61462744],[0x1004003001012005,86031,0xea7a80803ea1c2,0xea7e82003ea1c8,0xea7223803f608d,61460624],[0x1004003001012005,65557,0xea8280803ea9c2,0xea8682003ea9c8,0xea7623803f688d,4169873],[0x1014003018001005,0x400a006019012]]) (
+  TL [[0x100100f01f004013,0x1c01901d01b00c,0x4ed280c03eb003,0xecf083c03eb00f,0x121636003f98d1],[0x103e03800101b014,0x5001900a007,0xecf245c0486017,62118171],[0x100100501103a01b,0x43031004019,0x4f4681803f9806,0xfe60543b3ea10,20804117],[0x105100d00101b011,0x105001900a00c016,64,0x4f5c44003f9810,4493336],[0x100c00801900502a,0x105a00104001401b,0x400a00700601f,0xfd670c3b3f983,0xecde2103b40a03,0x121863803eb08e,0x4f5e83803f59ce,0x10302403b3a88f,0xed0676c00089d8],[0x101600801900501b,0x101f05700102a011,67137548,0x4f6080c040b003,4239758],[0x101400501101b040,0x100c01601f001012,67211270],[0x100100501b014011,0x100600700c01601f,327705,0xed0a44403f9811,0xfac2603b41896,62142744]])) (
+  TL [[0x105400304402e015,0x45055050,0xfb40203aeb886,0xfb40280403809,0xfb403c3af508a,0xfb40440403810,0xfb404c0403812,61872532],[0x2a02b02c02e015,0xfb403c3aec90d,0xfb434403f30d0,0xfb435813a7111,0xec3c45c3b0d916,4209051],[0x101f01902a00c007,0x2c02d02b,0xec328103b0d202,0x102682c0403a09,0xfb884403fd20f,0x10ba86c0443a16,0xec3e4883b0691c,4407843],[0x100a01f019007016,42,0xfb48240414a02,4117007],[0x101f02a007016005,102463,0x104c72004149c2,0xec468283b1098a,0x101273403ff08d,0xfac23c041c88e,0x4e7c85c0423890,0xec3e36c3b078d8],[0x100f00100300502a,0x2b01f03f],[0x100f01200800501f,0x1600a00300102a],[0x104a034001005016,0x100402e00701f01b,61483,0x4ea043803ed00e,0x4ea244403ed011]])) (TN (TN (
+  TL [[0x100301601001502e,0x101b00a00c031001,0x2c02700f02b005,0xeb5e8203ac1982,0x100e0441393a0d],[0x100301f015010016,0x100a00c01d01c001,0xf02b00402e031,0xfb403c03eb08e,0xeb7225403ed011,129241],[0x101b01f001003005,0x101901002e00f02b,28],[0x100801b00502e02a,114710,0x100c35004039d0],[0x102c011016010012,0x1c03f01f02b,0x100e51c3ab7942,0x100e030040380b,0xeb78248040380f],[0x101f01900100302b,0x101002a00501b00c,188460,4153472],[0x100501900100302e,0x103102d00f02b02a,114695,0xfe663003f6880,0xffc26803f9814],[83972138,0xfb40540403814,0x100e35c3ade916,0xfb43603adf917,61737240]]) (
+  TL [[0xc01901b016,0x4fe644813f910e,62241043],[0x1f00a007019016,0x4fde62003ff140,0xed5845013f9210],[0x1f01900a007016,0x4fe850413a2140,0x4fe061813fa945,0x4fee23813fb18a,62222606],[0x101901600f00d006,0x200501f001050,0x4e8c70003eb140,0xfa401c13a3186,0xfa40201392987,0x4ff024403e900f],[0x1046014019015011,0x501f00305001b,0x4f0060413a3980,0xfa803c1392982],[0xc01101e019016,0x4fe444413fc910,0x4e6e44c13fd112],[0x101901600f00d006,0x38011050,0x4e9070003ff140,0xfca01c13a4186,0xfca0201392987,0x4fe824403f280f,0x4ff62483b20911,20947091],[0x101404601b019011,0x1603804700f050,0xec0a60003ff140,0xfca00813a4181,0xffc00c1392982,0x4f8c24803f280f,20949139]])) (
+  TL [[0xa01f01b014,0xfd650c3b1d980,0xec7c82013bb1c8],[0x105b01d00e006004,0x1f01b00f,4208960],[0x101b01d012004007,0x1f038005,61544768],[0x100100503801f014,0x100a00705300301b,69681,0x4eee41003ea002,0xfa805003ea00f,61995287],[0x101f038014,0x4eee22003ea006],[0xa00603101f014,61995392],[0x100e01600d007004,0x105c00501b00a010,31,61548864],[0x105c01600e00d004,0x3101c010,61552960]]))) (TN (TN (TN (
+  TL [[0x100400501b00302a,28,0x1020714138b900,0x102835003f21c6,0xead236004038d7,61561112],[0x101900401b00502a,28,0xeada44413920d0],[0x2e01b00f014013,0x102080c03f5900,0x102e8543ab8211,0xeae247c040c917],[0x401501b00f014,0xeae6460040d112,0xeaee4743aba91c,0xeaf648c3abc91f],[0x3800f01401f037,0x103681003ea100,0xeafa47c040e216],[0x401501c010011,0xeafe464040e913,0xeb064743ac091c,0xeb104883ac2920],[0x100101500300502e,0x100701f019013014,0x1002200a,0xeab680803ed182,0x4e4a8340407183,0x4e4c4400403810],[0x100300402a007005,0x100201b00101f015,0x2b01602700d03a,0xeabe60c3a99900,0xeac280c03f31c3,0xeaca6303aae986,0xfcc7383ab488d,0xeafc2441393a0e,0x1e75c3ac0991,0xeb1666c3ac509b]]) (
+  TL [[0x1011015008007016,0x106306201b019003,12],[0x103100e00401c016,0x100c00a005010007,13,0xfcc61c03f31c0,0xfaa26003f3189,62171416],[0x101c01601000e00d,0x5d005029,0xeb6e7003ada940,0x104c03c03f3147,0xea624443b4b891],[0x101b010007031004,0x101601c05c00a040,12,0xfcc6040409980,0xfce21803f3183],[0x105c01c038004016,49248,0x4f9844813e5911],[0x101d03101c00a016,84287519,0x4f968403adc940],[0x101901601000e00d,0x200501f03c029,0x4f746183ac1940,0x4e4e61c03f3147,0x4f9a244040480f],[0x106001b019004016,12,20871442]])) (
+  TL [[0x101f011016003005,0x1200c00f],[0x100a04001b005011,31,0x4ebe8203b17980],[0x105300c015011005,127047],[0xa04001f005011,20644224],[0x1039015016011005,339980],[0xc01f01101c005],[0x100c01101f016005,83,61966611],[0x101f01900300c005,0x1601b00f]])) (TN (TN (
+  TL [[0x1015011012016010,0x5103f02c02e,0x4e4e72c3af6942,0xebc423803ed00c,20568334],[0x100301f015010016,0x100c02a01c011001,0x2b00402e03100a,0xfb404403ed00f,0x1e75c03ed093,129049],[0x103f012011016010,0x1c01f01502c,0x100e02c3ac2942,0xebc823803ed00c,0xfb413c139e10e],[0x100100300501502b,0x101000c01b01f02e,42,0xebde80803ed002,0x4e648343af8a08,4116495],[0x100500701f01502e,0x2a00f02b001003,0xebe680803ed002,0x4e688343afaa08,0xfb404403ed00f,4209051],[0x101300500100302a,0x1000f02b004,0x100e05003ed0d1,0x10a23600428815,0x10a236804038d9],[0x100c01600400502a,0xa007006,0x100e5243acd944,0x10a2038040380d,0xebf23483afb8d1,0x100e1503afd8d3],[0x101b01f019005016,188465,0xebfc80804149c2,0x101473404131c8,0xebee43c042880f,0x10ba35c0428811,0xff6364139f118,20580633]]) (
+  TL [[0x103101f01900c007,393249,0x110e50003e9840,0x50126201403983,0xed8e4443b5c90d],[0x100a01f00c017007,11,0xec3e5003aaa840,0xed8e8303b64989,62249233],[0x100a015005016007,33656840],[0xa019005016007],[0x106201b01d007016,0xa06305c00501f,0xec466003b10940,0x4fba83c0414941,0xed9234c3b5e8d1],[0x100f00501f008003,0x1201603f01002a],[0x100700801b015016,17],[0x100f00500802a003,0x1201602c03f010]])) (
+  TL [[0xa04001b005014,0x4f208203b30980],[0x1007046015014005,110641,20562193],[0x701401e016005,0xecca4483b3190e,20560147],[0x3101b00a007005,0xecce5043acf940,0xecd65143b34981,62069196],[0x101b01f003007005,16,0x4f2634813c9091],[0x101b01f007005003,16,0x4e6e33013bf08b],[0x1f01201700500f,62032321],[0x101901f00802a005,0xa031006037,0x1052514045b144,0xfa653803e914d,0x116c5503b368d2]])))) (TN (TN (TN (TN (
+  TL [[0x100c006025018005,0x100401500102600e,73731,61471239],[0x100502300c007012,0x1000f00a017,0xeaa080c3aa6a02,0xff426803fd099],[0x1004023007027005,0x101f01600a012002,12,0xfaa60403ea980,0xfcc66c03e989a],[0x1023012027005004,0xc01f00d016010,0xfaa5083aa0980,0xfa603c3aa80cd,0xeaa414803ec050,0xea8e6503aa9893],[0x100702801a010005,0x101500102900d00e,18,61479431],[0x1007016004017005,0x1000f02300a,0xeaa28103aa9202,0xff447003e9a16,61516066],[0x1007012017016005,4,0xeaa680803e99c2,0xff43603aaba04,61515995],[0x1010012008005016,0xc019001,0xeaae23803fd04d,61522128]]) (
+  TL [[0x1011019015007004,0x4705f005003031,0x4e4e6083ad7980],[0x102600f01900e006,84013118,0x4ede6183aba940,0x4e4a61c03f3947,0x100a03c13de1cc,0xed1644413de891],[0x101c01e01b004019,28687,0x4f786040403940,20560147],[0x101f02101b011007,290821,0x4f7c6080409940,20562195],[0x101401b01f019011,0x104600f020050021,0x600c047,0x4e8c60403ff140],[0x101402101f01b011,0x47003020046,0xfca00803ff140,20840834],[0x100401400502201f,0x100a007002019001,229393,0xed1a80803ea002,0x4f8883403ea18d],[0x103103801f027005,0x100c002019001004,0x16014007,0xed1e80803ea802,0x4f8a83403ea98d]])) (
+  TL [[0x101001300400f003,0x100600c00501f01b,0x1201900a007,0xec4e45c03f5817],[0x101300400f010003,0x100c00501b007016,0x1201900a],[0x101200301501300f,0x105300c00801f004,0x5001900a007,4151319],[0x301b01200f,0x4eac22003f5807],[0x1012003015013010,0x101c00c004007016,327705,20625680],[0x101501b016012010,114691,20627593],[0x103801b00301200f,0x5001900a007015,4151319],[0x101b003016012010,0x5001900a00c011]])) (TN (TN (
+  TL [[0x100800501b02a019,0xa00700600b004,0xeb4221003f5983,0xfb873803f5989,20544014],[0x101f01500402a005,0x51031038,0xfb45143abe144,0xeb8642c3ade88b,0xfb4038040380d,0x102655003ed054],[0x100301900f01502e,0x1007038013014001,0x2d01002200500a,0xeae660c3aba982,0x4e4a8381392a0d,0x4e604400403810,0x2476004039d6],[0x102e01501401200f,0x1903803f02d,0xfb450c3aee942,0xfb403013929cb,0xeb8c4343ae008d,4208975],[0x100402a007015005,0x102c01b00100301f,0xf02b027,0xfb461803ed183,0xfb473803ed00d,0xfb40441393a0e,0xfb426c1393a11,4233627],[0x100701500402a005,31,0xeaf451403ed143,0xeb8e42c3ae088b,0x4e4e73003ed00c,0xfb414c040380e,4233555],[0x100700100301f016,0x1b00f02b00402e,0xfac26003eb1c7,4167897],[0x1502a005,0xfb40540403814,0x100e3643aef916,0xfb43683af0919,61806874]]) (
+  TL [[0xa01900c017007,0xec1e50003fd040,0x50088303b5e988,62249236],[0x100800501601501b,0x100201900a00700c,24607,0xfb46043b08980,0x500481c0403184,0xed7c45c3b5e915],[0x100f00500402a003,0x1201603f02d010],[0x103100d004019005,0x705c027050015,0xfcc7000413180,0xfcc60c3b09a00,0xfcc6300413086,0xfaa24804131cf,0x4e4e84803f3012,0xfcc05403f3014,0xfcc06003f3017,0xfcc66c041309a],[0x1f00401a005007,0xfcc61c03f31c0,0xfcc62803f3189],[0x101a01d019005007,10,0x104c61c04149c0,0x10526280404989,20886036],[0x1050004007005029,0x100d00e02801a019,32785,0xec2a80403fa181,0x105274c0402086,0xfcc05c03e98d6,0xfcc66c03f3018],[0x103100d03c02e029,26,0x104421803f31c0,0xfcc03803f318c,0xfb404c04111cf,0xfcc05403f3014,0xfcc0581393915,0xfcc05c3b5f916,0xfcc0603b61117,4141467]])) (
+  TL [[0x100e02101201b007,0x2000400501f,0x4ef661c3acc940,0xec9c4403b2090e,20705555],[0x101601f00f00d006,0x1011050021020019,5,0x4f0061803ff140,61999377],[0x100f01f01600d006,0x2100101b020,0xfcc01c3ace940,20711815],[0x101000f01f01d003,0x1201603100502a,62027986],[0x101000801f00300f,0x1200a00700501b,61974807],[0x501201f00f,0xec6a8103b27a03],[0x100f00500800302a,0x12016010,0xfac13803eb04d,62032082],[0x103700301f01500f,0x100100401b008012,0xa00705300c,0x4e6c45c03e9014]]))) (TN (TN (TN (
+  TL [[0x100302a01500501f,45,61684235],[0x102d02a01f00500f,18,0xeb4080c04039c1,0xeb568283ad49ca,0xeb4234804159cf,0x104e05003ee9d3,4276375],[0x103801f00300502a,90161,0x100e364040d9c5,4116698],[0x102c01500300502e,0x1031019013011001,0xf02b01b00a00c,0xeac28083aaf982,0x4e4e8340409183,0x4e3540409811,45526],[0x1015001003005016,0x100c01f03701c011,0x2b00402e03100a,0xfb404403ed00f,0x7e36400079d7],[83947541,61696276],[0x101c01b005010015,282692,61700373],[0x101300500102a015,27,0x100e35c04030d4,4116696]]) (
+  TL [[0x1031038005019016,0x1a01b01f050004,0x104c61c04149c0,0x4fac4600405188,20887833],[0x3100c00f009016,0x121c1183afe9c0,0x10100300487008,0xed4a2483b5188d],[0x101b05c038031019,0x201f004005,0x104c6040413180,0x4fb24600405182,20893977],[0x100702101f031016,0x1b00a00c,0xed506040434140,0xed546183b51983],[0xc01701901b016,20898066],[0x1f01901701b016,0x4fac504139f140,0x4fba61813ec945,0xed5a4383b558ce],[0x1901701603800c,0xed5644403fd940,20916756],[0x3101901700c016,0x4fae50413a0940,0xece821013f3143,0x4fce51c13ed145,0xed5e52813e6188,0xed5a43413ee0cd,20922766]])) (
+  TL [[0x100c00902500f005,0x12015004,0xfd671c03f59c1],[0x100f00c003008015,0x105b01f014059005,0x1001b019,0x4eb88103b14a01],[0x101b012019005016,0xc003001010],[0xa01b01001600f,0x4edc80c3b159c1],[0x101801900e006005,0x1f014050,0x4ede6180407140,20676881],[0x100c01f00e006005,155672,0xeab670003ed140,0x4e4a61c03ed147],[0x401f018005007,0x4ee04383aac940,61970707],[0x101f03700500300f,0x100600c01b010008,0x1200a007,0xec6a45c03ec094]])) (TN (
+  TL [[0x100c02202602e02b,217149,0xec0e80403f3801,0xfb461c03f38c3],[0x102e02b03002602f,0x5000103503d,0xfb45083b048c2,0xfb401c3ae8886,0xeba422403ed008,0xfb403c03ed00a,0xfb404c03ed011],[0x101900c003022015,0x100501b05301f050,16,0xfb43581392a0e,4116696],[0x105200502e01502b,84,0xec0e804043d801],[0x105402e02b052015,327683,0x100e0201396886,0x101a02813a5889,0x101a044040380f,4220947],[0x2a02d02b02e015,0xfa233c139610d,0xfa234413a6110,0xec1645803ed0d6,0xec1846003ed0d8],[0x101701f01203f02e,0x1602c02d00700c,0x10260400441886,0xec1a2640409811,61896858],[0x101f01900700c016,43,0x101a82403ed202,0xfa283c3b08a0b,0xec1e4740403211,61899041]]) (
+  TL [[0x100701a012010005,0x1500800d,0x105271c04149c1],[0x100902500f012005,0x1500801f00c,0xeb4e71c3b2b9c1],[0x100900501201f00f,45122,0xecd08083b2c9c1,0x10566383ad49c7,4123023],[0x2501200500f,0xecd48083b2d9c1,0xece212c3ad59c6,0x105653003ea04c,4104207],[0x100b03100504801f,15,0x4f1880403e91c1,0x105661c3b36202,0xfba6280415989],[0x102101201f03100f,6,0xecc88083b2e9c1,62101777],[0x100301001901600f,0x100700600c020005,0x3101f01500800a,0x4f3e80803ff1c1],[0x1900a01001600f,0x4f407083b2f9c1,0xffc52c13d0a02,62101778]]))))) (TN (TN (TN (TN (TN (
+  TL [[0x101200d001005004,0x3007017002,61446663],[0x7017002005004,0xea6280c3aa29c3,0xea6a8181388a05,4141075],[0x100300a01a001005,0x4019012010011],[0x101f012007016010,0x1100500c021020,0xea8e80803f31c2,20504858],[0x100601101001600f,10,0xea94808138f1c2,20511235],[0x101f01101601000f,40966,0xea9880c1390202,20504721],[0x1004006023022005,0x100701f01200c002,147466,0xfa860403ea180],[0x100f012022004005,0x100a00701f023006,36,0xfa85083a9e980,0xfa403c3aa68ce,0xea9c24803f3011,4182035]]) (
+  TL [[0x101400c001025061,0x101903100901f005,0x1101b008,0xed028003b3f980,0xfd67283b38883,0xfd604c13d7a0a,0x121c76c03f5816],[0x101b02700c007004,0x5f00301d01f,0xfcc50803eb842,0x4f6a21413da182,20820428],[0x104000f03101b014,0x1900a00701600c,0x121c60c3b41980,20689417],[0x100800100300f004,0x100500a00700600c,16,62149121],[0x101601f01401b011,6,0xfac50c3b43980,20742664],[0x101401b019004015,0x1d01c00f05001f,20674945],[0x101401901500c004,0x501f00301b,0x4e4a6083ad6980],[0x101101b019004015,0x105c01601d010050,0x4703100c,20828545]])) (
+  TL [[0x1007057003016015,0x102b00402e01f01b,15,0x4e6c444139b10e,0xec4435c3b10895],[0x55003015016,0x4e6621c3aed846,0x4ea42283aee049,0xec462383b0884d,61939920],[0x102b02c02e016015,42,0x4e6843804030cd,0x4ea644404030d0,0xec4c4643b12913],[0x100502c00100302a,0x3f00f02b],[0x100f01d019005003,0x101603902a01001b,18,4139085],[0x100501900400f003,0x100a00701301f010,18,4151319],[0x101900400f010003,0x101300a00c005016,18],[0x100f00500400302a,0x12016010,0xfca03803f284d]])) (TN (TN (
+  TL [[0x102e01500400502a,27,0xfb4514040b944,0xfca538040394d,0x4e583403ae190f,0xeb8e4443ae2910,0x102655003ed054],[0x101b01901f00502a,0x1031038004008013,114710,0xeb9245803eb0d4,0xeb9636004038d7,0xeb9a36804038d9],[0x102d02a01900500c,0x100401401304f00f,0x4e01c01b03901f,0x102860c3a9b880,0x100c61c040c985,0x100c6240403188,0x100c03c040318b,0xfe63440403010,0xfac34c0403012,0x100c3580403195,0xeb9e45c00260d7,0x100c26404098d8,4206811],[0x102e01b01500502a,114713,0xeb9244c03eb013,4206804],[0x101b01902d01502e,28,0xfb460c3a9c880,0x4e5a8243ae8a03,0x100e04c1396212,0xeb9e4500403814,4208793],[0x101602c01901502e,27,0xeba660c3a9d880,0x10302183aeaa03,0x10266303aeba09,0xebb28483adda0f,0x10260503ae58d3,0x10722680409815,4233627],[0x2a01b01602e,0xffc4503aeda0b,0xeb9a45c0403216,4311325],[0x101b00100302e02a,0x101000f02b013005,0x1c004015,4206804]]) (
+  TL [[0xc01101e019016,0x4fec44413fe110,0x4e6e44c13fd112],[0x1003014011015016,0xb04800601f019,20746382],[0x101b01401f011016,49224,20746382],[0x100200601e01b016,0x2000101f,0xed644403b5890e,62241041],[0x101901500400500c,0x102205001b01f006,339988,0xfce700043d980,0xfb460c3b03a00,0xfb464803ea092,20523538],[0x100401400c005026,0x102501f018019050,0x800e01b006,0xec1280403ed001,0xfb406003e90d6],[0x100c004012003005,0x100a006017002022,86051],[0x101900a01700c007,8241,0xec1a50003fd040,0xed764503b5ca0f]])) (
+  TL [[0x104601b019014015,0x100501f01c00203e,10,0x4e4a60813b7981,4112399],[0x101600400d005007,31,0xfcc62003f31c0,4141449],[0x100f02501f00501b,8198,61622592],[0x100d01b016010007,0x2100400501f,0x4ef661c3ac5940,0x4efc44c3b2090e],[0x100402801a007005,126990,0xeb1e7003ac6940,0xec8661c03f3147,0x4e4e62003f3008,0xfb204c03f300a],[0x100500201d007004,23,0xec8e8003b22980,62016010],[0x103101d01b007004,0x1f00505c,0xfcc5083ac8940,0xfce10c3b21982,0x4e4e60c03f3143,0x4ef674403f3045,4110355],[127003,0xeb2e50003e9040,0x4efe6183b25981,62024207]]))) (TN (TN (TN (
+  TL [[0x1f00700402a005,0xeb1a50c3a9a900,0xeab25143ac79c3,0xeac65283ac8948,0xeada42c3ab588b,0xeb2a5303ac984c,0xeae413813939cc,0xeb3014c3abb94e,61655379],[0x103d01f01d01b005,46,61622559],[0x101b03300f011030,0x400600d01f,0xffc4643ace114,0xeb3a4743ac591c,4108576],[0x101f02a01000f003,0x3100502b,0x100e36403eb0d1],[0x103f02d014005003,0x1201603101b010,0xfb4030040c00b,61667473],[0x100400302a019005,0x1000f01c01b,61671641],[0x100502a003019015,31,0xfb48283ad1a03,4276513],[0x102a003019015005,49,0x10528283ad2a03]]) (
+  TL [[0x101901d01f008016,49180,0x4fa244813e590e],[0x101f01901b00c005,151553,0xebde70003ed140,0xfb451c03ea047,20550023],[0x100101b01901500c,0x1f05000301d,0x4e646083af8980],[0x101901601f007005,163841,0xebe670003ed140,0xfb451c03ea847,0xed32650139a187],[0x100101d019007015,0x1b05001c00301f,0x4e686083afa980,62183828],[0x1f01b016007,0xed326040403940,62183814],[0x100f00500402a003,0x100a00700600c010,73750,0x101a038040380d,62187730],[0x100701201700500f,31,0x4ecc70c3b4e9c1,0xed3e7203b17203,0x10565303b50a08]])) (
+  TL [[0x101f01900c003005,0x1601b00f],[0x1031019007003005,0x600c058010,0xfae03413b10c9],[0x1031019007003005,16,20648007],[0x100701b01200500f,126986,0x4ecc70c3b139c1,0xfd65303b17203],[0x104004f01b014005,31,20660612],[0x100100c01300400f,0x101f00200301d008,73733,0x4ed28243b18204],[0x101201001301b004,20502,20652418],[0x101f00e00c007005,0x1600101b,0xfb211c0409940,0x4eda61c03f3147]])) (TN (
+  TL [[0x101001600703f02c,0x2b00c01f01b005,0xfcc7083aff982,0x100e6203b00a02,0xec0682004099c8,0xfcc734040398d,0x10260381393a0d,0xebf44440409811,0x10d026404038d3,0x4e8646803eb09a],[0x101b01000701f016,0x3f02b00c,0x10a2044042880f,0x100e2483afe111,0x4e8845403ff095,20588825],[0x101602c01500f02e,0x101f020011001003,0x500a00700600c,0x4e8c80803eb182,0x4e8e82003ff183,0x4e4a83403ff189,0x4435003ff18e,0x2075400138d5,0xffc2640016817,4190362],[0x102d02c01101600f,0x1203801002e,0x4e9070803ff142,0xec0a71c03ff147,0x4e4a72c03ff14b,0x4e9424803ff00c,20586643],[0x100100301f00f016,0x100600c01b011015,0x2a00402e00a007,0xfac03c03eb00e,0xfac25403eb013,92185],[0x101f02d01101600f,0x1201b01002c,0xfac51c03eb142,0xfac03003eb00b,0x4e8624403eb00f],[0x1902202b00c,0x10f682403ea100,4117007],[0x100300c050001005,0x103002b02f02e026,0x1b05301f015019,0xfb40103a9f900,0xfb402403ed006,0xfb473803ed00d,0xfb40401392a0e,0xfb40580016892,0xfb406000150d7]]) (
+  TL [[0x101101400102a005,0x1003100f01f,0x1052730045b1cb,62093529],[0x103100501704201f,110612,0xecde61c3b36a01,0x4f3083c3b3898a],[0x100103a01100501b,3,20760965],[0x103700100c00800f,0x100501900301d004,73759,0x4f348283b31203],[0x100601201901f005,0x103800203100f025,10,0x4f1261c3ad1940],[0x100f00c003004015,0x103101405b01f005,16,0x4f1280c3b29a01],[0x101901201701f005,110641,0x10505183b2a9c1],[0x101901202801f005,0x10038016031,0x4f1661c3ad2940,20730250]])))) (TN (TN (TN (TN (
+  TL [[0x102a01301000f003,0x1b00402b,0x100c35003ed0d1],[0x100f02b011003005,0x1201601f01c02c,0x100e030040380b],[0x100501b014004003,24607,0x101e46c0407118,0xeab247403ed11c,61526303],[0x101b00401403002f,31,0x10222280408087,61528340],[0x100501c011004003,53297,0xeaba4700409119,61536541],[0x101c011004032033,0x30016031,0x102622c03f2087,61540629],[0x1015030001003004,0x601f01b,0xeac6474040381c],[0x1015033001003004,0xd03101c,0xeace4743ab291c]]) (
+  TL [[0x100801402a00501f,0x100c00901905a001,0x1601100a007006,0xed2280c03ea003,4104590],[0x1001005014016011,0x100700600c01f01b,56,0x4ec044403ea091,0xed2645403ff095,20556056],[0x100c01f001026005,0x101b006019004014,0x11031025,0xed1a80003ea000,0x4f8882403ea1c9],[0x103102201901f004,0xa038014040,20849026],[0x1007001005028029,0x101600401100d019,0x3801401f031,0xed1e80003ea800,0x4f8a82403ea9c9],[0x100c00900106101f,0x1004019025005014,0x16031008,0xed2280003ea000],[0x100a006016014011,0x1f031019,0xfca5083b49980,20855239],[0x100701201700500f,57,0xed2c70c3ad99c1,0xeb627183a99203,4100428]])) (
+  TL [[0x100400f01900502a,0x101200301b00c015,0x1000a00700601f,0xfd672403f5983,0xfac2383b14a09,0x4eb883803f59ce,0x2c76c03f2890],[0x100401900501b016,0x100c010012003015,7],[0x100300401b00f012,0x100600c01601f010,0x501900a007],[0x100301b01001600f,0x101900700600c004,80,0x4eba44403f2891,61954328],[0x101d01f019005003,0x1201601001b00f],[0x1100c00e003005],[0x101101600c003005,15],[0x100e01100d003005,12,61958417]])) (TN (TN (
+  TL [[0x100401f01500502a,0x51031038,0xeb9244c03eb013,0xfb436003ed0d7],[0x2e03102a,0xfb48280414a03,0xfac45003ed210,0xeb9645803ed215,0x108e48803ed11b],[0x102d02a00f01f015,331825,0xebca61003ea080,0xebce81004039c4,0x100e7280403987,0xfb463c3af4a0a,0x100e04803f98d1,0x4e6484c03ee9d3,0xfb42580403814,0xfb43680403897,4348379],[0x102c02a01501f016,200760,0x4e6682803ed184,0xff634003ed00f,0x4e6884c3ae68d2,0xfb425803ed015,0xfb43640423898,4360603],[0x101500100300502a,0x103801f01000f02b,90161,0x100e36403eb0d1,4116698],[0x604203101f,0xebd660c0403940,0x4e6c6203ad9986],[0x101500801602a005,233499,0xebbe2303ac3944,0x100e034139890c,0xfb415003ed00e],[0x102c01601001502e,0x1019013011001003,0x501b00a00c051,0xeafe60c3ac1982,0x4e748381393a0d,0x563500403811,0x4e35400079d4,37335]]) (
+  TL [[0x1007019031005028,0x1f00d029038,0x105262004149c0,0xfb462403e9889,0xed4c83c041318c],[0x106100c00501b025,0x1c01903100901f,0xfa820c03f59c0,0xfd622003f5987,0xfb862803ea08a,0x101076c03ea016],[0x100500c007025031,0x100906c00401201f,0x38002019,0xfb20043b0c9c0,0xed8c61c3b61a01,0xfb273c03ee18a,0xed4e8481403a0f,62200347],[0x100d008005016007,10,0xfb462004149c0],[0x1010023003007005,0x1017002027004012,86026],[0x106205c005019007,10,0x104c6040413180,0x4fb28500404983],[0x100c01f01b05b015,0x101d031014008019,28,0x10846040403980,0xfb861003e9084,62237202],[0x100501500700c031,0x101405900801f063,0x38002019048,0xed8a6040409980,0x4e6c81c03ee184,0xed528481404a0f]])) (
+  TL [[0x301501f01200f,0x4f0a22003e9006],[0x100302201500501f,0x101901200f00802a,0x3801000a007002,0xeca682003ed182,0xecaa46413c4a0d],[0x103801501f031005,0x101200802a003027,0xf00700c002019,0x4e6c8200414982,0x4f1483003e980c,0x2c75813c5a0d],[0x101500f00502a01f,0x1048019008003012,0x1000a00700600c,0x4e6c8243b2b983,45531],[0x104203101200f01f,294935,0x100e5040403940,0xecb660c3b2c943,0x4f1872003e9148,0xfa453003e900b,0xecba7503b2a890],[0x100800301001600f,0x100700600c01f01b,56,0x4f1c44403e9091,0xecbe45403ff095,0x4e6c4603b2e916],[0x1400700e003005,61978897],[0x1f01701200500f,0xec7080c3b279c1]]))) (TN (TN (TN (
+  TL [[0x102a01301b004005,114713,20531408],[0x101000f005004003,0x101b00c01301902a,73750,4139085],[0x100100300f01502e,0x100500a00701901f,65570,0xeb5a8203aba982,0x100e0401392a0d,0x100e7581395110],[0x102a01f015007005,0x102b02701b001003,15,0xfb472403ed183,0xfb40343ad7a09,0x4e4e83803ed00e,0x102666c03ed011],[0x100f00500802a003,0x12016010,0xfb4038040380d,61704402],[0x100400500102a015,200735,0x100e36403eb0d0,4116698],[0x100f00501f008003,0x1201603102a010,61708498],[0x101001c00702c016,0x100c031044001005,258066,0xfcc7083ada982,0xeb644183adba02,0xfe623404099c8,0x102603803f31cd,0xeb684440409811,61720730]]) (
+  TL [[0xc01f03801b016,0x4fca44813f4911,62228755],[0x1011005031016007,0x1f00d00a,0xed4041803f31c0,0xfcc62403f3187,0x4fd446003ea898,20928794],[0x101b01001600e00d,0x65005038,0xec027003aff940,0xfcc01c3b51105,0xed662441393987,0xed502483b16911],[0x101003103801b007,0x1601f00a,0xfcc6040409980,0x104c21803f3183,0x4fd845c03eb817,20932890],[0x106703801101b047,0x5300705f066,0xec066000403940,0xfcc50803f3842,0xed6c2401393982,62214290],[0x3101b00a00701f,0x4e86500138e040,0x4fdc50c13f5941,0x4f2451c13f6945,20924876],[0x101f00701b010016,12],[0x100701f01b011016,0x5300c063,0x4fe043813f788e,20941072]])) (
+  TL [[0x100e014006003005,7,61978897],[0x100701201f00500f,10,0xec708083b1a9c1],[0x101a01900e00d005,0x16028011050,0x4ee46180409140],[0x101a00e00700d005,0x1f00a016004028,0xfcc51c3aae940,20683143],[0x102800e00d007005,0x1a016029019,0xeac27003aaf940,0x4e4e61c03f3147],[0x103d00100501b014,0x101900a00705301f,80,0x4ee8410045b0c3,0xec7225c03f980f,61987095],[0x3d00101b014,0x4ee8220045b047],[0x101f01b025005014,0x100201900a007001,8,0x4eec8243b1c980]])) (TN (
+  TL [[0x100503f00100302a,0x2d00f02b004013],[0x100f01200400502a,258093],[0x2a01902702e007,0xeb5441c03ea900,0xfcc83c0413209],[0x1007050015001005,0x103403202e029003,0xd031019033035,0x10523103aa1900,0xeb5031803f30c5,0xfe83243ad6106,0xeba62343ada98c,0x4e4e83803f31ce,0xebcc24403f30d0,0x582483af6111,0xfb4058000b1d3,0x1e75c00158d7,0x540603ac6898,61864347],[0x103400702702902e,53,0xec2680403f3001,0xfcc61803f30c3,0x102623003f3187,0xfcc26004149d3,0xfcc66c041489a],[0x103503402e029032,0x50001033,0xfcc5083b0a8c2,0xebaa2183adb985,0xfcc51c3b0b847,0xfcc1240414848,0xebd0228040980a,0x105203c3aff1cc,0xfcc04403f3010,0xec341483ac7891,0xec026500414813],[0x1019007003027015,0xf02b031050,0xfcc3401393a0e,0xfb4058139b111,4209051],[0x5405500501502e,0xec268040413001,0x10262300413086,0x102666004131d3,0x102666c041309a]]) (
+  TL [[0x100100504001b011,0x100c03100303401c,0x50019007,0x4f4641404148c3,0x4f4844003f9810,4493336],[0x103404001c01b011,1,0x4f462240414847],[0x102804701a011005,0x3105f040,4221248],[0x104701b019015011,0x501f00203c05f,0x4e4e60813b9181,4139023],[0x1051011019005016,0xc06001b,20793618],[0x101101f01c005016,49177,20797714],[0x101002100f009016,102401],[0x101900100500802a,0x103801f01101b014,331825,0x1052718045b1c5,0xecea36403eb0d0]])))))
+noncomputable def s29_h8 (i : Nat) : List Nat := s29_hT8.get [] i
+noncomputable def s29_chk8 (j : Nat) : Bool := stOKF false s29_T s29_t 7 205 s29_st7 (s29_st8 j) (s29_h8 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_15 : ∀ j, 480 ≤ j → j < 512 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 32 480 = true)
+theorem s29_C8_0 : sp s29_chk8 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C8_16 : ∀ j, 512 ≤ j → j < 534 → s29_chk8 j = true := span_ok (by decide +kernel : span s29_chk8 22 512 = true)
-private theorem s29_C8 : ∀ j, 0 ≤ j → j < 534 → s29_chk8 j = true := (range_split s29_C8_0 (range_split s29_C8_1 (range_split s29_C8_2 (range_split s29_C8_3 (range_split s29_C8_4 (range_split s29_C8_5 (range_split s29_C8_6 (range_split s29_C8_7 (range_split s29_C8_8 (range_split s29_C8_9 (range_split s29_C8_10 (range_split s29_C8_11 (range_split s29_C8_12 (range_split s29_C8_13 (range_split s29_C8_14 (range_split s29_C8_15 s29_C8_16))))))))))))))))
-theorem s29_I8 : LevelNF false s29_T 8 534 s29_st8 := levelStepF s29_B s29_W s29_I7 s29_C8
-noncomputable def s29_st9_0 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw138,sw33]
-  | 1 => [sw0,sw1,sw2,sw3,sw5,sw286]
-  | 2 => [sw9,sw0,sw26,sw2,sw3,sw5,sw33]
-  | 3 => [sw9,sw0,sw1,sw2,sw144,sw3,sw5,sw33]
-  | 4 => [sw9,sw0,sw1,sw2,sw3,sw23,sw5,sw33]
-  | 5 => [sw9,sw0,sw1,sw162,sw2,sw3,sw5,sw33]
-  | 6 => [sw9,sw0,sw1,sw2,sw3,sw21,sw5,sw33]
-  | 7 => [sw9,sw0,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 8 => [sw9,sw0,sw1,sw2,sw3,sw5,sw362,sw33]
-  | 9 => [sw9,sw0,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 10 => [sw9,sw0,sw1,sw2,sw3,sw5,sw363,sw33]
-  | 11 => [sw9,sw0,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 12 => [sw9,sw0,sw1,sw2,sw3,sw5,sw33,sw364]
-  | 13 => [sw11,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw26,sw2,sw144,sw3,sw5,sw33]
-  | 15 => [sw83,sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 16 => [sw0,sw1,sw26,sw2,sw3,sw23,sw5,sw33]
-  | 17 => [sw0,sw1,sw26,sw2,sw19,sw3,sw5,sw33]
-  | 18 => [sw0,sw1,sw26,sw2,sw3,sw20,sw5,sw33]
-  | 19 => [sw0,sw1,sw29,sw26,sw2,sw3,sw5,sw33]
-  | 20 => [sw0,sw1,sw29,sw2,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw26,sw2,sw24,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw30,sw26,sw2,sw3,sw5,sw33]
-  | 23 => [sw0,sw1,sw30,sw2,sw3,sw5,sw33]
-  | 24 => [sw0,sw1,sw26,sw2,sw3,sw292,sw5,sw33]
-  | 25 => [sw0,sw1,sw26,sw162,sw2,sw3,sw5,sw33]
-  | 26 => [sw0,sw1,sw26,sw2,sw3,sw21,sw5,sw33]
-  | 27 => [sw0,sw1,sw26,sw70,sw2,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw26,sw2,sw3,sw5,sw362,sw33]
-  | 29 => [sw0,sw1,sw26,sw71,sw2,sw3,sw5,sw33]
-  | 30 => [sw0,sw1,sw26,sw2,sw3,sw5,sw363,sw33]
-  | 31 => [sw0,sw1,sw26,sw2,sw49,sw3,sw5,sw33]
-  | 32 => [sw0,sw1,sw26,sw2,sw3,sw5,sw33,sw364]
-  | 33 => [sw11,sw0,sw1,sw73,sw2,sw3,sw5,sw33]
-  | 34 => [sw0,sw1,sw73,sw2,sw3,sw5,sw33]
-  | 35 => [sw365,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 36 => [sw11,sw0,sw1,sw2,sw196,sw5,sw33]
-  | 37 => [sw0,sw1,sw2,sw3,sw5,sw193]
-  | 38 => [sw366,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 39 => [sw11,sw0,sw1,sw2,sw3,sw5,sw296,sw33]
-  | 40 => [sw310,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 41 => [sw11,sw0,sw1,sw2,sw3,sw5,sw33,sw297]
-  | 42 => [sw11,sw0,sw1,sw144,sw3,sw5,sw33]
-  | 43 => [sw11,sw0,sw1,sw2,sw3,sw5,sw151,sw33]
-  | 44 => [sw11,sw0,sw1,sw2,sw3,sw5,sw33,sw152]
-  | 45 => [sw11,sw0,sw14,sw1,sw2,sw3,sw5,sw33]
-  | 46 => [sw11,sw0,sw306,sw1,sw2,sw3,sw5,sw33]
-  | 47 => [sw11,sw0,sw1,sw2,sw3,sw5,sw153,sw33]
-  | 48 => [sw11,sw0,sw311,sw1,sw2,sw3,sw5,sw33]
-  | 49 => [sw11,sw0,sw1,sw2,sw3,sw5,sw33,sw154]
-  | 50 => [sw11,sw0,sw1,sw2,sw48,sw3,sw5,sw33]
-  | 51 => [sw11,sw0,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 52 => [sw11,sw0,sw1,sw2,sw3,sw302,sw5,sw33]
-  | 53 => [sw11,sw0,sw1,sw2,sw3,sw5,sw33,sw136]
-  | 54 => [sw0,sw1,sw2,sw144,sw3,sw5,sw151,sw33]
-  | 55 => [sw83,sw0,sw1,sw2,sw3,sw5,sw151,sw33]
-  | 56 => [sw0,sw1,sw2,sw144,sw3,sw5,sw33,sw152]
-  | 57 => [sw0,sw199,sw1,sw2,sw3,sw5,sw151,sw33]
-  | 58 => [sw0,sw1,sw2,sw144,sw3,sw5,sw153,sw33]
-  | 59 => [sw0,sw14,sw1,sw2,sw3,sw5,sw151,sw33]
-  | 60 => [sw0,sw1,sw2,sw144,sw3,sw5,sw33,sw154]
-  | 61 => [sw0,sw1,sw209,sw2,sw3,sw5,sw33]
-  | 62 => [sw0,sw1,sw2,sw97,sw3,sw5,sw33]
-  | 63 => [sw0,sw1,sw2,sw97,sw3,sw5]
-  | _ => []
-noncomputable def s29_st9_1 : Nat → List Nat
-  | 0 => [sw0,sw1,sw162,sw2,sw3,sw5,sw151,sw33]
-  | 1 => [sw0,sw1,sw2,sw144,sw3,sw5,sw33,sw136]
-  | 2 => [sw83,sw0,sw1,sw63,sw2,sw3,sw5,sw33]
-  | 3 => [sw0,sw1,sw63,sw2,sw3,sw5,sw33]
-  | 4 => [sw83,sw0,sw1,sw219,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw2,sw3,sw116,sw33]
-  | 6 => [sw83,sw0,sw1,sw2,sw3,sw5,sw320,sw33]
-  | 7 => [sw327,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 8 => [sw83,sw0,sw1,sw2,sw3,sw5,sw33,sw321]
-  | 9 => [sw83,sw0,sw1,sw2,sw23,sw5,sw33]
-  | 10 => [sw83,sw0,sw1,sw2,sw3,sw5,sw33,sw152]
-  | 11 => [sw83,sw0,sw199,sw1,sw2,sw3,sw5,sw33]
-  | 12 => [sw83,sw0,sw14,sw1,sw2,sw3,sw5,sw33]
-  | 13 => [sw83,sw0,sw306,sw1,sw2,sw3,sw5,sw33]
-  | 14 => [sw83,sw0,sw1,sw2,sw3,sw5,sw153,sw33]
-  | 15 => [sw83,sw0,sw311,sw1,sw2,sw3,sw5,sw33]
-  | 16 => [sw83,sw0,sw1,sw2,sw3,sw5,sw33,sw154]
-  | 17 => [sw83,sw0,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 18 => [sw83,sw0,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 19 => [sw83,sw0,sw1,sw2,sw48,sw3,sw5,sw33]
-  | 20 => [sw83,sw0,sw1,sw2,sw48,sw5,sw33]
-  | 21 => [sw83,sw0,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 22 => [sw83,sw0,sw1,sw2,sw3,sw302,sw5,sw33]
-  | 23 => [sw83,sw0,sw1,sw2,sw3,sw5,sw33,sw136]
-  | 24 => [sw0,sw1,sw2,sw3,sw23,sw5,sw33,sw152]
-  | 25 => [sw0,sw199,sw1,sw2,sw3,sw5,sw33,sw152]
-  | 26 => [sw0,sw1,sw2,sw19,sw3,sw5,sw33,sw152]
-  | 27 => [sw0,sw14,sw1,sw2,sw3,sw5,sw33,sw152]
-  | 28 => [sw0,sw1,sw2,sw3,sw23,sw5,sw33,sw154]
-  | 29 => [sw0,sw1,sw242,sw2,sw3,sw5,sw33]
-  | 30 => [sw0,sw1,sw2,sw240,sw3,sw5,sw33]
-  | 31 => [sw0,sw1,sw162,sw2,sw3,sw5,sw33,sw152]
-  | 32 => [sw0,sw1,sw2,sw3,sw23,sw5,sw33,sw136]
-  | 33 => [sw0,sw1,sw195,sw2,sw3,sw5,sw33]
-  | 34 => [sw0,sw1,sw2,sw3,sw5,sw197]
-  | 35 => [sw0,sw199,sw1,sw2,sw48,sw3,sw5,sw33]
-  | 36 => [sw0,sw199,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 37 => [sw0,sw199,sw1,sw2,sw3,sw302,sw5,sw33]
-  | 38 => [sw0,sw199,sw1,sw2,sw3,sw5,sw33,sw136]
-  | 39 => [sw367,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 40 => [sw0,sw1,sw2,sw19,sw3,sw5,sw153,sw33]
-  | 41 => [sw0,sw1,sw2,sw19,sw3,sw5,sw33,sw154]
-  | 42 => [sw0,sw1,sw256,sw2,sw3,sw5,sw33]
-  | 43 => [sw0,sw1,sw2,sw230,sw3,sw5,sw33]
-  | 44 => [sw0,sw1,sw162,sw2,sw3,sw5,sw153,sw33]
-  | 45 => [sw0,sw1,sw2,sw19,sw3,sw5,sw33,sw136]
-  | 46 => [sw0,sw1,sw17,sw2,sw3,sw5,sw33]
-  | 47 => [sw0,sw14,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 48 => [sw0,sw14,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 49 => [sw0,sw14,sw1,sw2,sw48,sw3,sw5,sw33]
-  | 50 => [sw0,sw14,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 51 => [sw0,sw14,sw1,sw2,sw3,sw302,sw5,sw33]
-  | 52 => [sw0,sw14,sw1,sw2,sw3,sw5,sw33,sw136]
-  | 53 => [sw168,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 54 => [sw0,sw1,sw2,sw3,sw20,sw5,sw33,sw154]
-  | 55 => [sw0,sw1,sw71,sw2,sw3,sw5,sw154]
-  | 56 => [sw0,sw1,sw264,sw2,sw3,sw5,sw33]
-  | 57 => [sw0,sw1,sw2,sw134,sw3,sw5,sw33]
-  | 58 => [sw0,sw1,sw162,sw2,sw3,sw5,sw33,sw154]
-  | 59 => [sw0,sw1,sw2,sw3,sw20,sw5,sw33,sw136]
-  | 60 => [sw0,sw1,sw287,sw2,sw3,sw5,sw33]
-  | 61 => [sw0,sw1,sw288,sw2,sw3,sw5,sw33]
-  | 62 => [sw0,sw1,sw162,sw2,sw3,sw302,sw5,sw33]
-  | 63 => [sw0,sw1,sw162,sw2,sw3,sw5,sw33,sw136]
-  | _ => []
-noncomputable def s29_st9_2 : Nat → List Nat
-  | 0 => [sw265,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 1 => [sw0,sw1,sw71,sw3,sw21,sw5,sw33]
-  | 2 => [sw0,sw1,sw71,sw2,sw3,sw5,sw136]
-  | 3 => [sw0,sw1,sw2,sw49,sw3,sw5,sw136]
-  | 4 => [sw0,sw1,sw126,sw2,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw126,sw3,sw5,sw33]
-  | 6 => [sw0,sw1,sw2,sw99,sw3,sw5,sw33]
-  | 7 => [sw0,sw1,sw2,sw99,sw5,sw33]
-  | 8 => [sw0,sw1,sw2,sw3,sw21,sw5,sw33,sw136]
-  | 9 => [sw0,sw1,sw70,sw2,sw35,sw3,sw5,sw33]
-  | 10 => [sw0,sw1,sw2,sw35,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw70,sw2,sw51,sw3,sw5,sw33]
-  | 12 => [sw0,sw1,sw2,sw51,sw3,sw5,sw33]
-  | 13 => [sw0,sw1,sw70,sw71,sw3,sw5,sw33]
-  | 14 => [sw0,sw1,sw70,sw2,sw49,sw3,sw5,sw33]
-  | 15 => [sw368,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 16 => [sw0,sw1,sw71,sw2,sw37,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw2,sw37,sw3,sw5,sw33]
-  | 18 => [sw0,sw1,sw71,sw2,sw54,sw3,sw5,sw33]
-  | 19 => [sw0,sw1,sw2,sw54,sw3,sw5,sw33]
-  | 20 => [sw0,sw1,sw71,sw2,sw48,sw3,sw5,sw33]
-  | 21 => [sw0,sw1,sw71,sw2,sw49,sw3,sw5,sw33]
-  | 22 => [sw0,sw1,sw71,sw2,sw49,sw3,sw5]
-  | 23 => [sw369,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 24 => [sw327,sw0,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 25 => [sw0,sw1,sw2,sw49,sw3,sw92,sw5,sw33]
-  | 26 => [sw0,sw1,sw2,sw3,sw92,sw5,sw33]
-  | 27 => [sw0,sw356,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 28 => [sw0,sw1,sw2,sw49,sw3,sw93,sw5,sw33]
-  | 29 => [sw0,sw1,sw2,sw3,sw93,sw5,sw33]
-  | 30 => [sw0,sw1,sw288,sw2,sw49,sw3,sw5,sw33]
-  | 31 => [sw370,sw0,sw1,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_st9 (i : Nat) : List Nat :=
-  match i / 64 with
-  | 0 => s29_st9_0 (i % 64)
-  | 1 => s29_st9_1 (i % 64)
-  | 2 => s29_st9_2 (i % 64)
-  | _ => []
-noncomputable def s29_h9_0 : Nat → List (List Nat)
-  | 0 => [[0],[2,10000],[2,10064],[2,5],[2,9],[0],[0],[0],[0],[10128,10192],[9],[9],[9],[9],[9]]
-  | 1 => [[0],[2,10256],[2,10320],[2,9],[2,9],[0],[0],[0],[0],[10384,10448],[9],[9],[9],[9],[9]]
-  | 2 => [[],[],[0],[0],[0],[0],[],[2,10512],[2],[2,10513],[2],[10576,4],[10640,4],[10577,21],[10641,12],[4],[10704,4],[10768,4],[10769,4],[12],[23]]
-  | 3 => [[],[],[2,1],[],[2,4,27],[2,5,10000],[2,16,10256],[2,3,10512],[2],[],[2],[2],[2],[3],[3],[3],[3],[3],[],[3],[3],[3],[3,4],[3,10833],[3,10896,10960],[4],[4],[23]]
-  | 4 => [[],[],[2,4,27],[2,4,14],[],[2,8,10064],[2,12,10320],[2],[2],[2],[],[2],[2],[4],[4],[4,0],[7],[7],[4],[4],[4],[4],[],[4],[4],[4,11025],[4,12],[12]]
-  | 5 => [[],[],[3,4,0,27],[3,4,1],[3,4,14],[3,4,11,10128],[3,4,18,10384],[4],[4],[4],[4],[4],[4],[3,4],[3],[3,4],[3,10],[3,10],[],[],[4,11088],[4,11152],[3],[4],[4],[4],[4],[2009,12]]
-  | 6 => [[],[],[3,1],[3,4,14],[3,0,1],[3,13,10192],[3,12,10448],[3,4],[3],[4],[3,2],[4],[4],[3],[3],[3,0],[3],[3],[3],[],[3],[3,12],[],[4,11217],[4,12],[3,11281,11345],[3,12,11409],[12]]
-  | 7 => [[],[],[3,11,0,34,11472,11536],[3,11,34,1],[3,31,4,34,20,27],[3,15,21,34,5,9],[3,11,23,34,9],[34,10704],[4,2002,11600],[4],[4],[4,21],[4,23],[3,34],[3],[3,4],[3,21],[3,23],[],[30,11088,4],[],[30,11089,23],[4],[3],[30,11664,3],[35,11665,4],[2018],[23]]
-  | 8 => [[],[],[3,1],[3,4,27],[3,5],[3,0,1],[3,9],[3,4],[3],[4],[4],[3,2],[4],[3],[3],[3],[3,0],[3],[3],[3],[],[3],[4],[3,4],[4],[],[21],[3,23]]
-  | 9 => [[],[],[3,6,0,38,11728,11792],[3,11,38,1],[3,38,20,27],[3,38,6,9],[3,6,12,38,9],[38,10768],[4,2001,11856],[4],[4],[4,23],[4,12],[3,38],[3],[3,4],[3,23],[3,12,38],[],[30,11152,4],[30,11089,23],[],[4,12],[30,11664,3],[3],[11920,4],[12,11984],[23,11216]]
-  | 10 => [[],[],[4,27],[4,14],[4,5],[4,0,5],[4,9],[4],[4],[4],[4],[4],[4],[4],[4],[7],[4,0],[7],[4],[4],[4],[4],[4],[],[4],[],[12],[4,12]]
-  | 11 => [[],[],[4,11,12,27],[4,6,0,12,12048],[4,12,14],[4,12,6,9],[4,6,12,9],[12],[4],[4,12],[4],[4,12],[4,12],[7,4],[7,12],[7],[7,23],[7,12],[12,11152],[4,12],[2018,4],[12,11984],[],[12,11153],[],[12,11985],[4],[12]]
-  | 12 => [[],[],[4,27],[4,14],[4,9],[4,9],[4,0,9],[4],[4],[4],[4],[4],[4],[4],[4],[7],[7],[4,0],[4],[4],[4],[4],[4],[4],[],[12],[4,23],[]]
-  | 13 => [[],[2,12112],[],[],[2,41,12177],[2,44],[2,43],[2],[],[2],[2],[2],[2],[],[24,4],[24,4],[24,21],[24,12],[45,4],[2020,12240,4],[2020,12304,11],[2021,11,12],[4],[45,4],[45,4],[2020],[12],[23]]
-  | 14 => [[2,3,10512],[],[2],[],[2,4],[2,12368,12432],[2,12496,12560],[],[3,41],[3,0,41],[3,4],[3,12624],[3,12688],[41,12752,12816],[41,0],[41],[12881,31,12944,5],[13009,49,13072,16],[],[4,41],[41],[41],[4,41],[41,13137],[41,13200,13264],[41],[41],[13329,13392]]
-  | 15 => [[],[2,13456],[],[2,41,13521],[],[2,44],[2,43],[2],[],[2],[2],[2],[2],[],[55,4],[55,4],[55,21],[55,12],[2029,13584,4],[2009,31,4],[2041,31,21],[2009,49,12],[4],[13648,4],[13712,4],[13776,13840,4],[12],[23]]
-  | 16 => [[2],[],[2,4],[2],[],[2,12497,12561],[2,12],[],[7,4],[7,41],[7,0,41],[7,2021],[7,12],[41],[41,13904,13968],[41,0],[2033,46,8],[2009,66,12],[4,41],[4,41],[41],[41],[],[41],[12],[41,14033],[12,14097,41],[2009,12]]
-  | 17 => [[0],[],[4,41],[4,2,41],[4],[4,12625],[4,2021],[],[0],[],[0],[0,14160],[0,14224],[41,14288,14352],[26,12112,41,14416],[41],[2020,31,69],[2021,49,70],[],[4],[41],[41],[4,41],[41,14481],[41,14544],[41],[41],[2020,2027]]
-  | 18 => [[0],[],[4],[4,41],[4,2,41,14608],[4,12689],[4,12],[],[0],[0],[],[0,14225],[0,12],[41],[41,14672,14736],[26,13456,41,14800],[2020,46,71],[2009,66,12],[4,41],[4,41],[41],[41],[],[41,14865],[12],[41,14929],[12,14993,41],[2009,12]]
-  | 19 => [[24,10576],[45,2,2029,0],[],[45,41,12752],[2029],[2020,12880],[2029,2027],[24,2020,12112],[],[24,41,14288],[24,41],[24,2020],[24,2027],[],[],[45,15056,41,15120,15185],[45,15248,2020,44],[45,15312,2027,43],[41,15376,15440],[2020,15504,20],[2020,15568,11],[2027,11,18],[41,15632],[45,15696,41],[45,15760,41],[2020],[15824,41],[2020,2027]]
-  | 20 => [[24,15888],[11,1,79,0],[11,41,12816],[13584,20],[12305,11],[11,18],[11,0,79,14416],[11,41,14352],[24,20],[24,11],[11,18],[],[11,79,14],[11,79,5],[11,79,9],[11,79],[11,79],[11,79],[15952,11],[11,18],[11]]
-  | 21 => [[3,4],[],[4],[],[4],[4,12945],[4,2009],[],[3],[],[3,4],[3,26],[3,26],[41,15376,15440],[],[41],[2020,31,16016],[2009,49,16080],[],[4],[41],[41],[4,41,16144],[41,16209,16273],[41,16336,16400],[41],[41],[2009,2027]]
-  | 22 => [[55,10640],[2009,2,0],[],[2020,41],[2009,13904],[2020,13008],[2009],[55,2009,13456],[],[55,41],[55,41,14672],[55,2020],[55,2009],[],[2009,15056,41],[],[2020,15313,44],[2009,16464,43],[2020,15504,31],[41,16528,16592],[2020,31,56],[2009,49,80],[41,16656],[2020],[16720,41],[2020,16784],[2009,16848],[2009,2054]]
-  | 23 => [[55,16912],[31,2,16976,0],[12240,31],[31,41,13968],[31,56],[49,80],[31,0,17040,14800],[55,31],[31,41,14736],[31,56],[49,80],[31,79,1],[],[31,84,5],[31,17104,49,9],[31,17168],[31],[49],[31,17232],[31,17296,41],[31,56]]
-  | 24 => [[4],[],[4],[4],[],[4,13073],[4,12],[],[7,4],[7],[],[7,26],[7,12],[41],[41,16528,16592],[],[2020,46,16081],[2009,66,12],[4,41],[4,41,17360],[41],[41],[],[41],[12],[41,17425,17489],[12,41,17553,17617],[2009,12]]
-  | 25 => [[4],[],[4,2,41],[4],[4],[4,13328],[4,2009],[],[10,0,41],[10],[10],[10,2020],[10,2009],[41,15056,79],[41,15632,79],[41,16656,17168],[2020,31,11],[2009,11,18],[],[],[41,17680],[41,17744],[4,41],[41],[41],[41],[41],[2009,2027]]
-  | 26 => [[3,4],[],[4,41],[4,41],[4,2,41],[4,13393],[4,12],[],[3],[3,4,41],[3,0,41],[3,2020],[3,12],[41],[41],[41,17808,17872],[2020,31,13],[2054,49,12],[4,41],[],[41],[41,17936],[],[41,18001],[12,18065],[41,18129,18193],[12,41,18257,18321],[2020,12]]
-  | 27 => [[34,10704],[],[42,2,18384,18448,18512,18576],[45,41],[13648,41],[42,44],[13649,62],[],[34,2020,18640,18704,18768],[34,41],[34,41],[34,44],[34,62],[42,15248,79,2020,18832,18896,18960],[45,15696,79,41],[2020,31,20],[42,15697,84,44],[2027,11,9],[],[42,17680,41],[],[42,17681,62],[41],[41],[45,19024,41],[42,19025,41],[19088,41],[42,44]]
-  | 28 => [[3,4],[],[4],[4],[4,21],[4,2,41],[4,23],[],[3],[3,4],[3,21],[3,0,41],[3,23],[41],[41],[44],[41,19152,19216],[62],[4],[41],[],[41],[41],[4,41],[41],[],[23],[23,62]]
-  | 29 => [[38,10768],[],[45,2,19280,19344,19408,19472],[45,41],[13712,41],[2027,62],[13777,13841,43],[],[38,2027,19536,19600,19664],[38,41],[38,41],[38,62],[38,43,14864],[45,15312,79,2027,19728,19792,19856],[45,15760,79,41],[16720,49,41],[2027,15953,6],[2027,16785,6,17233,9],[],[45,17744,41],[45,17681,62],[],[41,17936],[45,19024,41],[41],[19920,41],[19984,20048,41],[62,18000]]
-  | 30 => [[4],[],[4],[4],[4,21],[4,2,41],[4,12],[],[7,4],[7],[7,21],[7,0,41],[7,12],[41],[41],[44],[41,20112,20176],[62],[4],[41],[4,41],[41],[41],[],[12],[],[23],[12,62]]
-  | 31 => [[12],[],[12,41],[12,2,20240],[12],[12,62],[12],[],[87,41],[87,12,20304,20368],[87,12],[87,62],[87,12],[15824,11,41],[2009,16464,6,17104,20432,12,20496],[2009,16848,31,17296,12],[15825,31,62],[2009,16849,6,17297,9],[2009,17744,12,41],[41,18065],[19088,41],[19984,20048,12],[],[2009,17745,12,44],[],[19985,20049,12],[12],[62,18064]]
-  | 32 => [[4],[],[4],[4],[4,23],[4,12],[4,2,41],[],[7,4],[7],[7,23],[7,12],[7,0,41],[41],[41],[62],[43],[41,20560,20624],[4],[41],[41],[4,41],[41],[12],[],[23],[23,62],[]]
-  | 33 => [[],[2],[],[],[2,41,20688],[2,20752],[2,20816],[2],[2],[2],[2],[2],[2],[],[11,4],[24,4],[24,11],[11,12],[11,4],[2000,20880,4],[2000,20944,11],[11,12],[4],[11],[11],[2003],[11,4],[11]]
-  | 34 => [[2,12112],[2,12112,0],[2,41,21008],[2,41],[2,21072],[2,21136],[],[24,41],[24,41],[24,21200,21264],[24,21328,21392],[79,41],[21456,21520,41],[21585,84,21648,5],[21712,21776,21840,9],[41],[79,41],[79,41],[21904,41],[21968,41],[22032,22096]]
-  | 35 => [[],[2,22160],[],[],[2,5],[2,9],[2],[2],[2],[2],[2],[11,4],[27],[31,11],[11,12],[4],[11],[11],[27],[11,4],[11]]
-  | 36 => [[],[2,20688],[],[],[2,22225],[2,22289],[2],[2],[2],[2],[2],[11,4],[27],[22352,11],[11,12],[4],[11],[11],[27],[11,4],[11]]
-  | 37 => [[2,12176],[2,22416],[2,22480],[2,9],[2,9],[22544,22608],[22672,22736],[9],[9],[22800,22864],[9],[9],[9],[9],[9]]
-  | 38 => [[],[2,22928,22992],[],[2,14],[],[2,9],[2],[2],[2],[2],[2],[11,4],[31,4],[15,11],[11,12],[4],[11],[11],[15,4],[11,4],[11]]
-  | 39 => [[],[2,20752],[],[2,36,22225],[2],[],[2,9],[2],[2],[2],[2],[2],[2],[11],[2003],[11],[11,24],[11],[4],[11],[11],[11],[11],[11,23056],[11],[],[11],[11]]
-  | 40 => [[],[2,23120,23184],[],[2,14],[2,5,9],[],[2],[2],[2],[2],[2],[11,4],[49,4],[23248,6],[6,12],[4],[11],[6,4],[49,4],[6,4],[6]]
-  | 41 => [[],[2,20816],[],[2,12,22289],[2,9],[2],[],[2],[2],[2],[2],[2],[2],[11],[12],[11],[11,12],[11,12],[4],[11],[11],[11],[11],[11],[11,4],[11],[11],[]]
-  | 42 => [[],[2,21008],[],[2,27],[2],[2],[2],[],[2],[2],[2],[1],[27],[23312,21],[23376,12],[1],[1],[1],[27],[12],[23]]
-  | 43 => [[],[2,21072],[],[2,36,22417],[2,5],[],[2,9],[2],[2],[2],[2],[],[2],[11],[2003],[11],[11,24],[11],[4],[11],[11],[11],[11],[11,23440,23504],[11],[],[11],[11]]
-  | 44 => [[],[2,21136],[],[2,12,22481],[2,9],[2,9],[],[2],[2],[2],[2],[2],[],[11,4],[12],[23],[11,12],[12,24],[4],[11],[11],[11,4],[12],[11,4],[12],[11,12],[12,23],[]]
-  | 45 => [[],[3,2,24,23568,23632],[3,24],[],[4,27],[4,31,2003,25],[4,49,12,22],[3,2,24,23696],[3,24],[3,27],[4],[4,2003],[4,12],[],[3,11,1],[],[3,24,11],[3,11,12],[3],[4,24],[3,24],[3,12],[4],[20,3],[20,3],[27],[12],[31,12]]
-  | 46 => [[],[3,2,24,23760,23825],[3,24],[],[11,31,10,22352,22545],[11,15,5],[11,23248,9],[3,2,24,23888],[3,24],[3,23312],[21,10],[21],[11,23],[],[3,11,1],[3,24,4],[],[3,11,23,24,23952],[3],[3,10],[11,24],[3,23],[10],[11],[11],[31],[11,10],[11]]
-  | 47 => [[],[11,21200,21264],[],[11,90,22609],[11,5],[11,2,5],[11],[21],[11,21],[21],[11],[11,2],[11],[11],[24,26],[11,24],[],[11],[11],[11],[11,79],[11],[11],[11,24016],[11],[],[11],[11]]
-  | 48 => [[],[3,2,11,24080],[3,11,24],[],[11,7,22673],[11],[11],[3,2,11,24144],[3,24],[3,23376],[12],[11],[11],[],[3,11],[3,11,4],[3,11],[],[3],[3,10],[3,11],[11,24],[10],[11],[11],[11],[11],[11]]
-  | 49 => [[],[11,0,12,21328,21392],[],[11,12,22737],[11,12,9],[11,12,9],[11,12,2,9],[12],[12],[12],[12],[11,12],[12],[11,18],[12],[23],[11,24],[],[11,12],[11],[11,18],[11,12,79],[12],[11,12],[12],[11,12],[12,23],[]]
-  | 50 => [[],[4,91,2003,21904],[],[4,15,2,2003,24208,24273,24337],[4,27],[4,15,11,5],[4,49,11,9],[4,2020],[4,27],[4,2003,24400],[4,21],[4,11],[4,12],[11,4],[31,24,2003,24464],[27],[31,11],[11,12],[11,4],[4,27],[11,20],[11],[],[],[11,12],[4],[11,4],[11,12]]
-  | 51 => [[],[4,11,21968],[],[4,6,2,11,24528],[4,11,12,14],[4,11],[4,6,11],[4,12],[4,12],[4,11,12],[4],[4,11],[4,11],[11],[11,12],[12],[11],[11],[11],[4,11],[11],[11],[],[11],[],[11],[4],[11]]
-  | 52 => [[],[11,22032],[],[11,46,22801],[11,2,9],[11],[11],[12,23],[11,23],[12],[11,23],[11],[11],[11],[31,12],[11,23],[11],[11],[11],[11],[11],[11],[11,4],[11],[11],[],[],[11]]
-  | 53 => [[],[11,22096],[],[11,12,22865],[11,5],[11,9],[11,2,5],[12],[11,12],[12],[11],[11,12],[11,2],[11],[12],[11],[11,12],[11,24],[11],[11],[11],[11,79],[11,12],[11],[11,12,24592],[11],[],[]]
-  | 54 => [[2,12368,12432],[2],[],[2,4],[2],[],[2,17],[11,4,28],[28,25],[31,4],[5],[5,3],[11,17],[],[4,28],[5],[5,28,24656],[11],[4,36],[5,28,24657],[5,28,24720],[11,28,24784],[5],[5,31,24785],[11,4],[],[5],[5,17]]
-  | 55 => [[],[2,24848],[2,28,24913],[],[2,5],[],[2,9],[2],[2],[2],[2],[],[2],[2012],[31,4],[21],[21,55],[23],[4],[21],[21,24976],[23],[21],[21,31,25040],[12],[],[21],[21,23]]
-  | 56 => [[2,12496,12560],[2],[],[2,4],[2,17],[2],[],[18,4,29],[29,22],[39],[17],[16],[16,3],[],[4,12],[17],[16],[16,29,25104],[4,39],[17],[16,29,25168],[16,29,25232],[17],[12],[12,31,4],[16],[16,17],[]]
-  | 57 => [[11,25296,25360],[25],[11],[2012,36],[11,23313],[],[11],[],[],[11,36,25425],[11,5],[11,0,5],[11],[11,25],[25],[11],[11,0],[11],[11],[11],[11,79],[11],[11],[11,25488,25552],[11],[],[11],[11]]
-  | 58 => [[3,12624],[11,21],[],[21,10],[5],[5,2],[11,17],[3,92],[3,0,92],[3,10],[3],[],[3,17],[],[10,92],[5],[5,79],[11],[10,56,90],[5],[5,92,25616],[11,92,25680],[5],[5,31],[11,10],[],[5],[5,17]]
-  | 59 => [[25,25744,25808],[25],[2003,31],[31,36],[25,23377],[],[56],[],[25,28],[],[25,5],[25,0,5],[25,9],[25],[25],[25],[25],[25],[31],[25],[25,25872],[56],[25],[25,31,25936],[31,36],[],[25],[25,49]]
-  | 60 => [[3,12688],[12],[],[12],[12,17],[12,16],[12,2,16],[3,95],[3,0,95],[3,10],[3,17],[3],[],[],[10,12],[17],[16,95],[16,79],[10,80,12],[17],[16,95,26000],[16,95,26064],[17],[12],[12,31,4],[16],[16,17],[]]
-  | 61 => [[10832,13136],[11,1,79,24720],[11,28,24656],[24976,20],[9],[9],[11,0,79,26128],[11,79],[25872,20],[9],[9],[],[11,79,14],[9],[9],[11,20],[9],[9],[9],[9],[9]]
-  | 62 => [[10896,13200],[1],[6,2,26192,25232],[27],[23441,6],[6,25041,16,25168],[1],[6,0,26256,26320],[27],[25489,6],[6,25937,16,26000],[1],[1],[1],[1],[6,27],[6,84,5],[],[27],[6,27],[6,26385,26448]]
-  | 63 => [[10960,13264],[1],[25041,26512],[27],[23505,24784],[1],[26576,26640],[27],[25553,25680],[1],[1],[1],[27],[26705,26768],[27]]
-  | _ => []
-noncomputable def s29_h9_1 : Nat → List (List Nat)
-  | 0 => [[4,13328],[4,2,36],[4],[4],[4],[],[4,11],[11,36],[11],[31,4],[11],[11,10],[11],[],[],[11],[11,79,5],[11],[4,11],[11],[11],[11],[11],[11,31,26384],[11],[],[11],[11]]
-  | 1 => [[12,13392],[11,12],[],[12],[5],[11,12,16],[5,2],[11,31,32],[32,22],[31,12],[5],[11,12,16],[5,3],[],[11,12],[5],[11,32],[5,32,26832],[31,33],[5],[11,32,26448],[5,32,26896],[5,33],[11,31,12],[5,31,26960],[5],[],[]]
-  | 2 => [[],[2],[],[2,41,27024],[],[2,27088],[2,27152],[2],[2],[2],[2],[2],[2],[],[55,4],[31,4],[31,21],[49,12],[2012,27216,4],[31,4],[31,21],[49,12],[4],[31],[49],[31,27280],[12],[23]]
-  | 3 => [[2,13456],[2,13456,0],[2,41],[2,41,27344],[2,24848],[2,27408],[],[55,41],[55,41],[55,27472,27536],[55,27600,27664],[27728,79,41],[17040,27792,41],[27857,84,27920,5],[27985,28049,28112,9],[41],[28176,41],[28240,41],[28304,28368,41],[28432,41],[28496,28560]]
-  | 4 => [[],[2,27024],[],[],[2,28625],[2,28689],[2],[2],[2],[2],[2],[27],[27],[31,21],[49,12],[4],[27],[27],[27,28752],[12],[23]]
-  | 5 => [[2,13520],[2,24912],[2,28816],[2,5],[2,9],[28880,28944],[29008,29072],[9],[9],[29136,29200],[9],[9,29264],[9],[9],[9]]
-  | 6 => [[],[2,27088],[2,31,28625],[],[2],[],[2,9],[2],[2],[2],[2],[2],[2],[31],[31],[21],[21,31],[23],[4],[21],[21,31],[23],[21],[21,31,25040],[12],[],[21],[21,23]]
-  | 7 => [[],[2,29328,29392],[2,1],[],[2,5,9],[],[2],[2],[2],[2],[2],[11,4],[31,4],[31,6],[6,12],[4],[11],[6,29456,4],[31,29457],[6,4],[6]]
-  | 8 => [[],[2,27152],[2,39,28689],[],[2,9],[2],[],[2],[2],[2],[2],[2],[2],[49],[12],[23],[12],[12,49],[4],[23],[12],[12,49],[12,23],[12],[12],[12],[12,23],[]]
-  | 9 => [[],[2,27344],[2,27],[],[2],[2],[2],[2],[],[2],[2],[27],[14],[29520,21],[29584,12],[4],[27],[27],[14,29648],[12],[23]]
-  | 10 => [[],[2,27408],[2,29,28817],[],[2,9],[2,9],[],[2],[2],[2],[2],[2],[],[2043],[12],[23],[12],[12,55],[4],[23],[12],[12,29712],[12,23],[12],[12],[12],[12,23],[]]
-  | 11 => [[],[4,0,55,29776,29840],[4,0,55],[4,11,27],[],[4,23249,31,11],[4,11,49,18],[4,55,29904],[4,55],[4],[4,27],[4,2012],[4,2043],[],[],[7,27],[7,31,55,21],[7,49,55,12],[4,27],[7],[7,55],[7,55],[4],[20,4],[20,4],[27,29968],[27],[31,2066]]
-  | 12 => [[],[4,0,31,27792],[4,0,31,55],[4,27],[],[4,31],[4,31,22],[4,31,30032],[4,55],[4],[4,14],[4,31],[4,12],[],[7,27],[],[7,31],[7,31,12],[7,4],[4,14],[7,31],[7,12],[4,27],[27],[27],[14,31],[12,31],[31]]
-  | 13 => [[],[7,2,31,30097],[7,31,55],[21,31,28881],[],[21,15,5],[21,31,9],[7,2,31,30160],[7,55],[21,10],[7,29520],[21],[21,23],[],[7,31],[7,31],[],[7,31,12,30224],[7,10],[7],[21,55],[7,23],[10],[31],[31],[31],[31],[23]]
-  | 14 => [[],[21,27472,27536],[21,92,28945],[],[21,5],[21,2,5],[21,9],[21],[21],[21],[21],[21],[21],[55,26],[31,26],[21,55],[],[23],[31],[21],[21,30288],[23],[21],[21,31,30352],[23],[],[21],[21,23]]
-  | 15 => [[],[7,2,49,30417],[7,49,55],[12,11,10,49,29009],[],[12,49,6],[12,6,9],[7,2,49,30480],[7,55],[12,10],[7,29584],[12,23],[12],[],[7,49],[7,31,4],[7,31,23],[],[7,10],[7],[7,23],[12,55],[10],[49],[49],[49],[12],[23]]
-  | 16 => [[],[12,27600,27664],[12,95,29073],[],[12,9],[12,9],[12,2,9],[12],[12],[12],[12],[12],[12],[55,26],[12],[23],[12,55],[],[12],[23],[12,30544],[12,30608],[12,23],[12],[12,30672],[12],[12,23],[]]
-  | 17 => [[],[4,31,28176],[4,11,2,31,30736],[4,11,27],[],[4,15,21,5],[4,11,23,9],[4,13648],[4,31,30800],[4],[4,27],[4,21],[4,23],[20,31,30864],[20,4],[27],[31],[49,23],[],[20,27],[],[20,31,12],[4],[4],[20,56,4],[27,31,30928],[27],[23]]
-  | 18 => [[],[4,38,49,28240],[4,6,2,49,30992],[4,11,27],[],[4,49,6],[4,6,29456,12,9],[4,13712],[4,49,31056],[4],[4,27],[4,23],[4,12],[20,49,31120],[20,4],[27],[31,23],[49,30544],[],[20,27],[20,31,23],[],[4,12],[20,56],[4],[27,49],[12,27],[23,56]]
-  | 19 => [[],[4,31,28304],[4,27],[4,15,2,31,9],[],[4,15,21,5],[4,31,9],[4,13776],[4],[4,31,31184],[4,14],[4,21],[4,12],[27],[31,31248],[14,31],[31],[49],[27],[4,27],[27],[27],[],[],[31,12],[4,14],[12,31,14],[23,12]]
-  | 20 => [[],[21,27280,28368],[21,27,28752,29265],[21,31,25040,9],[21],[21,29457,23],[21,13840],[21,27],[21,31312,31376],[21],[21,23],[29968,27],[31,31440],[31,21],[49,23],[31],[31,30928],[49],[],[31,23],[23,31504]]
-  | 21 => [[],[4,12,28432],[4,11,12,27],[4,6,2,12,9],[],[4,12,6],[4,6,12],[4,12],[4],[4,12],[4,12],[4,12],[4,12],[27],[12,31],[12,31],[31],[12],[12,27],[4,12],[27],[12,27],[],[12,31],[],[12,31],[4],[12]]
-  | 22 => [[],[12,23,28496],[12,11,23,31,29137],[],[12,6,2,23,9],[12,15,21,5],[12,6,9],[12,23],[12,23],[12,23],[12,23],[12,21],[12],[31],[31],[23,31],[23],[23],[31],[23,31],[23],[23],[23,31],[23],[12],[],[],[12,21]]
-  | 23 => [[],[12,28560],[12,32,29201],[],[12,5],[12,9],[12,2,5],[12],[12],[12],[12],[12],[12],[2066,31],[12],[21],[12],[12,55],[12],[21],[12,56],[12,31568,31632],[12,21,31504],[12],[12,31696],[12,21],[],[]]
-  | 24 => [[2,12],[2,4],[2],[],[2,12],[2],[],[39],[12],[12,22],[80,23],[12],[12,7],[4,12],[4,18,12],[39],[12],[12,20],[],[12],[12],[12,31760],[12,15],[12,31761],[12,31824,9],[12],[12,46],[]]
-  | 25 => [[11,2,18,31888,31952],[22],[11,18],[2043,39],[63],[11,29521],[],[],[],[11,18,12,32017],[11,15,9],[11,18,9],[11,18,0,9],[18,22],[22],[22],[11,18],[18,0],[11,18],[11],[11],[11,18,79],[63],[11,18],[18,32080],[11,18],[18,63],[]]
-  | 26 => [[4,2021],[4,29],[4,2,29],[4],[4,63],[4],[],[18,22],[],[22,4],[22,63],[22,70],[22,0,70],[],[4],[18,4],[18],[18,29],[4,39],[29,15],[29,70],[29,70,32144],[39],[39],[39],[49,18,70],[63,31,69],[]]
-  | 27 => [[12,22,32208],[12,22],[12,39],[12],[12,56],[12,29585],[],[],[22,29],[],[22,9],[22,9],[22,0,9],[22],[12,22],[22],[22],[22],[39],[63],[22],[22,32272],[49,12],[12],[12,31,22,32336],[22],[22,31],[]]
-  | 28 => [[7,12],[12],[12],[],[12],[12],[12],[7,10],[7,12],[7,0,12],[7,23],[7],[],[10,12],[10,18,12],[66,10],[12,101],[12,20],[],[12],[12],[12],[12,15],[12],[12,32400,9],[12],[12,46],[]]
-  | 29 => [[11024,14032],[11,1,79,25232],[11,29,25104],[29712,20],[9],[9,29649],[11,0,79,32464],[11,79],[32272,20],[9],[9],[],[11,79,14],[9],[9],[11,20,32528],[9],[9],[9],[9],[9]]
-  | 30 => [[12,14096],[12,31],[12,2,31824],[12,31760],[9],[9],[32080,31],[31,0,12,32592],[31,32336,12],[9],[9],[31,79,1],[31,32656],[9],[9],[],[9],[9],[9],[9],[9]]
-  | 31 => [[4,2009],[4,2,39],[4],[4],[4,11],[4],[],[11,18,39],[11,4],[39],[80],[11,12,18],[18,10],[],[],[11,15,9],[11,18],[11,18,79,9],[4,18],[11],[11],[11,4],[39],[11,4],[12,31,4],[11,18],[18,31],[]]
-  | 32 => [[12],[12],[12],[],[8],[12],[8,2],[33],[12],[12,22],[8],[12],[8,7],[12],[12,11],[8],[12,33],[8,20,32720],[],[8,12],[12],[8,12,32784],[8,12,32529],[12,32657],[8,12,32848],[8],[],[]]
-  | 33 => [[0],[],[79,41],[29904,41],[23889,25296,25360],[30161,31888,31952],[0],[0],[0],[0],[0],[79,41],[32912,32976,41],[33041,84,33104,5],[33168,33232,33296,9],[41],[79,41],[79,41],[33360,41],[33424,41],[33488,33552]]
-  | 34 => [[0],[23952,25424],[30224,32016],[9],[9],[0],[0],[0],[0],[33616,33680],[9],[9],[9],[9],[9]]
-  | 35 => [[7,91,33360],[7,91],[11,10],[31,23249,2003,33744],[27,29968],[31,11],[11,63],[],[],[7,15,0,91,33809,33873],[7,27],[7,15,11,5],[7,49,11,9],[10,27],[7,91],[7,27],[7,11],[7,63],[11,10],[10,27],[11,20],[11],[],[],[11,49,18],[7],[11,7],[11,33936]]
-  | 36 => [[7,11,33424],[7,87],[11],[11,34000],[27],[11],[11],[],[],[7,6,0,11,34064],[7,11,12,14],[7,11],[7,6,11],[10,27],[7,11,87],[7],[7,11],[7,11],[11],[10,11],[11],[11],[],[11],[],[11],[7],[11]]
-  | 37 => [[11,33488],[22,63],[11],[31,66],[11,63],[11],[11],[],[],[11,46,33617],[11,0,9],[11],[11],[11,63],[22,63],[11,63],[11],[11],[11],[11],[11],[11],[11,7],[11],[11],[],[],[11]]
-  | 38 => [[11,33552],[22],[11],[2066,33],[11],[11,18],[11,34129],[],[],[11,12,33681],[11,5],[11,9],[11,0,5],[11,22],[22],[11],[11,18],[11,0],[11],[11],[11],[11,79],[11,33936],[11],[11,34192,34256],[11],[],[]]
-  | 39 => [[],[2,14416],[1],[2,14],[2,5],[2,9],[2],[1],[2],[2],[2],[1],[24,4],[24,21],[24,12],[1],[1],[1],[27],[12],[23]]
-  | 40 => [[0,14160],[11,3,92],[26,21,92],[26,10],[26,11,69],[26,4,69],[11,63],[0],[],[0],[0],[],[0],[],[10],[11],[11,79,69,34320],[11],[10,56,90],[31,92,69,34321],[26,92,69,34384],[11,3,9],[31],[31,10],[11,10],[],[11],[11,49,69]]
-  | 41 => [[0,14224],[18,3,95],[26,12,95],[26,10],[26,63],[26,18,70],[26,4,70],[0],[],[0],[0],[0],[],[],[10],[18,3],[18,95],[18,79,70,34448],[10,80,12],[95,15],[49,95,70,34512],[26,95,70,34576],[49,10],[49],[49,10],[49,18,70],[63,31,69],[]]
-  | 42 => [[34,14480],[11,2,79,34640],[11,79],[30288,20],[9],[9],[11,0,79,34384],[11,79,34320],[34,20],[9],[9],[],[11,79,14],[9],[9],[11,20,34704],[9],[9],[9],[9],[9]]
-  | 43 => [[38,14544],[1],[6,2,34768,34832],[27],[24017,6],[6,30353,70],[1],[6,0,34896,34576],[27],[38,6],[6,70,34512],[1],[1],[1],[1],[6,27],[6,84,5],[],[27],[6,27],[6,34960]]
-  | 44 => [[10,2020],[11,92],[11],[31,10],[11],[11,4],[11],[10,0,92],[10],[10],[10],[],[10,11],[],[],[11],[11,79,5],[11],[10,11],[11],[11],[11],[11],[11,31],[11],[],[11],[11]]
-  | 45 => [[22,2027],[11,31,32],[32,12],[31,33],[31,11,69],[11,18,70],[69,4],[11,22],[],[22,33],[22,11],[11,18,70],[22,0,69],[],[11,31],[11],[11,32],[11,32,69,35024],[31,33],[31,32,15,34705],[11,32,34960],[32,69,35088],[31,33],[11,31,18],[31,69,35152],[11,31],[],[]]
-  | 46 => [[0],[],[23696,41],[30032,41],[24145,25744,25808],[30481,32208],[0],[0],[0],[0],[0],[35216,79,41],[16976,27792,41],[35281,84,35344,5],[35409,35473,35536,9],[41],[35600,41],[35664,41],[35728,41],[35792,41],[35856,35920]]
-  | 47 => [[3,31,35600],[3,34],[20,31,35984],[20,3],[27],[31],[49,63],[],[3,11,0,31,36048],[3,11,1],[],[3,15,25,5],[3,11,31,9],[3,31,34],[3],[10,27],[3,25],[3,34],[],[20,27],[],[20,31,22],[10],[3],[20,56,3],[27],[27],[31]]
-  | 48 => [[3,38,35664],[3,38],[20,49,36112],[20,3],[27],[31,56],[49],[],[3,6,0,38,49,36176],[3,11,27],[],[3,38,6],[3,6,22,38,9],[3,38],[3],[10,27],[3,38],[3,22,38],[],[20,27],[20,31,49,25],[],[10,27],[20,56],[3],[27],[27],[31,22,56]]
-  | 49 => [[7,31,35728],[7,91],[27],[31,36240],[14,31],[31],[49],[],[7,27],[7,15,0,31,9],[],[7,15,25,5],[7,31,9],[7,10],[7,31,91],[7,14],[7,25],[7,49],[27],[10,14],[27],[27],[],[],[31,22],[7],[14,31],[31,49]]
-  | 50 => [[7,12,31,35792],[7,87],[12,10],[12,31,36304],[12,31],[12,31],[12],[],[7,11,10,27],[7,6,0,12,31,9],[],[7,31],[7,6,12],[7,10],[7,12,87],[7,14],[7,31],[7,12],[27],[10,14],[27],[27],[],[31],[],[14,31],[7],[31]]
-  | 51 => [[22,23,31,35856],[22,63],[31],[31],[31,63],[31],[49],[],[22,11,31],[],[22,6,0,31,9],[22,15,25,5],[22,6,9],[22,31],[31,63],[22,31,63],[22,25],[22],[31],[31],[31],[31],[31],[31],[31],[],[],[22,25]]
-  | 52 => [[12,22,35920],[12,22],[12,31],[12],[12,25],[12,22],[12,36369,22],[],[22,32],[],[22,5],[22,9],[22,0,5],[22],[12,22],[22],[22],[22],[31],[25],[22,56],[22,36432,36496],[25,49],[12,31],[12,31,22,36560],[22,25],[],[]]
-  | 53 => [[],[2,14800],[2,1],[2,0],[2,5],[2,9],[2,14608],[2],[2],[2],[2],[27],[14],[55,21],[55,12],[4],[27],[27],[14,36624],[12],[23]]
-  | 54 => [[0,12],[12],[12],[12],[12],[12],[12],[0],[0],[],[0],[0],[],[10,12],[10,18,12],[66,10],[12,101],[12,20],[],[12,102],[12],[12,36688],[12,15],[12,36689],[12,36752,9],[12],[12,46],[]]
-  | 55 => [[38,14864],[18,36816,36880],[18,95],[30544,101],[9],[9,36625],[18,0,36944],[18,95],[38,101],[9],[],[],[18,101],[9],[],[18,95,37008],[9],[9],[9],[9,37072],[9]]
-  | 56 => [[38,14928],[11,2,79,37136],[11,79],[30608,20],[9],[9],[11,0,79,34576],[11,79,34448],[38,20],[9],[9],[],[11,79,14],[9],[9],[11,20,37200],[9],[9],[9],[9],[9]]
-  | 57 => [[12,14992],[12,31],[12,2,37264],[12,30672],[9],[9],[87,31],[31,0,12,36752],[31,12,36688],[9],[9],[31,79,1],[31,37328],[9],[9,37072],[],[9],[9],[9],[9],[9]]
-  | 58 => [[10,2009],[11,12,10,101],[11,10],[12],[12,11],[11,12,18],[12,4,18],[10,0,101],[10],[10],[10,11],[10],[],[],[],[11,15,9],[11,18],[11,18,79,9],[10,18],[11],[11,18],[11,10],[49,10],[11,10],[12,31,4],[11,18],[18,31],[]]
-  | 59 => [[12],[12],[12],[12],[12],[12],[12],[22,33],[12,22],[],[22,25],[12],[12,0],[12],[12,11],[33],[12,33],[12,20,37392],[],[12,71,37009],[12],[12,37456],[12,15,37201],[12,37329],[12,37520,5],[12,46],[],[]]
-  | 60 => [[11088,17680],[11,2,79,37584],[11,27],[27],[15,11],[11,15],[11,0,79,37648],[11,27],[27],[15,11],[11,15],[],[],[],[11,79,9],[11,20,27],[11],[11],[15,11],[11,15],[11]]
-  | 61 => [[11152,17744],[6,2,79,37712],[11,27],[27],[31,6],[6,18],[6,0,79,37776],[11,27],[27],[31,6],[6,18],[],[],[6,79,5],[],[11,20,27],[11],[6,11],[27],[6,18],[6,37840]]
-  | 62 => [[2009],[11,74],[11],[31],[11,107],[11],[11],[11,74],[11],[31],[11,107],[11],[11],[],[],[11,79,9],[11],[11],[11],[11],[11],[11],[11,4],[11],[11],[],[],[11]]
-  | 63 => [[12,2027],[11,33],[11],[12],[11],[11,18],[11,4],[11,33],[11],[31,12],[11],[11,18],[11,10],[],[],[11],[11,37840],[11,79,5],[11],[11],[11],[11,79],[11,33],[11],[11,31,37904],[11],[],[]]
-  | _ => []
-noncomputable def s29_h9_2 : Nat → List (List Nat)
-  | 0 => [[],[2,37968],[1],[2,14],[2,5],[2,9],[2],[1],[2],[2],[2],[1],[14],[34128,21],[36368,12],[1],[1],[1],[14,38032],[12],[23]]
-  | 1 => [[12,17936],[12,38096,38161],[12,27],[1],[12,19],[12,31505],[20,38224],[27],[1],[33937,19],[49,12,37008],[20,79],[],[20,19],[],[],[27,38289],[12,27,38352,38416],[1,38480,38544],[1],[19,38608]]
-  | 2 => [[11216,18000],[6,38672,38736],[11,32],[56,33],[9],[9,38033],[6,38800,38864],[11,32],[56,33],[9],[9],[],[6,37840,33],[6,9],[],[11,32,38608],[9],[9],[9,38288],[9,38928,38992],[]]
-  | 3 => [[12,18064],[11,31],[6,12,39056],[12],[9],[9],[11,31],[6,12,39120],[31,12],[9],[9],[6,37840,11],[11,12,39184],[9],[9,39248,39312],[],[6,9],[],[9,38353,38417],[9],[]]
-  | 4 => [[11280,18128],[11,2,79,39376],[11,79,26832],[31568,20],[9],[9],[11,0,79,39440],[11,79,35024],[36432,20],[9],[9],[],[11,79,14],[9],[9],[11,79,39504],[9],[9],[9,38481],[9,39248],[9]]
-  | 5 => [[11344,18192],[79,39568],[31632,32720],[9],[9],[79,39632],[36496,37392],[9],[9],[79,39696],[9],[9],[9,38545],[9,39312],[9]]
-  | 6 => [[12,18256],[12,31],[12,2,39760],[12,31696,32784],[9],[9],[34192,31],[31,0,12,39824],[31,36560,12,37456],[9],[9],[31,79,1],[31,37904,39888],[9],[9,38928],[],[9],[9],[9],[9],[9]]
-  | 7 => [[11408,18320],[24592,26960],[39952,40016],[9],[9],[34256,35152],[40080,40144],[9],[9],[40208,40272],[9],[9,38992],[9],[9],[9]]
-  | 8 => [[12],[11,12],[12],[12],[12],[11,12],[12],[11,31],[12],[12,22],[13],[11,12],[12,3],[11],[],[11],[11,32,12,38608],[11,20,12,39504],[],[12,13,38609],[11,12,39184],[12,39888],[12,13,39505],[11,12,39889],[12,40336,1],[11,13],[],[]]
-  | 9 => [[2002,18384,18512],[11,79],[11,28],[],[31,20],[15,5],[11,15],[11,79,40400],[11,28],[2002,34,18896],[31,20],[15,5],[11,15],[],[],[11,79,36],[],[11,79,17],[11,28],[11,20],[5],[11,79],[31,20],[15,5],[11,15],[15,84],[11,15],[11]]
-  | 10 => [[11600,18448,18576],[79,28],[],[30800,36],[84,5],[30801,17],[79,28],[40464,0,40528,18960],[35984,36],[84,5],[35985,17],[79,28],[36],[79,5],[79,17],[40592,40656,36],[84,5],[40593,40657,17],[84,5],[40720,17],[17]]
-  | 11 => [[34,2020,18704],[11,79,40400],[11,31],[2001,40784,2002,18896],[31,20],[15,11],[11,15],[11,34],[11,31],[],[31,20],[15,11],[11,15],[],[],[11,79,92],[],[11,79,100],[11,31],[11,20],[11],[11,79],[31,20],[15,11],[11,15],[15,84],[11,15],[11]]
-  | 12 => [[34,18640,18768],[79,92],[40848,2,40912,18960],[30864,92],[84,69],[30865,100],[34,92],[],[34,92],[34,69],[34,100],[79,92],[79,92],[79,69],[79,92],[40976,41040,92],[84,69],[40977,41041,100],[84,69],[41104,92],[84,69]]
-  | 13 => [[11664,19024],[11,79],[6,79],[56,20],[9],[6,30929,9],[11,79],[6,79],[56,20],[9],[6,9],[6,9],[11,20,27],[],[6,9],[6,20],[6,9],[],[9,41168],[6,41232,9],[6,9]]
-  | 14 => [[2018,19088],[11,40720],[11],[6,11,41296],[27],[9],[6,9],[11,41104],[11],[6,11,41360],[27],[9],[6,9],[],[6,11,79,41424],[11,12,14],[],[6,9],[6,11],[11],[6],[6,11,41232],[],[6,9],[],[9,27,41233],[9],[6,9]]
-  | 15 => [[],[2,41488],[1],[2,14],[2,5],[2,9],[2],[1],[2],[2],[2],[1],[27],[9],[9],[1],[1],[1],[9],[9],[9]]
-  | 16 => [[2001,19280,19408],[6,79],[11,29],[],[49,20],[2001,6],[6,31313,16],[6,79,41552],[11,29],[2001,38,19792],[49,20],[2001],[6,16,36816],[],[],[6,79,39],[6,79,17],[],[11,29],[11,20,38096],[11,79],[11],[49,20],[2001,41617,6],[6,41680,1,16],[49,6],[6,41744,16],[6,38672]]
-  | 17 => [[11856,19344,19472],[79,29],[],[31056,39],[24401,17],[31185,31377,16],[79,29],[41808,0,41872,19856],[36112,39],[33745,17],[36241,16,36880],[79,29],[39,38161],[79,17],[79,16],[41936,42000,39],[42065,84,17],[26192,26512,1,16],[42129,17],[42192,16],[17,38736]]
-  | 18 => [[38,2027,19600],[6,79,41552],[11,49],[2000,42256,2001,19792],[49,20],[2001,6],[6,31441,18],[6,38],[11,49],[],[38,20],[38,6],[6,18,36944],[],[],[6,79,101],[6,79,100],[],[11,49],[11,20,38224],[11,79],[11],[49,20],[2001,42321,6],[6,18,36944,9],[49,6],[6,42384,18],[6,38800]]
-  | 19 => [[38,19536,19664],[79,95],[42448,2,42512,19856],[31120,101],[24465,100],[31249,70],[38,79,95],[],[38,101],[38,100],[38,70],[79,95],[79,95],[79,95],[79,70],[42576,42640,101],[42705,84,100],[34896,1,70],[42769,100],[42832,70],[100,38864]]
-  | 20 => [[11920,19920],[6,49,42129],[11,27],[15,49,42128],[27,49],[9],[6,49],[6,49,42769],[11,27],[15,38,49,42768],[27],[9],[6,9],[],[6,15,79,49,42896],[6,27],[6,9],[],[11,27],[11,20,27,38289],[9,20,41168],[9],[],[],[6,9],[6],[6,27,42960],[6,9,38288]]
-  | 21 => [[12,19984],[6,42192],[11],[6,43024],[12],[6],[6,9],[6,42832],[11],[6,43088],[27],[6],[6,9],[],[6,27],[6,12,14],[6],[],[6,1],[11,12,38352],[6],[6,9],[],[6],[],[6],[6,9],[6]]
-  | 22 => [[11984,20048],[6,41744],[11,27],[6,29456,43152],[27],[31,6],[6,42384],[11,27],[6,43216,43280],[27],[31,6],[],[6,1,14],[6,20,27],[6,9],[6,11,27],[11,20,27,38416],[11,41232],[],[6,9],[27,42960]]
-  | 23 => [[],[2,43344],[2,1],[2,14],[2,5],[2,9],[2],[2],[2],[2],[2],[27],[14],[9],[9],[4],[9],[9],[9],[9],[9]]
-  | 24 => [[],[4,6,43408,43472],[4,6,11,27],[],[],[4,6,9],[],[4,12],[4],[6,12],[4],[4,6],[4,6],[11],[6,12],[12],[6],[6],[6,4],[4,11],[6],[6],[],[6],[],[6],[4],[6]]
-  | 25 => [[12],[11,12],[6,12],[12],[],[12],[6,12],[11,31],[6,43536,12],[12],[12,87],[31,6],[6,12],[6,43600,11,12],[11,12],[11,12],[11],[6,43152,11],[],[],[6,43601,12],[],[12],[12,43153],[12],[12,31],[6,12],[6,12]]
-  | 26 => [[12,20240],[12,39],[12],[],[12,117],[12],[34000,39],[36304,12],[43664,0,12,20496],[34001,117],[36305,12],[39,39057],[43728,79,12,1],[41296,39],[43024,12],[12,9,14],[43025,12],[12],[43729,84,12,5],[12,14,9],[117,39056]]
-  | 27 => [[6,43792],[7,87],[11],[6,43536],[12],[6],[6],[],[6,11],[],[],[6],[],[7,10],[6,87],[7],[6],[6],[6,3],[10,11],[6],[6],[],[6],[],[6],[6],[6]]
-  | 28 => [[12],[11,12],[6,12],[12],[12],[12],[6,12],[11,31],[6,87],[12],[],[31,6],[6,12],[6,43856,11,12],[11,12],[11,12],[11],[6,43216,11],[],[],[6,43857,12],[],[12],[12,43217],[12],[12,31],[6,12],[6,12]]
-  | 29 => [[12,20304,20368],[12,101],[12],[12,2,20496],[12,102],[12],[87,101],[87,12],[],[87,102],[87,12],[101,39121],[43920,79,12,1],[41360,101],[43088,43280,12],[12,9,0],[43089,43281,12],[12],[43921,84,12,5],[12,14,0],[102,39120]]
-  | 30 => [[12,2009],[6,43984],[11],[6,43600],[12],[6],[6],[6,44048],[11],[6,43856],[27],[6],[6],[],[],[],[6],[],[6,11],[11],[6],[6],[],[6],[],[6],[6],[6]]
-  | 31 => [[],[2,44112],[2,1],[2,14],[2,5],[2,9],[2],[2],[2],[2],[2],[27],[14],[9],[9],[4],[9],[9],[9],[9],[9]]
-  | _ => []
-noncomputable def s29_h9 (i : Nat) : List (List Nat) :=
-  match i / 64 with
-  | 0 => s29_h9_0 (i % 64)
-  | 1 => s29_h9_1 (i % 64)
-  | 2 => s29_h9_2 (i % 64)
-  | _ => []
-noncomputable def s29_chk9 (j : Nat) : Bool := stOKF false s29_T s29_t 8 534 s29_st8 (s29_st9 j) (s29_h9 j)
+theorem s29_C8_1 : sp s29_chk8 8 8 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C9_0 : ∀ j, 0 ≤ j → j < 32 → s29_chk9 j = true := span_ok (by decide +kernel : span s29_chk9 32 0 = true)
+theorem s29_C8_2 : sp s29_chk8 8 16 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C9_1 : ∀ j, 32 ≤ j → j < 64 → s29_chk9 j = true := span_ok (by decide +kernel : span s29_chk9 32 32 = true)
+theorem s29_C8_3 : sp s29_chk8 8 24 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C9_2 : ∀ j, 64 ≤ j → j < 96 → s29_chk9 j = true := span_ok (by decide +kernel : span s29_chk9 32 64 = true)
+theorem s29_C8_4 : sp s29_chk8 8 32 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C9_3 : ∀ j, 96 ≤ j → j < 128 → s29_chk9 j = true := span_ok (by decide +kernel : span s29_chk9 32 96 = true)
+theorem s29_C8_5 : sp s29_chk8 8 40 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C9_4 : ∀ j, 128 ≤ j → j < 160 → s29_chk9 j = true := span_ok (by decide +kernel : span s29_chk9 32 128 = true)
-private theorem s29_C9 : ∀ j, 0 ≤ j → j < 160 → s29_chk9 j = true := (range_split s29_C9_0 (range_split s29_C9_1 (range_split s29_C9_2 (range_split s29_C9_3 s29_C9_4))))
-theorem s29_I9 : LevelNF false s29_T 9 160 s29_st9 := levelStepF s29_B s29_W s29_I8 s29_C9
-noncomputable def s29_st10 : Nat → List Nat
-  | 0 => [sw9,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 1 => [sw0,sw1,sw26,sw2,sw3,sw5,sw33]
-  | 2 => [sw11,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 3 => [sw0,sw1,sw2,sw144,sw3,sw5,sw33]
-  | 4 => [sw83,sw0,sw1,sw2,sw3,sw5,sw33]
-  | 5 => [sw0,sw1,sw2,sw3,sw23,sw5,sw33]
-  | 6 => [sw0,sw199,sw1,sw2,sw3,sw5,sw33]
-  | 7 => [sw0,sw1,sw2,sw19,sw3,sw5,sw33]
-  | 8 => [sw0,sw14,sw1,sw2,sw3,sw5,sw33]
-  | 9 => [sw0,sw1,sw2,sw3,sw20,sw5,sw33]
-  | 10 => [sw0,sw1,sw162,sw2,sw3,sw5,sw33]
-  | 11 => [sw0,sw1,sw2,sw3,sw21,sw5,sw33]
-  | 12 => [sw0,sw1,sw70,sw2,sw3,sw5,sw33]
-  | 13 => [sw0,sw1,sw2,sw3,sw5,sw362,sw33]
-  | 14 => [sw0,sw1,sw71,sw2,sw3,sw5,sw33]
-  | 15 => [sw0,sw1,sw2,sw3,sw5,sw363,sw33]
-  | 16 => [sw0,sw1,sw2,sw49,sw3,sw5,sw33]
-  | 17 => [sw0,sw1,sw2,sw3,sw5,sw33,sw364]
-  | _ => []
-noncomputable def s29_h10 : Nat → List (List Nat)
-  | 0 => [[],[],[0,1,10001],[0,14,10065],[0,9,10000],[0,9,10064],[0,10128],[2,10192],[2,10256],[2,10193],[2,10257],[0],[0],[0],[0],[10320,10384],[10448,10512],[10576,10641],[10577,10640],[10704,10768],[10321,10385]]
-  | 1 => [[0,10128],[],[10832,10896],[10960,11024],[10833,10897],[10961,11025],[],[0,11088],[0,11152],[0,11089],[0,11153],[11216,11280,11344,1],[11408,11472,11536,14],[11217,11281,11345,9],[11409,11473,11537,9],[11600,11664],[11728,11792],[11856,11921],[11857,11920],[11984,12048],[11601,11665]]
-  | 2 => [[],[2,0,12112,12176],[],[2,12240,27,12304,12369],[2,12432,12496,9],[2,12560,12624,9],[2,10832],[1,12688],[2,27],[2,12752],[2,12816],[79,1],[12880,27],[12944,13008],[13072,13136],[27],[79,1],[79,1],[13200,27],[13264,27],[13328,13392]]
-  | 3 => [[10192,10896],[1,12688],[],[27],[12753,13456],[13521,13584],[1],[1,0],[27],[13649,13712],[13777,13840],[],[1],[1],[1],[1,27],[1,13905],[1,13968,14032],[27],[27],[14097,14160]]
-  | 4 => [[],[2,0,14224,14288],[2,12240,27,14352,14417],[],[2,12561,14480,9],[2,14544,14608,9],[2,10960],[2,27],[14,14672],[2,13520],[2,14736],[14800,27],[14864,14],[14928,14992],[15056,15120],[27],[15184,27],[15248,27],[15312,15376,14],[15440,14],[15504,15568]]
-  | 5 => [[10256,11024],[27],[14,14672],[],[12817,13585],[14737,15632],[27],[14],[14,0],[15697,15761],[15825,15888],[14],[14,27],[27],[27],[],[14],[14],[14,15953],[14,16017],[16081,16144]]
-  | 6 => [[0,16208],[0],[79,1],[14800,27],[12945,13648],[14929,15696],[],[],[0,14,16273],[0,9],[0,9],[0],[0],[0],[0],[27],[79,1],[79,1],[16336,27],[16400,27],[16464,16528]]
-  | 7 => [[0,11088],[1],[1,16592],[27],[13009,13713],[14993,15760],[0],[],[0,27],[0,16656],[0,16720],[],[1],[1],[1],[1,27],[1,16785],[1,16848],[27],[27],[16913,16976]]
-  | 8 => [[0,17040],[0],[12880,27],[14864,14],[13073,13776],[15057,15824],[],[0,1],[],[0,9],[0,9],[0],[0],[0],[0],[27],[17104,27],[17168,27],[17232,14],[17296,14],[17360,17424]]
-  | 9 => [[0,11152],[27],[14],[14,17488],[13137,13841],[15121,15889],[0,27],[0],[],[0,16721],[0,17552],[14],[14,27],[27],[27],[],[14,17617],[14],[14,17681],[14,17745],[17809,17872]]
-  | 10 => [[10320,11600],[27,12240],[27],[27],[13329,14096],[15505,16080],[27,0],[27],[27],[16465,16912],[17361,17808],[],[],[27,17936],[27,18000],[1],[27],[27],[27],[27],[18064,18128]]
-  | 11 => [[10384,11664],[1],[14],[1,18192],[13393,14161],[15569,16145],[1],[14],[1,0],[16529,16977],[17425,17873],[1],[],[1],[1,18256],[],[14,18321],[14,18385],[1,18449,18513],[1,18577,18641],[18129,18704]]
-  | 12 => [[10448,11728],[79,12432,18768,18832],[79,1],[15184,27],[84,9],[15185,9],[79,0,18896,18960],[79,1],[17104,27],[84,9],[17105,9],[],[79,17936,27],[],[79,17937,9],[27],[1],[79,19024,1],[84,19025,9],[19088,9],[9]]
-  | 13 => [[10512,11792],[1],[27],[9],[1,19152],[9],[1],[27],[9],[1,0],[9],[1],[1],[],[1],[9],[1,27],[9],[],[9],[1,9]]
-  | 14 => [[10576,11856],[79,12560,19216,19280],[79,1],[15248,27],[13201,9],[15313,15377,9],[79,0,19344,19408],[79,1],[17168,27],[16337,9],[17233,9,17616],[],[79,18000,27],[79,17937,9],[],[27,18256],[79,19024,1],[1],[19472,9],[19536,19600,9],[9,18320]]
-  | 15 => [[10640,11920],[27],[14],[9],[9,19664],[9],[27],[14],[9],[9,0],[9],[14],[9],[9,27],[9],[9],[],[9],[],[9],[9]]
-  | 16 => [[10704,11984],[13264,27],[19728,14544,19792,19856],[15440,14],[13265,9],[15441,9],[16400,27],[19920,0,19984,20048],[17296,14],[16401,9],[17297,9],[20112,18000,27],[27,18385],[19088,9],[19536,19600,9],[],[20113,18001,9],[],[19537,19601,9],[9],[9,18384]]
-  | 17 => [[10768,12048],[27],[14],[9],[9],[9,20176],[27],[14],[9],[9],[9,0],[14],[9],[9],[9,27],[9],[9],[],[9],[9],[]]
-  | _ => []
-noncomputable def s29_chk10 (j : Nat) : Bool := stOKF false s29_T s29_t 9 160 s29_st9 (s29_st10 j) (s29_h10 j)
+theorem s29_C8_6 : sp s29_chk8 8 48 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C10 : ∀ j, 0 ≤ j → j < 18 → s29_chk10 j = true := span_ok (by decide +kernel : span s29_chk10 18 0 = true)
+theorem s29_C8_7 : sp s29_chk8 8 56 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_8 : sp s29_chk8 8 64 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_9 : sp s29_chk8 8 72 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_10 : sp s29_chk8 8 80 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_11 : sp s29_chk8 8 88 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_12 : sp s29_chk8 8 96 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_13 : sp s29_chk8 8 104 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_14 : sp s29_chk8 8 112 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_15 : sp s29_chk8 8 120 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_16 : sp s29_chk8 8 128 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_17 : sp s29_chk8 8 136 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_18 : sp s29_chk8 8 144 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_19 : sp s29_chk8 8 152 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_20 : sp s29_chk8 8 160 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_21 : sp s29_chk8 8 168 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_22 : sp s29_chk8 8 176 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_23 : sp s29_chk8 8 184 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_24 : sp s29_chk8 8 192 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_25 : sp s29_chk8 8 200 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_26 : sp s29_chk8 8 208 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_27 : sp s29_chk8 8 216 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_28 : sp s29_chk8 8 224 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_29 : sp s29_chk8 8 232 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_30 : sp s29_chk8 8 240 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_31 : sp s29_chk8 8 248 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_32 : sp s29_chk8 8 256 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_33 : sp s29_chk8 8 264 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_34 : sp s29_chk8 8 272 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_35 : sp s29_chk8 8 280 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_36 : sp s29_chk8 8 288 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_37 : sp s29_chk8 8 296 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_38 : sp s29_chk8 8 304 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_39 : sp s29_chk8 8 312 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_40 : sp s29_chk8 8 320 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_41 : sp s29_chk8 8 328 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_42 : sp s29_chk8 8 336 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_43 : sp s29_chk8 8 344 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C8_44 : sp s29_chk8 8 352 := span_ok (by decide +kernel)
+theorem s29_C8 : sp s29_chk8 360 0 := (range_split s29_C8_0 (range_split s29_C8_1 (range_split s29_C8_2 (range_split s29_C8_3 (range_split s29_C8_4 (range_split s29_C8_5 (range_split s29_C8_6 (range_split s29_C8_7 (range_split s29_C8_8 (range_split s29_C8_9 (range_split s29_C8_10 (range_split s29_C8_11 (range_split s29_C8_12 (range_split s29_C8_13 (range_split s29_C8_14 (range_split s29_C8_15 (range_split s29_C8_16 (range_split s29_C8_17 (range_split s29_C8_18 (range_split s29_C8_19 (range_split s29_C8_20 (range_split s29_C8_21 (range_split s29_C8_22 (range_split s29_C8_23 (range_split s29_C8_24 (range_split s29_C8_25 (range_split s29_C8_26 (range_split s29_C8_27 (range_split s29_C8_28 (range_split s29_C8_29 (range_split s29_C8_30 (range_split s29_C8_31 (range_split s29_C8_32 (range_split s29_C8_33 (range_split s29_C8_34 (range_split s29_C8_35 (range_split s29_C8_36 (range_split s29_C8_37 (range_split s29_C8_38 (range_split s29_C8_39 (range_split s29_C8_40 (range_split s29_C8_41 (range_split s29_C8_42 (range_split s29_C8_43 s29_C8_44))))))))))))))))))))))))))))))))))))))))))))
+theorem s29_I8 : LevelNF false s29_T 8 360 s29_st8 := levelStepF s29_B s29_W s29_I7 s29_C8
+noncomputable def s29_stT9 : BTree (Nat × Nat) := TN (TN (TN (TN (TN (
+  TL [(0x9f004003002001,21),(0x7004003002001,160),(0x4003010001005,86023),(0x6c003002001005,0x15007004),(0x4003002001005,0x1500700f),(0x3072002001005,0x15007004),(0x4003002001005,0x1500700e),(0x302a002001005,0x15007004)]) (
+  TL [(0x1c00302b002001,0x15007004),(0x401c003002001,86023),(0x1d00302b002001,0x15007004),(0x401d003002001,86023),(0x1800302b002001,0x15007004),(0x2c00302b002001,0x15007004),(0x2c00302b002001,28676),(0x40030020010eb,86023)])) (
+  TL [(0x406c003002001,0x5e015007),(0x3020002001038,0x15007004),(0x4003020002001,86023),(0x4093002001038,86023),(0x57004003002001,21),(0x4003002001038,0x150c7007),(0x40030020010e7,86023),(0xf003002001038,86023)])) (TN (
+  TL [(0x4003010002001,0xe2015007),(0x302e002001043,0x15007004),(0x400302e002001,86023),(0x40030020010e3,86023),(0xb4003002001043,86023),(0x7004003002001,143),(0x40030020010e4,86023),(0x4003002001043,0x150b5007)]) (
+  TL [(0x4003072002001,0x15069007),(0x400c003002001,0x5e015007),(0x400300a002001,86023),(0x302a002006001,0x15007004),(0x302b002006001,0x15007004),(0x18003002006001,0x15007004),(0x4003002006001,0x5e015007),(0x4003002001079,86023)]))) (TN (TN (
+  TL [(0x4003010002001,0x1500700f),(0xc003010002001,0x15007004),(0x4003010002001,0x1500700d),(0x3010011002001,0x15007004),(0x4003011002001,86023),(0xaa003010002001,0x15007004),(0x3010017002001,0x15007004),(0x4003017002001,86023)]) (
+  TL [(0x4003002095001,0x68015007),(0x400c003002001,0x68015007),(0x40030a2002001,86023),(0x40a3003002001,86023),(0xf004003002001,0x5e015007),(0x400308e002001,86023),(0x7004003002001,232),(0x18003002095001,0x15007004)])) (TN (
+  TL [(0x4003002001043,0x6a015007),(0x18003002001043,0x15007004),(0x2c003002001043,0x15007004),(0x4003002001043,0x150070b9),(0x4003002001043,0x5e015007),(0x406c003002001,0x15067007),(0x4003002001038,0x15067007),(0x406c003002001,0x68015007)]) (
+  TL [(0x400300200109b,86023),(0xe00402b002001,86023),(0x400302b002001,385031),(0x402c003002001,385031),(0x4003085002001,86023),(0x7004085002001,21),(0x408c003002001,86023),(0x708c003002001,21)])))) (TN (TN (TN (TN (
+  TL [(0x4003002001005,0x150e0007),(0x302b002001005,0x15007004),(0x4003002001005,0x150e1007),(0x2c003002001005,0x15007004),(0x4003002001005,0xe2015007),(0x3010002001043,0x15007004),(0x6c003010002001,0x15007004),(0x3010002001038,0x15007004)]) (
+  TL [(0x41004003002001,86023),(0x402c003002001,0x15007042),(0x42004003002001,86023),(0x40030020010ec,86023)])) (
+  TL [(0x3002095001038,0x15007004),(0x30020d2001038,0x15007004),(0x4003002001038,0x15069007),(0x302a002001038,0x15007004),(0x302b002001038,0x15007004),(0x18003002001038,0x15007004),(0x18003002001038,86023),(0x4003002001038,0x5e015007)])) (TN (
+  TL [(0x40030020010e5,86023),(0x4003002001043,0xb6015007),(0x406c002001043,86023),(0x4003002001043,0x15067007),(0x4003002001043,0x68015007),(0x30020d2001043,0x15007004),(0x4003002001043,0x15069007),(0x30020e6001043,0x15007004)]) (
+  TL [(0xd004003002001,0x6a015007),(0x400302b002001,434183),(0x40030a6002001,86023),(0x407a003002001,86023),(0xd004003002001,0x5e015007),(0x40030ad002001,86023),(0x40030ae002001,86023),(0x4003072002001,0x5e015007)]))) (TN (TN (
+  TL [(0x4003010002001,0x150070ac),(0x3072010002001,0x15007004),(0x4003010002001,0x1500700e),(0x302a010002001,0x15007004),(0x4003010002001,0x150e0007),(0x302b010002001,0x15007004),(0x4003010002001,0x150e1007),(0x2c003010002001,0x15007004)]) (
+  TL [(0x2c003002095001,0x15007004),(0x4003002095001,0x150070b9),(0x4003002095001,0x5e015007),(0x40030020010e9,86023),(0x400c003002001,0x15069007),(0x400c003002001,0x6a015007),(0x40030a4002001,86023),(0x40a5003002001,86023)])) (TN (
+  TL [(0x4003002095001,0x15067007),(0x406c003002001,0x15069007),(0x4003002006001,0x15067007),(0x406c003002001,0x6a015007),(0x40030a1002001,86023),(0x4049003002001,86023),(0x4049003002001,7),(0x4003072002001,0x15067007)]) (
+  TL [(0xe004003002001,0x5e015007),(0x1900302a002001,0x15007004),(0x4019003002001,86023),(0x1a00302a002001,0x15007004),(0x401a003002001,86023),(0x402b02a002001,86023),(0x2c00302a002001,0x15007004),(0x40030020010ea,86023)]))))
+noncomputable def s29_st9 (i : Nat) : List Nat := getW swAt (s29_stT9.get (0,0) i)
+noncomputable def s29_hT9 : BTree (List Nat) := TN (TN (TN (TN (TN (
+  TL [[0x600300100a,0xea665083a98941,0x4e265241389049],[50335754,0x4e285083a9a941,0x4e2c524138a849],[0x101000f003001005,73750,0xea707243a9b9c7,0x4e321303a9c84b,0x4e341383a9d04d,0xea7a1443a9d850,61468754],[0x1017002005003004,0x1200d006,0xea6a8183a98a05,0xea8035c3a9ba07,0xea864603aa08d8],[0x1017008016003005,0x1200100900b,0x4e288183a99a05,61485273],[0x1017001016004005,0x1d01c01b00b002,0x4e2a8181389205,0x4e36354138d8d4,4112475],[0x1001002016005004,50454539,0x4e2c8181389a05,0x4e3a3643aa40d7,0xea984683aa5119],[0x100f012022005004,0x101900100a00c023,0x1b00601701f002,0xea9e8083aa69c2,0xfa85203a9d987,0x4e3634c3aa8988,0xeaa6360138d8d5,0xeaa82640012059,4182042]]) (
+  TL [[0x103100d050019007,0x200e02802701a,0xec4a50003ea840,0xfaa1143b149c0,0xefae61c3b8b086,0x4e4e62403f3009,0xeee663003f300b,0xfb205c3bc89d3,0xefb226013f50d7,0xef4666c3bed89a],[0x101a02800d05000e,33894401,0xec4e5003aac840,0xee2210c3b159c0,0xee281143b49044,0xefba11c3b8c085,0x4e9e61c3bef947,0xee841243bb4848,0xeeea6283bb604a,0xefc213c3bca1cc,0xefc8140139c0cf,0xed922443b61851,0xefce14c3bf3052,62728596],[0x1050027031019007,0xa01b05f06201c,0xec5e6000409940,0xfb010c3beb981,0xfcc50c3bf4883,0xfcc1141393983,0xeeee6303b8d086,0xfae05c3bca9d3,0xeeee66013db0d7,0xef4e66c3bf589a],[0x104705f05c027050,0x2053003062,0xec626003b16940,0x5010508138d842,0x4e6c10c13a7982,0x4e6c1143b4a044,0x4e7033c139b04f,0x4e6c1443bf7050,0x4e6c14c3bf8052,62736788],[0x100c03100a017007,327719,0xec6a5003aad840,0xefca60c3bf3181,0xefde6243bf8187,0xef3084c3bf8a0e,0xefe64683be7914,62700059],[0x100b01600a017007,2,0xefce6043b1b940,0x4e6c61c1405983,0xef3284c3bfa989],[0x100200a01f017007,11,0xec725003aae840,0x4efc20c3bed941,0xefd65181405943,0xeff26203bfb948,0xefa23443bcda10,62888148],[0x100600200b00a003,20503,62904769]])) (
+  TL [[0x100f01f00d020006,0x101100302101b016,4,0xeda64443ac2940,0xedaa4543b63914,20713752],[0x100f03100501f003,0x1201603702a010,0xedb27143b6ba03,0xfa4048139b1c6,0xedb636413c18d2],[0x105000103700302a,0xa006053,0xeb0e5043ac3940,0xed3e5103b6e983,0xedbe52413c2145,0x4e6c5283b709c9,0x4f0c12c13be1ca,0x4e70330139b04c,0x4f1053413c384d,0x4e6e338139b00e,0xedca1443b71850,0xedd23483b73852,0x4e6c150139b053,62347604],[0x103100f01f017003,0x12016005010,0xeddc7103b6b9c1,0xedde348139c1c5],[0x600300a,0xed425043ac4940,0xede211413c7942,0x4e701183b79945,0x4e7012413c8946,0xedee22c3b7a949],[0x100a01201f00f003,5,0xeddc8083b6c9c1,62200087],[0x101b01f007005003,0x1000a006002,0xedf68043b7c9c1,0x4e6e34813bf091],[0x101000f00b017003,73733,0x4f281343b6e9c1,0xedfa34813ca84e]])) (TN (
+  TL [[0x101001200802a005,0x1602c00100303f,0x4e704443b23891],[0x100f019013005003,0x1201601b02a010,0xec967143b24a04,0xfac04c3b269c6,0xfca15013aa8d3,0xfd606413918d4],[0x100105001300302a,0xa006053,0xeac25043ab0940,0xeca25103b27982,0xecaa5243b29945,0xecb25283b2b9c9,0x4eb21303b2d9ca,0x4eb4134139c0cc,0x4eb61383b2e94d,0xecbe538139b8ce,0xecc614c3b30852,0xecce5503b32854],[0x101f00a006017003,0x101600501001b00f,18,62081473],[0x101001b00f017003,0x12016005,0xecd87103b249c1,0x4ebc1343b371c5],[12298,0xecde5043ab1940,0xece61143b38942,0xecee1183b3a945,0xecf61243b3c946,62122313],[0x100b01900c005003,0x1601b00f01f00a,0xed028043b3f9c1],[0x101900501200f003,0x1300a025,0xecd880c3b259c1,0x4ec225c03ea04e]]) (
+  TL [[0x100501f05b01d01b,24656,4208960],[0x104602001101b01f,0x100500f047014021,49153,0xeeb24440409940,0xeeae4503bab113,0x4f824603bad915],[0x100605305000102a,10,0x4e6a10c1391042,0xed6e51013b0044,0x4e6a0143b5c9c4,0x4e6a130139104b,0x4f84134139c0cc,0x4e6a03813e194d,0xeeba140139b8ce,0xeec21483baf851,0x4e6a150139a853,62593364],[0x101902201f017004,0x100104003101400c,0x3801100a01b006,0xeeca6083bae980,62601736],[0x101f031027017004,0x1001019011007038,81930,0xeed26083baf980,20562440],[0x103100b01701f008,0x100101400a00c05a,69638,0xeed660c3bb0980],[0x100601601401f011,0x3103800100a020,0x4ec02183bb1980,0xeeda45413e3095,20562200],[0x100203700b017003,0x101000f00a006001,73733,0xeb527183ad69c1,62617810]]))) (TN (TN (
+  TL [[0x100500800301602a,0x43009039001,0xead87143ab5145,0xeb2a238040694b,0x1036040139410e,0xeb3036403ed011,0xfb416c3acd0da],[0x101500300100502a,0x4703104601f,0x101a5183ab7145,0xeb3a7303acd9cb,0xeb424343acf88d,0xeb464383ab088e,0x101a0440403810,0xeb4e3603ad30d7,0x102656c040385b],[0x100300101600502a,0x43048039015,0xeae05143ad4904,0xeb562383acf1cb,0xeb0e23c139590e,0x100e0403ad690f,0xeb6035c03ed011,0xeb683683ad90d9,4116571],[0x100301b01302e02a,0x1c01902c02d001,0xfac5043a9c880,0xfac0103ab8983,0xeaea5140403845,0x1026518040c046,0xeac261c03eb147,0x100e52c3acf989,0xeb6a33c040994c,0xeb7483c3adb98f,0x100e5403add8d0,0x10265443ade8d1,0xeb828483adf992,0xeb8634c03eb013,0xeb8a3500403814,0xeb8e3580409815,0xeb963603ae48d7,0xeb9a1680403819,0x102656c040385b],[0x102a01b013050019,0x100600b00100201c,10,0xeae66083ae7940,0x4e5c1103ac5843,0xeb4261c3ad1986,61769810],[0x101f01500400502a,49,0xfb45183abc145,0xeb824343adf88d,0x4e4a7400403810,0x4e4e74403ed011,0xebac35c3ae9916,0xebb23603aec117,0xfb416c3aed918,4233563],[0x100100301f02a037,0x5103103802c02d,0xfac004138c880,0xfac01003eb003,0x100e1143aca984,0xfb40183abc945,0xeb0e61c03eb147,0x100e52c3ad598a,0xfac03803ed14c,0xfac1403ada8ce,0x100e5403adf0d0,0xebba34403eb051,0xfac04803ed151,0xebbe64c3ae18d2,0x100e0501398a13,0xebc225803ed015,0xebc61600403817,0xebca3640403819,0xebce36803ed01a,0x10a256c03ed05b],[0x103703802a03101f,0x1002050003051001,0xa006053,0x4e6a5043af4940,0x4e5060c1391042,0xeb5a618139b146,0x4e6e3381395988,0xebd6348139c08f,20562131]]) (
+  TL [[0x101a00a04001b011,0x50019001016028,0xee468003b90980,0x4f322140414843,0x4f0626013d2a09],[0x102804701101a005,0x103100c001003040,286751,0xee4a4540406940],[0x101a00205001900a,45057,0xeb2e5003aa2840,0xed4a6083b54981,0xedfc21413d3843,0x4f501203b93986,62474703],[0x100100301f01600a,8272,0x4f446083acc940,0x4f061181394183,0x4e7022013d5187,62478732],[0x101002100f009016,0x1901b008011003,0x4f5a45413d6111,0xee5845c3b95116,62482712],[0x100605305000102a,10,0xed181103b80843,0xed5a7103b55944,0xee425143b84045,0xee5e1303b919c5,0xee64134139c0cc,0xee6a1383b9994d,0xee6e538139b8ce,0xee7614c3b9c852,0xee7e5503b9e854],[4106,0x4f6250413b5041,0x4f6450813cd842,0x4f6652413cd849],[0x101405a01b017008,0x100103100c04001f,0x1100a006,0x4f2e20c3b9c980,0xee8260c03f5943,0x4eec7243b81884,0xee8a76c3ba2209]])) (TN (
+  TL [[0x101300a016012010,0x5001901c003015,0xecb68043b2c9c1,62116355],[0x101b00f012017005,0x100305a01601f00c,0x1300a031006,0xecc270403f5941,0x4ec260c03ea143,0xed2080c13b31c3,0xfa85240403947,0xfd65383b48989,62167438],[0x101b007017005016,0x100a00b003012010,19,0xed2a80c3b319c1],[0x100a00701b00f012,0x100600c003039010,0x1901301601f,0xecf880c3b329c1],[0x101b00601001600f,0x5001901300300a,0xecfc80c3b339c1,62175512],[0x100500300e018006,0x2500401401f,0xeace7003ab2940,0xed3444c3b4c910,0xed3a4543b4d914,62189847],[0x101f00501200f003,0x3700a006018,0xed448083b4f9c1,0x4ee2250045b04d,62200087],[0x100501a00300e00d,0x1f016004011028,0xead67003ab4940,0xed4e4503b52911,62212373]]) (
+  TL [[0x100a00600b002003,0x1201000f,0xee8e1343bc69c1,0xef1e34813ea84e],[0x1019038002017016,327729,0xef225043aff940,0xee382143bca181,0xee8c1243bca946,0xef303403bbc98a,0xef364443bcc8d1,0xef3e4483bce8d2,62720404],[0x102102001b00700a,56,0xec025003aa3840,0xef4a6043bd1941,0xef4e5183bc8085,0xef163303bd4986,0xef2e2483bd09cf,0xef5644c13bf093],[0x1b01f00701600a,0xef5a6083b01940,0xef1622c3bd7987,0xef662383bd898c,0xef342483bda90e,62710034],[0x100100305001900a,11,0xec0a500138f040,0xeda66083bdb981,0xef726183b8e843,0x4f8c1203bac987,0xef3c2483bdd9cf,62757011],[327690,0xec0e5003aa4840,0xee3e1083bde941,0xef7e51413d6142,0x4fa45183bb6846,0xef402303be0949,62761101],[0x100100301f01600a,8272,0x4ffa6083b04940,0x4f5a60c139c083,0xef8661c13dc846,0x4fa6620139c088,0x4ffc630139c08c,20705422],[10,0xec165003aa5840,0x4f045043b4b841,0x4ffa508139c042,0x4f825143ba4845,0xef8a518139c046,0x4ffc524139c049,62740619]])))) (TN (TN (TN (TN (
+  TL [[0x1017001002005004,0x1200f00300a006],[0x1007012027005004,0x100101600a023010,0x17002019,0xeaae8083aaa9c2,0xfaa5203a9e987,0x4e3634c3aac988,0xeaa635c138d8d4,0xeaba2683aad859,61487515],[0x1017008001006005,0x1200f00a00b],[0x1010007008016005,0xb00101700a012,0x4e362483aafa03,0xeaba25403fd054,0xeabc364138d8d7],[0x101700800100a005,0x1201000b],[0x100f02e013005003,0x101b02c02d02a010,73750,0xeac88103ab09c1,0x4e4434c03eb013,0x4e463500403814,0x100e0640406815],[0x100100500300402a,0xd03100601f,0xeaca5143a9b900,0xead25183ab39c5,0xeada52c3ab59c6,0xeae22343ab794c,0xeaec1403ab990d,0xeaf41443abb950,0xeafc35c3abd951,0xeb024603abf8d8,0xeb0a56c3ac205b],[0x101000f037005003,0x103102c02d02a01f,73750,0xeb1480c3ac39c1,0xeb1634803eb012,0x104e05003eb013,0xeb1a15c03ed015,0xeb221643ac7858,61642969]]) (
+  TL [[0x100b00a06c028016,0x6053002050001,0x4f6e1183b1f940,0x501812013a8047,0x501a12413aa188,0xef5c62c140704a,0x500a134140584c,0x4ea0140140584e,0xef5a65013a8052],[0x5701f01b007016,0xefee244139b08d,0xeff035c139b0d4],[0x1001063057062016,0x105300a002050003,45062,0xec866003b20940,0xef6062c13aa183,0xefa61343bfe84c,0xeff22383bfa84e,0xeff43403bfb050,0xef5e6503bff052],[0x100600200b00a003,20503,62912961]])) (
+  TL [[0x101f008017037005,0x101101b014031001,65551,0xedfe80413c1981,0xee0261c13cb8c5,0x1052530045b14b,0x116c56c3b818d9],[0x101d03700f00801f,0x100a00600c003012,16,0xede480c3b83201,0x4f286283b83987,20765201],[0x103700601f01200f,0xa00305b015,0xedc28043b6f9c1,0x4f382503b7a202,20562199],[0x100c01201f017005,0x101b00600301900f,0x3801003100a,0xee128083b719c1,0x4f3a6203ac6947,0xee1a4643b8598d],[0x1007012031017005,0x103801601f019010,0xa003027,0xee1e8083b729c1,0xeb1e51c13bf106,0x4e6c6343b88988,20730257],[0x100c00b01701f005,0x100600301200f00a,0x16010031,0xeb2251c3b739c1,0x4e6c6383b89989],[0x103101701201f00f,10,0xedd27043b6d941,0xedf08083b77982,0x4e6e3143b51983,0xee2a5203ac9946,0xee0612c3b8b988,0xee1a2403b8c94c,62446036],[0x102000601001600f,0x3803701f00300a,0xedec8083b759c1,0xee3a254045b04d,0xee364583b8f915,20562200]])) (TN (
+  TL [[0x1031019007005003,0x1000a00600b,0xed0a8043b419c1,20648013],[0x1019016012010003,0x1300a005,0xecdc80c3b269c1],[0x101000f017002003,73750,0x4ec61343b279c1,20652110],[0x102500501200f003,0x1901301b00a006,0xece080c3b289c1,0x4eca25c03ea04e,62142743],[0x100a016012010003,0x1901301b005,0xece480c3b299c1],[0x101b01200f013004,0x100600c01d01f003,0x1000500200a,0xed148041391981,0xece881013af184,0xed1661c13b10c6,0x4ed484413b1989],[0x101500601301200f,0x101901b00a003059,80,0xecae8043b2a9c1,0x4ed625c3b3b203],[0x101201001b013004,0x100a007008016003,0xf005002,0xecf08103b46a01,0x4ec862413b6187]]) (
+  TL [[0x1010008001015016,0x101d04301c005011,0xa00c063019062,0x4f9445c13e4915,0x722683bb8918],[0x102706205c01c00a,1,0xeee65043ad7940,0x4f1410c3bba981,0xeeee5183bb8085,0xeef624c3bbc9cf],[0x100302705001900a,45057,0xeefa6043ad8940,0xeea261813e7043,0xeefe73c3ba7987],[0x105700301f01600a,33882113,0x4fa06083ad9940,0xeee261c139c083,0xef0263013e4988,62642318],[0x1001014021011016,0x100600c04801901b,57,0xeef444c13e9111,0xef0045813e9915,0x4fa84603bc1117],[0x100305001b01700c,40961,0xebee500138d840,0xef0a6183bc1981],[0x101c01f050017007,0x6001003,0xebf2500138d840,0xef126183bc3981,62675348],[0x101f01c02101601b,0x601d005050,0xef164400409940,20562200]]))) (TN (TN (
+  TL [[0x101500801600502a,274489,0xebbe2383abe145,0x100e040139890e,0xfb4044139c9d0,0xebe03643af6913,0xebe83683af9119,0xfb416c3afb11a],[0x101b05001d00502a,0x1c01f001003,0xfb45183ac1945,0xfb4530040394b,0xeb8e2383ada88d,0x4e7043c3af088f,0xfb40440403810,0xebf23543afb8d4,0x102656c03ed05b],[0x100301600400502a,0x3101e01f001,0x100e52c3ac3145,0xebfa43c3afd88f,0x10a20440403810,0xec0435c3aff8d5,0xec0c3643b020d8,0xec143683b04119,0x100e16c3b0611a],[0x102e02d02202b02a,0x101701f00305003f,0xa01b053,0xec1a5083a9d880,0xec227083b07982,0xeb1a1103b09a02,0x100e5203ac7046,0xec2e7203b0a988,0xeb762343b0ca08,0xec36634040394d,0x4e7083413a69cd,0x100e03c3ae488e,0x10260443ae5090,0xebf03543afb8d3,0xec3c2643b0e8d8,61929562],[0x100f01200400502a,0x2d00100303f,0xec464403b10890],[0x102c03f02702e02a,0xa031003007050,0xec4a5083a9e880,0xec527083b13982,0xeb1e1103b15a02,0xeb241180409845,0x10265203aca086,0xec5e7203b16988,0xeb5e6303b18a08,0x10265343ade88d,0x4e4e7343b1998d,0xeb9623813a7a0d,0x10260403af184f,0x10260443ae90d0,0xebd84443af3091,0xebf03503afc8d3,0xec3a35c3aff9d6,0xec6e1683b1a859,0xec0266c3b1c89a],[0x100f01200802a005,0x1602d00100303f,0xec7a4403b1d890],[0x100703f05702a016,0x100a00b01b00301f,45,0xec826243b1f983,0xeb9a1343b21a09,0xebba23803ed00e,0xec8a638139b90e,0xfb403c13aa20e,0x4e7043c3af388f,0xfb40443ae7050,0x4e704443af4091,0xebf224803ed052,0xec3e1503b02193,0xec722543b1b855,0xebf435c03ed057,0xec743643b1c059,61872539]]) (
+  TL [[0x100705701701b008,0xa001016011,0x4f6e60c3b9d980,20824585],[0x100701404001101b,0x103904301f01200a,0x800600c001,0x4f208243b9e980],[0x102100601401b011,0x5001900100a016,0x116c10c3b9f980,0x4f208243ba4086,0x4f722603ba2896,62540056],[0x100600b013002003,0x101701000f00500a,73750,61675969],[0x105b00104601501b,0x100501401f01d004,0x5903805004000f,0xee964403acd980,0xee9a4503ba6113,0x6236c00051d5],[0x103100104705c015,0x104001101d00401c,0x16051050010005,0xee9e4443ace980,0x4f7645000060d3,0x3e2683ba8915,143770],[0x100302205001900a,45057,0xeea66043ad2940,0xee9a61813ce043,0xeeaa73c3ba5987],[0x1047027017002007,0x6053001003,0x4f7c5083ad3940,0x4f7e11013cb182,0x4e6c51c139c085,0x4f766283ba8987,62568852]])) (TN (
+  TL [[0x100100602501b014,0x5001900a,0xed5a8003b55980,0x4ed0210045b043,0xed5e25c13baa09,62228759],[0x101d05b00e004006,0x105001b00100300f,0x1f059038,0xed664503ab6940,62236949],[0x100603802501f014,0x3100a001018,0xed728003b5b980,0x4ef021003ea002,0xed7645c13bc894],[0x101605c00e00400d,0x105001c001003010,0x1f05101d,0xed7a4503ab7940,62257429],[0x101800205001900a,45057,0xeafa5003a9f840,0xed326083b4d981,0xed8261813b8843,20695112],[0x100300d017002007,0x6053001,0xeafe5003aa0840,0xed526083b61942,0xed4821413bd044,0x4ef651c3b53985,0xed6012413be187,0xed7a6283b5e08a,0xed8e6503b63094],[94210,0xeb025003aa1840,0xed925083b52042,0xed3a5103b44044,0xed9a5183b65846,0xed6a5203b59048,0xeda25343b6804d],[0x100301f02500501b,0x1800605001d,0xed8a45c3ac1940]]) (
+  TL [[0x101101f01e01b016,0x200c019020004,0xef764443bd0910,0xef624503bd1113,0xef7845813ff115,0xef8e460139b917],[0x101b00605001900c,0x100e02502201f018,83,0xec1a50003ea040,0xef9261c3b089c0,0x4e9a62403f3809],[0x105302500605000e,4120,0xec1e5003aa8840,0x4f3a10c3b099c0,0xef9611c13ce845,0x4e7061c13ff947,0xeecc1283bb2848,0x4e7033c13ce84f,0x4e7034413ce851,20768851],[0x105001f01b01900c,0x5305f05b022,0xec2e6000403940,0xfcc10c3be4981,0xfce50c3be6883,20605315],[0x105305002204605b,12383,0xec326003b0a940,0x50025081400042,0xee1610c139c182,0x500413c3b86045,0x5004144139c0cf,0x500414c139c0d1],[0x100c01705000a007,56,0xec3a5003aa9840,0xef9e2483b87085,62818451],[0x100c01b00a017007,327702,0xec3e50003fd040,0x500a60c13ce981,0xefa66241401187,0xefa2454140320e,62820633],[0x100600b00a002003,23,62826945]]))))
+noncomputable def s29_h9 (i : Nat) : List Nat := s29_hT9.get [] i
+noncomputable def s29_chk9 (j : Nat) : Bool := stOKF false s29_T s29_t 8 360 s29_st8 (s29_st9 j) (s29_h9 j)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_0 : sp s29_chk9 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_1 : sp s29_chk9 8 8 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_2 : sp s29_chk9 8 16 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_3 : sp s29_chk9 8 24 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_4 : sp s29_chk9 8 32 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_5 : sp s29_chk9 8 40 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_6 : sp s29_chk9 8 48 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_7 : sp s29_chk9 8 56 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_8 : sp s29_chk9 8 64 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_9 : sp s29_chk9 8 72 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_10 : sp s29_chk9 8 80 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_11 : sp s29_chk9 8 88 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_12 : sp s29_chk9 8 96 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_13 : sp s29_chk9 8 104 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_14 : sp s29_chk9 8 112 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_15 : sp s29_chk9 8 120 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_16 : sp s29_chk9 8 128 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C9_17 : sp s29_chk9 4 136 := span_ok (by decide +kernel)
+theorem s29_C9 : sp s29_chk9 140 0 := (range_split s29_C9_0 (range_split s29_C9_1 (range_split s29_C9_2 (range_split s29_C9_3 (range_split s29_C9_4 (range_split s29_C9_5 (range_split s29_C9_6 (range_split s29_C9_7 (range_split s29_C9_8 (range_split s29_C9_9 (range_split s29_C9_10 (range_split s29_C9_11 (range_split s29_C9_12 (range_split s29_C9_13 (range_split s29_C9_14 (range_split s29_C9_15 (range_split s29_C9_16 s29_C9_17)))))))))))))))))
+theorem s29_I9 : LevelNF false s29_T 9 140 s29_st9 := levelStepF s29_B s29_W s29_I8 s29_C9
+noncomputable def s29_stT10 : BTree (Nat × Nat) := TN (TN (
+  TL [(0x4003002001005,86023),(0x4003010002001,86023),(0x4003002001043,86023),(0x406c003002001,86023),(0x4003002001038,86023),(0xf004003002001,86023),(0x4003002095001,86023),(0x400c003002001,86023)]) (
+  TL [(0x402c003002001,86023),(0x7004003002001,925717)])) (
+  TL [(0x4003002006001,86023),(0xd004003002001,86023),(0x4003072002001,86023),(0xe004003002001,86023),(0x400302a002001,86023),(0x7004003002001,86240),(0x400302b002001,86023),(0x7004003002001,86241)])
+noncomputable def s29_st10 (i : Nat) : List Nat := getW swAt (s29_stT10.get (0,0) i)
+noncomputable def s29_hT10 : BTree (List Nat) := TN (TN (
+  TL [[0xb00200a003001,0xea6880c3a99202,0xea668143a98a04,0xea6e51c3a9a986,0xea705243a9c948,0xea7613c3a9d14a,0xea7e1403a9e94f,0xea861443aa0950,0xea881483aa3151,0xea8e14c3aa2952,0xea781503aa4953,61469012],[0xb00200a001,0xea961083a9a880,0xea9e10c3aa6942,0xea981103aa8943,0xeaa01143aa7144,0xeaa651c3aa9145,0xeaa85243aaa948,0xeaae12c3aab14a,0xeab652c3aac8cb,0xeabe3303aae84c,0xeab01343ab094c,0xeab85343aad0cd,0xeac03383aaf04e,0xeac613c3ab114e,0xeace1403ab294f,0xead61443ab4950,0xead81483ab7151,0xeade14c3ab6952,0xeac81503ab8953,61550932],[0x100a050002017003,1,0xeaea7043ab9941,0xeaf260c3abb8c3,0xeafa3103abe203,0xeb023143abf944,0xea965183ac1945,0xeb0e5243ac2987,0x4ece1303ac494a,0xeb1a5343ac584d,0xeb225383ac784e,0xeb2a14c3ac9852,0xeb325503acb854],[16871426,0xea9a5003a9b840,0xeb101103ac2881,0xeb3c1143acd944,0xeb441243acf945,0xeb4c1283ad1949,0xeb543403ad394a,0xeb5a4443ad58d1,0xeb625503ad8054],[0x100a00b017003,0xeb6a7043ad9941,0xeb6e6083abb8c2,0xeb043103add202,0xeb7a3143add944,0xea9e518139c145,0xeb3a5243adf988,0xeb8212c13cb14a,0xeb86134139c04c,0x4e701383ae294d,0xeb8e14013be14e,0xeb961483ae4851,0x4e7014c3ae68d2,0xeb9e550139c054],[16871435,0xeaa25003a9c840,0xeb141103adf882,0x4f1e1143ad0144,0xeba412413d1145,0x4f1e1283aea149,0xebac34813d314a,0x4f1e1503aec0d3,61786452],[0x100a002050017001,11,0xeb8210c3aed980,0xeb425103ac6044,0xeba25143ae2045,0xebbe1483aef208,0xebc61503af0853,61811028],[0x17001002,0xebce2083aa9940,0xeb485103ac7044,0xeba65143ae3045,0xebd65283af4949,0xebde3443af70d0,0xebe65503af9054]]) (
+  TL [[0x100b01700a,0xeade5003aa3840,0x4e701083aca841,0x4f445083ade882,0x4e7010c3b20982,0x4e701143acb044,0x4e7011c3af0846,0xec8a61c3b21947,0xebc4124139c048,0x4e7012c139c04a,0xec306303b0688b,0xec761383b1684d,0x4e701403b1e88e,0xec781483b070d0,0xec2e6503b1f0d2],[0x100b01700a,0xeae25003aa4840,62011525]])) (
+  TL [[0x200a00b017001,0x4ece1083afa980,0xeb20110139c043,0x4e701143ad2944,0xebee14013cb145,0xebf61483afc851,0x4e70150139c053,61860180],[0x1700100b,0xebfe20c3aaa940,0xeb505103ac9044,0x4f9051413c8845,0xec025283af6149,0xec0c3483b020d0,0x4f221503b040d3,61884756],[33558551,0xeac65003a9d840,0xeb301103abb881,0x4e701143ad7944,0xebc812413cb145,0x4e701283af8949,0xec1633413be14a,0x4e701503b068ce,61897044],[16822274,0xeaca5003a9e840,0xeb341103b08883,0xeba01143ad9144,0xebcc1243aed145,0xebfc1283afa149,0xec263383b0514a,0xec303443b0b0d0,0xec384483b0d0d2,0xec4044c3b0f0d3,0xec425503b08054],[0x105301700205000a,1,0xeace5003a9f840,0xec465043abe881,0xeb8e10c3b12981,0xec4e5183ae4045,0xebee1203b14986,0xec163303afc04a,0xec563443b060ce,0xec5a14c3b16092],[0x101700a002,0xead25003aa0840,61962372],[0x101700205000a,0xead65003aa1840,0xec625043ac0881,0xeb9210c3b19981,0xeb981143aca044,0xec6a5183ae7085,0xebf21203b1b986,0xebf81283af0049,0xec1a3303b0198a,0xec2673c3b060cd,0xec721483b158d0,0xec7a24c3b1d853,61909396],[0x100b01700a,0xeada5003aa2840,61995140]])
+noncomputable def s29_h10 (i : Nat) : List Nat := s29_hT10.get [] i
+noncomputable def s29_chk10 (j : Nat) : Bool := stOKF false s29_T s29_t 9 140 s29_st9 (s29_st10 j) (s29_h10 j)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C10_0 : sp s29_chk10 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C10_1 : sp s29_chk10 8 8 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s29_C10_2 : sp s29_chk10 2 16 := span_ok (by decide +kernel)
+theorem s29_C10 : sp s29_chk10 18 0 := (range_split s29_C10_0 (range_split s29_C10_1 s29_C10_2))
 theorem s29_I10 : LevelNF false s29_T 10 18 s29_st10 := levelStepF s29_B s29_W s29_I9 s29_C10
-noncomputable def s29_st11 : Nat → List Nat
-  | 0 => [sw0,sw1,sw2,sw3,sw5,sw33]
-  | _ => []
-noncomputable def s29_h11 : Nat → List (List Nat)
-  | 0 => [[10000,10064],[10128,10192],[10256,10320],[10129,10193],[10257,10321],[10384,10448],[10512,10576],[10385,10449],[10513,10577],[10640,10704],[10768,10832],[10896,10961],[10897,10960],[11024,11088],[10641,10705]]
-  | _ => []
+noncomputable def s29_stT11 : BTree (Nat × Nat) := 
+  TL [(0x7004003002001,21)]
+noncomputable def s29_st11 (i : Nat) : List Nat := getW swAt (s29_stT11.get (0,0) i)
+noncomputable def s29_hT11 : BTree (List Nat) := 
+  TL [[0,0xea665003a98840,0xea6e5043a9a841,0xea765083a9c842,0xea7050c3a9b043,0xea785103a9d044,0xea7e5143a9e845,0xea865183aa0846,0xea8051c3a9f047,0xea885203aa1048,0xea8e5243aa2849,0xea965283aa484a,0xeaa052c3aa684b,0xea9e5303aa704c,0xeaa65343aa884d,0xea905383aa304e]]
+noncomputable def s29_h11 (i : Nat) : List Nat := s29_hT11.get [] i
 noncomputable def s29_chk11 (j : Nat) : Bool := stOKF false s29_T s29_t 10 18 s29_st10 (s29_st11 j) (s29_h11 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C11 : ∀ j, 0 ≤ j → j < 1 → s29_chk11 j = true := span_ok (by decide +kernel : span s29_chk11 1 0 = true)
+theorem s29_C11 : sp s29_chk11 1 0 := span_ok (by decide +kernel)
 theorem s29_I11 : LevelNF false s29_T 11 1 s29_st11 := levelStepF s29_B s29_W s29_I10 s29_C11
 theorem s29_L : LowN false s29_R s29_T 12 := lowSearchF s29_B s29_I11 (by omega) (by decide +kernel)
 
