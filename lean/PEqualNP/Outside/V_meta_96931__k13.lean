@@ -25,7 +25,6 @@ theorem bin_flip {u d} (h : allowed u d) (a b : Sig) : bin d a b = bin (flipOp d
 theorem flip_flip {u d} (h : allowed u d) : allowed u (flipOp d) ∧ flipOp (flipOp d)=d := by
   rcases allowed_four h with rfl | rfl | ⟨hu,rfl⟩ | ⟨hu,rfl⟩
   all_goals simp_all [flipOp,allowed]
-
 def Live (u : Bool) (target : Sig) : Nat → Finset Sig → Prop
   | 0,S => S={target} ∧ proper target
   | k+1,S => ∃ (U : Finset Sig) (a b : Sig) (d : Nat), allowed u d ∧ S=insert a (insert b U) ∧
@@ -52,14 +51,12 @@ theorem Live.ind {u} {target : Sig} {motive : ∀ (k : Nat) (S : Finset Sig), Li
   | succ k ih =>
     obtain ⟨U,a,b,d,hd,rfl,ha,hb,hab,hf,tail⟩ := h
     exact binary hd ha hb hab hf tail (ih tail)
-
 private lemma live_proper {u target k S} (h : Live u target k S) : ∀ a ∈ S, proper a := by
   induction h using Live.ind with
   | stop hp => simpa using hp
   | binary hd ha hb hab hf _ ih =>
     simp only [Finset.forall_mem_insert]
     exact ⟨ha,hb,fun a h => ih a (Finset.mem_insert_of_mem h)⟩
-
 private lemma live_size {u target k S} (h : Live u target k S) : S.card ≤ k+1 := by
   induction h using Live.ind with
   | stop hp => simp
@@ -69,7 +66,6 @@ private lemma live_size {u target k S} (h : Live u target k S) : S.card ≤ k+1 
     have h1 := Finset.card_insert_le (a := a) (s := insert b U)
     have h2 := Finset.card_insert_le (a := b) (s := U)
     omega
-
 def bit (i : Fin 128) (a : Sig) : Bool := a.getLsbD i.val
 private lemma bit_zero (i) : bit i zero = false := by simp [bit,zero]
 private lemma bit_one (i) : bit i one = true := by unfold bit one; rw [BitVec.getLsbD_allOnes]; simp
@@ -81,7 +77,6 @@ private lemma bit_bin (i d) (a b : Sig) : bit i (bin d a b) =
   split_ifs <;> simp [bit]
 theorem bit_ext {a b : Sig} (h : ∀ i, bit i a = bit i b) : a=b :=
   BitVec.eq_of_getLsbD_eq fun j hj => h ⟨j,hj⟩
-
 def nrm (u : Bool) (a : Sig) : Sig := if u && bit 0 a then neg a else a
 theorem nrm_false (a : Sig) : nrm false a = a := rfl
 theorem nrm_bit (a : Sig) : bit 0 (nrm true a) = false := by
@@ -115,7 +110,6 @@ theorem nrm_prime (d : Bool) (a b : Sig) :
       simp only [nrm,bit_prime,ha,hb,bit_bin,bit_neg,Bool.true_and,Bool.false_and,Bool.and_true,Bool.and_false,Bool.false_or,
         Bool.or_false,Bool.true_or,Bool.or_true,Bool.false_eq_true,ite_true,ite_false] <;>
       cases hx : bit i a <;> cases hy : bit i b <;> simp [hx,hy,bit_neg,bit_prime]
-
 def gv (w : List Sig) (g : Gate) : Sig :=
   let xs := g.inputs.map (fun i => w.getD i zero)
   match g.op with
@@ -123,13 +117,10 @@ def gv (w : List Sig) (g : Gate) : Sig :=
   | .or => xs.foldr (prime true) zero
   | .not => neg (xs.headD zero)
   | _ => zero
-
 def execute (gs : List Gate) (w : List Sig) : List Sig :=
   gs.foldl (fun l g => l ++ [gv l g]) w
-
 def represented (w : List Sig) (v : Sig) : Prop := v ∈ w ∨ ¬proper v
 def Repr (u : Bool) (w : List Sig) (v : Sig) : Prop := represented w (nrm u v)
-
 private lemma bin_laws (a : Sig) :
     bin 0 a one = a ∧ bin 1 a zero = a ∧
     bin 0 a zero = zero ∧ bin 1 a one = one ∧
@@ -138,9 +129,7 @@ private lemma bin_laws (a : Sig) :
     bin 0 one a = a ∧ bin 1 one a = one := by
   refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> apply bit_ext <;> intro i <;>
     simp [bit_bin,bit_zero,bit_one]
-
 private lemma neg_laws : neg zero = one ∧ neg one = zero := by simp [neg,zero,one]
-
 private lemma operand_cases {w : List Sig} {a : Sig} (h : represented w a) :
     a = zero ∨ a = one ∨ a ∈ w ∧ proper a := by
   by_cases hz : a = zero
@@ -148,10 +137,8 @@ private lemma operand_cases {w : List Sig} {a : Sig} (h : represented w a) :
   by_cases ho : a = one
   · exact Or.inr (Or.inl ho)
   exact Or.inr (Or.inr ⟨h.resolve_right (fun x => x ⟨hz,ho⟩),hz,ho⟩)
-
 def witness (u : Bool) (w : List Sig) (z : Sig) : Prop :=
   ∃ d a b, allowed u d ∧ a ∈ w ∧ b ∈ w ∧ proper a ∧ proper b ∧ a ≠ b ∧ z = bin d a b
-
 private lemma bin_rep {u w a b} (d : Nat) (hd : allowed u d) (ha : represented w a) (hb : represented w b)
     (no : u=true → a ≠ one ∧ b ≠ one) :
     represented w (bin d a b) ∨ witness u w (bin d a b) := by
@@ -194,7 +181,6 @@ private lemma bin_rep {u w a b} (d : Nat) (hd : allowed u d) (ha : represented w
     · exact absurd rfl (no hu).2
     · exact absurd rfl (no hu).2
   exact Or.inr ⟨d,a,b,hd,ham,hbm,hap,hbp,he,rfl⟩
-
 theorem norm_ne_one (a : Sig) : nrm true a ≠ one := by
   intro h
   have := nrm_bit a
@@ -226,7 +212,6 @@ private lemma get_rep {u} (w : List Sig) (i : Nat) : Repr u (w.map (nrm u)) (w.g
 theorem repr_neg {w a} (h : Repr true w a) : Repr true w (neg a) := by
   unfold Repr
   rwa [nrm_neg]
-
 def isNot (g : Gate) : Bool := match g.op with
   | .not => true
   | _ => false
@@ -265,7 +250,6 @@ private lemma gate_rep (u : Bool) (w : List Sig) (g : Gate)
     cases l with
     | nil => exact repr_const (Or.inr (by simp [gv,neg_laws]))
     | cons i l => exact repr_neg (get_rep w i)
-
 private lemma pull_gate {u target} {w : List Sig} {z : Sig} {k S c} (h : Live u target k S)
     (hz : represented w z ∨ (c=1 ∧ witness u w z)) (sub : ∀ a ∈ S, a ∈ w++[z]) :
     ∃ k' S', k' ≤ k+c ∧ Live u target k' S' ∧ ∀ a ∈ S', a ∈ w := by
@@ -299,7 +283,6 @@ private lemma pull_gate {u target} {w : List Sig} {z : Sig} {k S c} (h : Live u 
     intro a ha
     have hn : a ≠ z := fun hh => hm (hh ▸ ha)
     simpa [hn] using sub a ha
-
 private lemma extract {u target} (gs : List Gate) (w : List Sig)
     (legal : ∀ g ∈ gs, g.op ∈ ({GateOp.and,GateOp.or,GateOp.not} : Set GateOp) ∧ g.inputs.length≤2)
     (mono : u=false → ∀ g ∈ gs, isNot g=false)
@@ -319,14 +302,12 @@ private lemma extract {u target} (gs : List Gate) (w : List Sig)
     refine ⟨l,T,?_,hu,hT⟩
     rw [List.countP_cons]
     cases hn : isNot g <;> simp [hn] at hl ⊢ <;> omega
-
 private lemma b_read (i) (w : List Sig) (j : Nat) :
     (w.map (bit i)).getD j false = bit i (w.getD j zero) := by
   simp only [List.getD_eq_getElem?_getD,List.getElem?_map]
   cases w[j]? with
   | none => exact (bit_zero _).symm
   | some a => rfl
-
 private lemma run_bit (i) (g : Gate) (w : List Sig)
     (hg : g.op ∈ ({GateOp.and,GateOp.or,GateOp.not} : Set GateOp)) :
     bit i (gv w g) = g.op.eval (g.inputs.map fun j => (w.map (bit i)).getD j false) := by
@@ -349,7 +330,6 @@ private lemma run_bit (i) (g : Gate) (w : List Sig)
       change bit i (neg zero) = !false
       rw [bit_neg,bit_zero]
     | cons a l => exact bit_neg _ _
-
 private lemma execute_bits (gs : List Gate) (i) (w : List Sig)
     (hg : ∀ g ∈ gs, g.op ∈ ({GateOp.and,GateOp.or,GateOp.not} : Set GateOp)) :
     (execute gs w).map (bit i) =
@@ -360,29 +340,20 @@ private lemma execute_bits (gs : List Gate) (i) (w : List Sig)
     change (execute gs (w++[gv w g])).map _ = _
     rw [ih _ (fun a ha => hg a (by simp [ha]))]
     simp only [List.foldl_cons,List.map_append,List.map_singleton,run_bit i g w (hg g (by simp))]
-
 abbrev Wire (R : Type) := R → Bool
-
 def inv {R} (a : Wire R) : Wire R := fun r => !(a r)
-
 def combine {R} (isOr : Bool) (a b : Wire R) : Wire R :=
   if isOr then fun r => a r || b r else fun r => a r && b r
 def comb {R} (d : Nat) (a b : Wire R) : Wire R :=
   if d=0 then combine false a b else if d=1 then combine true a b else
     if d=2 then combine false a (inv b) else combine false (inv a) b
-
 def Constant {R} (a : Wire R) : Prop := ∃ b : Bool, a = fun _ => b
-
 noncomputable def cost {R} (a : Wire R) : Nat := by
   classical exact if Constant a then 1 else 0
-
 noncomputable def mass {R} (xs : List (Wire R)) : Nat := (xs.map cost).sum
-
 def Available {R} (u : Bool) (pool : List (Wire R)) (v : Wire R) : Prop :=
   v ∈ pool ∨ Constant v ∨ (u=true ∧ inv v ∈ pool)
-
 def supply {R} (u : Bool) (pool xs : List (Wire R)) := ∀ a ∈ xs, Available u pool a
-
 def Reach {R} (u : Bool) (roots : List (Wire R)) : Nat → List (Wire R) → Prop
   | 0,b => b=roots
   | p+1,c => ∃ (op : Bool) (bank : List (Wire R)) (a b : Wire R), Reach u roots p bank ∧ Available u bank a ∧
@@ -404,9 +375,7 @@ theorem Reach.ind {R u} {roots : List (Wire R)} {motive : ∀ p bank, Reach u ro
   | succ p ih =>
     obtain ⟨op,bank,a,b,h,ha,hb,rfl⟩ := h
     exact two op h ha hb (ih h)
-
 def kept {α : Type} (save : Bool) (x : α) (xs : List α) := if save then x::xs else xs
-
 def Run {R} (u : Bool) (goal : Wire R) : Nat → List (Wire R) → Prop
   | 0,zs => List.Perm [goal] zs
   | s+1,zs => ∃ (op : Nat) (ka kb : Bool) (a b : Wire R) (rest : List (Wire R)), allowed u op ∧ (a::b::rest).Perm zs ∧
@@ -433,17 +402,13 @@ theorem Run.ind {R u} {goal : Wire R} {motive : ∀ s ws, Run u goal s ws → Pr
   | succ s ih =>
     obtain ⟨op,ka,kb,a,b,rest,hd,p,h⟩ := h
     exact perm p (Run.two op hd ka kb h) (two op hd ka kb h (ih h))
-
 theorem mass_cons {R} (a : Wire R) (xs) : mass (a::xs)=cost a + mass xs := by
   simp [mass]
-
 theorem mass_kept {R} (a : Wire R) (xs) (k : Bool) : mass xs ≤ mass (kept k a xs) := by
   cases k <;> simp [kept,mass_cons]
-
 theorem inv_constant {R} {a : Wire R} (h : Constant a) : Constant (inv a) := by
   obtain ⟨v,rfl⟩ := h
   exact ⟨!v,rfl⟩
-
 theorem inv_inv' {R} (a : Wire R) : inv (inv a)=a := by
   funext r
   simp [inv]
@@ -462,7 +427,6 @@ theorem both_constant {R} {a b : Wire R} (op) (h : Constant a) (g : Constant b) 
   obtain ⟨v,rfl⟩ := h
   obtain ⟨w,rfl⟩ := g
   cases op <;> exact ⟨_,rfl⟩
-
 theorem from_constant {R u} (op) {a b : Wire R} {bank}
     (h : Constant a ∨ Constant b) (ha : Available u bank a) (hb : Available u bank b) :
     Available u bank (combine op a b) := by
@@ -477,11 +441,9 @@ theorem from_constant {R u} (op) {a b : Wire R} {bank}
     · simpa [combine] using ha
     · simpa [combine] using ha
     · exact Or.inr (Or.inl ⟨true, by funext x; simp [combine]⟩)
-
 theorem available_cons {R u} {bank v} (w : Wire R) (h : Available u bank v) :
     Available u (w::bank) v :=
   h.imp (List.mem_cons_of_mem _) (Or.imp id (And.imp id (List.mem_cons_of_mem _)))
-
 theorem extend_two {R u} (roots : List (Wire R)) {p bank a b} (op) (hp : Reach u roots p bank)
     (ha : Available u bank a) (hb : Available u bank b) :
     ∃ q next, Reach u roots q next ∧ Available u next (combine op a b) ∧
@@ -514,10 +476,8 @@ theorem extend_comb {R u} (roots : List (Wire R)) {p bank a b} (d) (hd : allowed
   obtain ⟨op,x,y,e,hx,hy,cx,cy⟩ := comb_prime hd ha hb
   rw [e,←cx,←cy]
   exact extend_two roots op hp hx hy
-
 theorem mem_kept {α : Type} {k : Bool} {x a : α} {xs} (h : x ∈ kept k a xs) :
     x=a ∨ x∈xs := by cases k <;> simp_all [kept]
-
 theorem contraction {R u} {goal : Wire R} (nc : ¬Constant goal) {s ws}
     (h : Run u goal s ws) (roots : List (Wire R)) {p bank}
     (hp : Reach u roots p bank) (hs : supply u bank ws) :
@@ -548,15 +508,12 @@ theorem contraction {R u} {goal : Wire R} (nc : ¬Constant goal) {s ws}
     refine ⟨q,W,hW,hv,?_⟩
     rw [mass_cons,mass_cons]
     omega
-
 def restrictRows {R S : Type} (rows : S → R) (a : Wire R) : Wire S :=
   fun r => a (rows r)
-
 theorem restrict_kept {R S : Type} (rows : S → R) (k : Bool) (a : Wire R) (ws) :
     (kept k a ws).map (restrictRows rows) =
     kept k (restrictRows rows a) (ws.map (restrictRows rows)) := by
   cases k <;> simp [kept]
-
 theorem restrict_comb {R S : Type} (rows : S → R) (d) (a b : Wire R) :
     restrictRows rows (comb d a b) = comb d (restrictRows rows a) (restrictRows rows b) := by
   unfold comb
@@ -569,7 +526,6 @@ theorem restrict_run {R S : Type} {u} (rows : S → R) {goal s ws} (h : Run u go
   | two op hd ka kb _ ih =>
     simp only [List.map_cons,restrict_kept,restrict_comb] at ih ⊢
     exact Run.two op hd ka kb ih
-
 theorem projected_bound {R S : Type} {u} (rows : S → R) {goal s ws} (h : Run u goal s ws)
     (nc : ¬Constant (restrictRows rows goal)) {roots : List (Wire S)} {p bank L}
     (hp : Reach u roots p bank) (hs : supply u bank (ws.map (restrictRows rows)))
@@ -578,44 +534,34 @@ theorem projected_bound {R S : Type} {u} (rows : S → R) {goal s ws} (h : Run u
   obtain ⟨q,bs,hq,ht,hle⟩ := contraction nc (restrict_run rows h) roots hp hs
   have hqle := hl q bs hq ht
   omega
-
 abbrev Row := Fin 128
 def observe (a : Sig) : Wire Row := fun r => bit r a
 def table (f : Wire Row) : Sig :=
   (BitVec.ofBoolListLE (List.ofFn f)).cast (List.length_ofFn)
-
 theorem bit_table (f : Wire Row) (r : Row) : bit r (table f) = f r := by
   simp only [bit,table,BitVec.getLsbD_cast,BitVec.getLsbD_ofBoolListLE,List.getD_eq_getElem?_getD,List.getElem?_ofFn]; simp [r.isLt]
-
 theorem table_observe (v : Sig) : table (observe v) = v := by
   apply BitVec.eq_of_getLsbD_eq
   intro j hj
   exact bit_table (observe v) ⟨j,hj⟩
-
 theorem observe_table (f : Wire Row) : observe (table f) = f := by
   funext r
   exact bit_table f r
-
 theorem obs_neg (a : Sig) : observe (neg a) = inv (observe a) := by
   funext r
   exact bit_neg _ _
-
 theorem obs_bin (d : Nat) (a b : Sig) :
     observe (bin d a b) = comb d (observe a) (observe b) := by
   funext r
   simp only [observe,bit_bin,comb]
   split_ifs <;> rfl
-
 theorem map_kept {α β : Type} (f : α → β) (d : Bool) (a : α) (l : List α) :
     (kept d a l).map f = kept d (f a) (l.map f) := by cases d <;> rfl
-
 theorem kept_nd {α : Type} (k : Bool) (a : α) (l : List α)
     (hn : l.Nodup) (ha : a ∉ l) : (kept k a l).Nodup := by cases k <;> simp [kept,hn,ha]
-
 theorem kept_fin (k : Bool) (a : Sig) (l : List Sig) :
     (kept k a l).toFinset = if k then insert a l.toFinset else l.toFinset := by
   cases k <;> simp [kept]
-
 theorem list_run {u} {T : Sig} {k S} (h : Live u T k S) (v : List Sig)
     (hv : v.Nodup) (eqv : v.toFinset = S) : Run u (observe T) k (v.map observe) := by
   classical
@@ -655,17 +601,14 @@ theorem list_run {u} {T : Sig} {k S} (h : Live u T k S) (v : List Sig)
       ext j
       by_cases ja : j=a <;> by_cases jb : j=b <;> simp_all [er]
     exact Run.perm (perm.map _) (Run.two d hd ka kb progress)
-
 theorem table_inv (f : Wire Row) : table (inv f) = neg (table f) := by
   rw [←table_observe (neg (table f)),obs_neg,observe_table]
-
 theorem table_prime (d : Bool) (f g : Wire Row) :
     table (combine d f g) = prime d (table f) (table g) := by
   apply bit_ext
   intro r
   rw [bit_table,bit_prime,bit_table,bit_table]
   cases d <;> rfl
-
 theorem available_rep {u} {bank : List (Wire Row)} {a} (h : Available u bank a) :
     Repr u ((bank.map table).map (nrm u)) (table a) := by
   rcases h with hm | ⟨b,rfl⟩ | ⟨rfl,hm⟩
@@ -678,7 +621,6 @@ theorem available_rep {u} {bank : List (Wire Row)} {a} (h : Available u bank a) 
     refine Or.inl ?_
     rw [←nrm_neg,←this]
     exact List.mem_map_of_mem (List.mem_map_of_mem hm)
-
 theorem reach_live_sub {u} {roots : List (Wire Row)} {p bank}
     (h : Reach u roots p bank) {T k S} (run : Live u T k S)
     (sub : ∀ a ∈ S, a ∈ (bank.map table).map (nrm u)) :
@@ -692,7 +634,6 @@ theorem reach_live_sub {u} {roots : List (Wire Row)} {p bank}
       (fun a hm => by simpa [or_comm] using sub a hm)
     obtain ⟨l,V,hl,hr,hs⟩ := ih run' sub'
     exact ⟨l,V,by omega,hr,hs⟩
-
 def plainWord (a : Sig) : Bool := !(bit 0 a)
 theorem nrm_map {u} {w : List Sig} (h : w.all plainWord=true) : w.map (nrm u)=w := by
   have e : w.map (nrm u) = w.map id := by
@@ -713,7 +654,6 @@ theorem reach_live {u} {roots : List Sig} {p bank T} (hp : proper T) (nT : plain
   have e : (roots.map observe).map table = roots := by simp [List.map_map,Function.comp_def,table_observe]
   rw [e,nrm_map nR] at hs
   exact hs
-
 theorem live_row_difference {u T k S} (h : Live u T k S) {r s : Row}
     (diff : bit r T ≠ bit s T) : ∃ a ∈ S, bit r a ≠ bit s a := by
   induction h using Live.ind with
@@ -727,7 +667,6 @@ theorem live_row_difference {u T k S} (h : Live u T k S) {r s : Row}
         exact hd (by rw [bit_bin,bit_bin,aeq,beq])
       · exact ⟨a,by simp,aeq⟩
     · exact ⟨v,Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu),hd⟩
-
 theorem raw_required {u T k S} (h : Live u T k S) (roots : List Sig) (a : Sig)
     (sub : ∀ v ∈ S, v ∈ roots) (r s : Row) (diff : bit r T ≠ bit s T)
     (isolated : ∀ v ∈ roots, v ≠ a → bit r v = bit s v) : a ∈ S := by
@@ -735,7 +674,6 @@ theorem raw_required {u T k S} (h : Live u T k S) (roots : List Sig) (a : Sig)
   by_cases veq : v=a
   · simpa [veq] using hv
   · exact False.elim (hd (isolated v (sub v hv) veq))
-
 def rename (f : Row → Row) (a : Sig) := table fun r => bit (f r) a
 theorem bit_rename (f : Row → Row) (a : Sig) (r : Row) :
     bit r (rename f a) = bit (f r) a := bit_table _ _
@@ -746,7 +684,6 @@ theorem rename_bin (f : Row → Row) (d : Nat) (a b : Sig) :
   apply bit_ext
   intro r
   simp only [bit_rename,bit_bin]
-
 theorem rename_inj (f : Row → Row) (onto : Function.Surjective f) :
     Function.Injective (rename f) := by
   intro a b h
@@ -776,7 +713,6 @@ theorem live_rename {u T k S} (h : Live u T k S) (f : Row → Row) (onto : Funct
       exact hf (inj eq ▸ hv)
     simp only [Finset.image_insert,rename_bin] at fresh ih ⊢
     exact Live.binary hd (pp _ ha) (pp _ hb) (fun hh => hab (inj hh)) fresh ih
-
 theorem mono_row_difference {u T k S} (h : Live u T k S) (none : u=false) {r s : Row}
     (pos : bit r T = true) (negRow : bit s T = false) :
     ∃ a ∈ S, bit r a = true ∧ bit s a = false := by
@@ -793,7 +729,6 @@ theorem mono_row_difference {u T k S} (h : Live u T k S) (none : u=false) {r s :
       · exact Bool.noConfusion h
       · exact Bool.noConfusion h
     · exact ⟨v,Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu),hp,hn⟩
-
 def Lower (u : Bool) (roots : List Sig) (T : Sig) (L : Nat) : Prop :=
   ∀ p bank, Reach u (roots.map observe) p bank → Available u bank (observe T) → L ≤ p
 theorem reach_up {R u} {roots : List (Wire R)} {p bank} (h : Reach false roots p bank) : Reach u roots p bank := by
@@ -806,13 +741,10 @@ theorem lower_down {u roots T L} (h : Lower true roots T L) : Lower u roots T L 
   cases u
   · exact fun p bank hr ha => h p bank (reach_up hr) (ha.imp id (Or.imp id (fun h => Bool.noConfusion h.1)))
   · exact h
-
 def Impossible (u : Bool) (T : Sig) (cap : Nat) (S : Finset Sig) : Prop :=
   ∀ k, k ≤ cap → ¬Live u T k S
-
 def Essential (T : Sig) (roots : List Sig) (a : Sig) : Prop :=
   ∃ r s : Row, bit r T ≠ bit s T ∧ ∀ v ∈ roots, v ≠ a → bit r v = bit s v
-
 theorem lower_impossible {u roots T L} (hp : proper T) (nT : plainWord T=true) (nR : roots.all plainWord=true)
     (essential : ∀ a ∈ roots, Essential T roots a)
     (noRun : Impossible u T L roots.toFinset) : Lower u roots T (L+1) := by
@@ -826,7 +758,6 @@ theorem lower_impossible {u roots T L} (hp : proper T) (nT : plainWord T=true) (
     exact raw_required run roots a hs r s hd iso
   by_contra! small
   exact noRun k (by omega) (he.symm ▸ run)
-
 theorem observe_proper {v : Sig} (hv : proper v) : ¬Constant (observe v) := by
   rintro ⟨b,h⟩
   have hr : Repr false [] v := by
@@ -836,7 +767,6 @@ theorem observe_proper {v : Sig} (hv : proper v) : ¬Constant (observe v) := by
     · exact Or.inr (bit_ext fun i => (congrFun h i).trans (bit_one i).symm)
   have hr' : represented [] v := hr
   exact (hr'.resolve_left (by simp)) hv
-
 theorem mass_append {R} (a b : List (Wire R)) : mass (a++b) = mass a + mass b := by
   simp [mass]
 theorem mass_constants {R} (xs : List (Wire R)) (hc : ∀ x ∈ xs, Constant x) :
@@ -847,7 +777,6 @@ theorem mass_constants {R} (xs : List (Wire R)) (hc : ∀ x ∈ xs, Constant x) 
     have ha := hc a (by simp)
     simp only [mass_cons,List.length_cons,cost,if_pos ha,ih (fun x hx => hc x (by simp [hx]))]
     omega
-
 theorem lower_slice {u} {roots other : List Sig} {T G : Sig} (pT : proper T) (nT : plainWord T=true) (nR : roots.all plainWord=true) (pG : proper G)
     (r : Row → Row) (eq : rename r T = G)
     (covered : ∀ a ∈ roots, Available u (other.map observe) (observe (rename r a)))
@@ -894,14 +823,11 @@ theorem lower_slice {u} {roots other : List Sig} {T G : Sig} (pT : proper T) (nT
     rw [sz]
     omega
   omega
-
 def childTwo (ws : List Sig) (a b : Sig) (d : Nat) (ka kb : Bool) : List Sig :=
   bin d a b :: kept ka a (kept kb b ((ws.erase a).erase b))
-
 theorem erase_fin {l : List Sig} (h : l.Nodup) (a : Sig) : (l.erase a).toFinset = l.toFinset.erase a := by
   ext x
   simp [h.mem_erase_iff]
-
 theorem enum_step {u} {T : Sig} {cap : Nat} {ws : List Sig} (hn : ws.Nodup) (out : T ∉ ws)
     (twoStep : ∀ a ∈ ws, ∀ b ∈ ws, ∀ d, allowed u d → ∀ ka kb, a ≠ b → bin d a b ∉ ws →
       proper (bin d a b) → (childTwo ws a b d ka kb).length ≤ cap →
@@ -947,20 +873,16 @@ theorem enum_step {u} {T : Sig} {cap : Nat} {ws : List Sig} (hn : ws.Nodup) (out
       rw [←List.toFinset_card_of_nodup nd,eq]
       omega
     exact twoStep a am b bm d hd ka kb hab fresh hz len k (by omega) (eq.symm ▸ tail)
-
 def Sep (T : Sig) (width : Nat) (pos negRow : Fin width → Row)
     (asig : Sig → BitVec width × BitVec width) : Prop :=
   (∀ i, bit (pos i) T = true ∧ bit (negRow i) T = false) ∧
   ∀ w i, (asig w).1.getLsbD i.val = bit (pos i) w ∧
     (asig w).2.getLsbD i.val = bit (negRow i) w
-
 def column {n} (oriented : Bool) (s : BitVec n × BitVec n) : BitVec n :=
   if oriented then s.1 &&& ~~~s.2 else s.1 ^^^ s.2
-
 def covered {n} (oriented : Bool) (sig : Sig → BitVec n × BitVec n) : List Sig → BitVec n
   | [] => 0
   | a::ws => column oriented (sig a) ||| covered oriented sig ws
-
 theorem covered_bit {n : Nat} {oriented : Bool} {sig : Sig → BitVec n × BitVec n} {ws : List Sig} {i : Fin n} :
     (covered oriented sig ws).getLsbD i.val = true ↔
     ∃ a ∈ ws, (column oriented (sig a)).getLsbD i.val = true := by
@@ -968,7 +890,6 @@ theorem covered_bit {n : Nat} {oriented : Bool} {sig : Sig → BitVec n × BitVe
   | nil => simp [covered]
   | cons a ws ih =>
     simp only [covered,BitVec.getLsbD_or,Bool.or_eq_true,ih,List.mem_cons,exists_eq_or_imp]
-
 theorem cover_sound {u T k S} (h : Live u T k S) {ws : List Sig} (he : ws.toFinset=S)
     {width : Nat} {r s : Fin width → Row} {sig} (correct : Sep T width r s sig)
     (oriented : Bool) (zeroNot : oriented=true → u=false) :
@@ -991,25 +912,21 @@ theorem cover_sound {u T k S} (h : Live u T k S) {ws : List Sig} (he : ws.toFins
     refine ⟨a,List.mem_toFinset.mp (he.symm ▸ ha),?_⟩
     simp only [column,ite_true,BitVec.getLsbD_and,BitVec.getLsbD_not,i.isLt,decide_true,
       Bool.true_and,(correct.2 a i).1,(correct.2 a i).2,hp,hn,Bool.not_false,Bool.and_self]
-
 theorem cover_required {u T ws k} (h : Live u T k (List.toFinset ws)) {n : Nat} {r s : Fin n → Row} {sig}
     (correct : Sep T n r s sig) :
     covered (!u) sig ws = BitVec.allOnes n := by
   apply cover_sound h rfl correct
   simp
-
 def Slice (u : Bool) (raw : List Sig) (T d : Sig) (L : Nat) : Prop :=
   ∃ (f : Row → Row) (roots : List Sig), (∀ r, bit (f r) d = true) ∧
     (∀ a ∈ raw, Available u (roots.map observe) (restrictRows f (observe a))) ∧
     ¬Constant (restrictRows f (observe T)) ∧
     ∀ p bank, Reach u (roots.map observe) p bank → Available u bank (restrictRows f (observe T)) → L ≤ p
-
 def masked (d a : Sig) := a &&& d
 def availableB (u : Bool) (d : Sig) (pool : List Sig) (a : Sig) :=
   let m := masked d a
   m == zero || m == d || (pool.map (masked d)).any (fun v => v==m) ||
     (u && (let c := masked d (neg a); (pool.map (masked d)).any (fun v => v==c)))
-
 theorem masked_eq {f : Row → Row} {d a b : Sig} (dom : ∀ r, bit (f r) d = true)
     (eq : masked d a = masked d b) :
     restrictRows f (observe a) = restrictRows f (observe b) := by
@@ -1018,7 +935,6 @@ theorem masked_eq {f : Row → Row} {d a b : Sig} (dom : ∀ r, bit (f r) d = tr
   change bit (f r) a = bit (f r) b
   simpa only [bit,masked,BitVec.getLsbD_and,show d.getLsbD (f r).val = true from dom r,
     Bool.and_true] using h
-
 theorem masked_zero {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = true)
     (eq : masked d a = zero) : restrictRows f (observe a) = fun _ => false := by
   funext r
@@ -1027,7 +943,6 @@ theorem masked_zero {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = tr
   rw [bit_zero] at he
   simpa only [bit,masked,BitVec.getLsbD_and,show d.getLsbD (f r).val = true from dom r,
     Bool.and_true] using he
-
 theorem masked_one {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = true)
     (eq : masked d a = d) : restrictRows f (observe a) = fun _ => true := by
   funext r
@@ -1036,10 +951,8 @@ theorem masked_one {f : Row → Row} {d a : Sig} (dom : ∀ r, bit (f r) d = tru
   rw [dom r] at he
   simpa only [bit,masked,BitVec.getLsbD_and,show d.getLsbD (f r).val = true from dom r,
     Bool.and_true] using he
-
 def poolSupply (u : Bool) (f : Row → Row) (bank : List (Wire Row)) (pool : List Sig) :=
   ∀ a ∈ pool, Available u bank (restrictRows f (observe a))
-
 theorem availableB_sound {u} {f : Row → Row} {d a : Sig} {bank pool}
     (dom : ∀ r, bit (f r) d = true) (supplyB : poolSupply u f bank pool)
     (check : availableB u d pool a = true) : Available u bank (restrictRows f (observe a)) := by
@@ -1054,7 +967,6 @@ theorem availableB_sound {u} {f : Row → Row} {d a : Sig} {bank pool}
       funext r
       simp [inv,restrictRows]
     rwa [e] at h
-
 def mk128 (hi lo : Nat) : Nat := hi * 2^64 + lo
 def dup64 (x : Nat) : Nat := mk128 x x
 def W (a : Nat) : Sig := BitVec.ofNat 128 a
@@ -1122,19 +1034,16 @@ theorem W_full : W full = one := by
 theorem W_inj {a b : Nat} (ha : a < 2^128) (hb : b < 2^128) (h : W a = W b) : a = b := by
   have := congrArg BitVec.toNat h
   simpa only [W,BitVec.toNat_ofNat,Nat.mod_eq_of_lt ha,Nat.mod_eq_of_lt hb] using this
-
 def rootsW (R : List Nat) : List Sig := R.map fun i => W (xN i)
 def LowN (u : Bool) (R : List Nat) (T L : Nat) : Prop := Lower u (rootsW R) (W T) L
 abbrev SliceD := Nat × Nat × List Nat
 def SliceN (u : Bool) (R : List Nat) (T : Nat) (s : SliceD) : Prop :=
   Slice u (rootsW R) (W T) (W s.1) s.2.1 ∧ ∀ v ∈ s.2.2, v ∈ R
-
 def baseOK (T : Nat) (R : List Nat) (E : List (Nat × Nat × Nat)) : Bool :=
   decide (T < 2^128) && !(T.testBit 0) && (E.map Prod.fst == R) && !R.isEmpty && decide (rootsW R).Nodup &&
   R.all (fun i => !((xN i).testBit 0)) &&
   E.all (fun e => decide (e.2.1 < 128) && decide (e.2.2 < 128) && (T.testBit e.2.1 != T.testBit e.2.2) &&
     R.all (fun i => i == e.1 || (xN i).testBit e.2.1 == (xN i).testBit e.2.2))
-
 abbrev BaseP (T : Nat) (R : List Nat) : Prop :=
   T < 2^128 ∧ plainWord (W T) = true ∧ (rootsW R).Nodup ∧ (rootsW R).all plainWord = true ∧
   (∀ a ∈ rootsW R, Essential (W T) (rootsW R) a) ∧ proper (W T)
@@ -1144,7 +1053,6 @@ theorem BaseP.nodup {T R} (h : BaseP T R) : (rootsW R).Nodup := h.2.2.1
 theorem BaseP.plainR {T R} (h : BaseP T R) : (rootsW R).all plainWord = true := h.2.2.2.1
 theorem BaseP.ess {T R} (h : BaseP T R) : ∀ a ∈ rootsW R, Essential (W T) (rootsW R) a := h.2.2.2.2.1
 theorem BaseP.prop {T R} (h : BaseP T R) : proper (W T) := h.2.2.2.2.2
-
 theorem baseOK_ok {T R E} (h : baseOK T R E = true) : BaseP T R := by
   simp only [baseOK,Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq,Bool.not_eq_true',List.all_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨hT,h0⟩,hE⟩,hne⟩,nd⟩,pr⟩,he⟩ := h
@@ -1184,7 +1092,6 @@ theorem baseOK_ok {T R E} (h : baseOK T R E = true) : BaseP T R := by
       · intro hh
         rw [hh,bit_one,bit_one] at hd
         exact hd rfl
-
 theorem lowOf {u T R E K} (hB : baseOK T R E = true) (h : Impossible u (W T) K (rootsW R).toFinset) :
     LowN u R T (K+1) := by
   have b := baseOK_ok hB
@@ -1196,7 +1103,6 @@ theorem lowCount {u T R E K} (hB : baseOK T R E = true) (h : K + 2 ≤ R.length)
   have := live_size run
   rw [List.toFinset_card_of_nodup b.nodup,rootsW,List.length_map] at this
   omega
-
 def rowOf : List Nat → Nat → Nat → Nat
   | [],w,_ => w
   | v::vs,w,r => rowOf vs (w + ((r % 2) <<< v)) (r / 2)
@@ -1207,7 +1113,6 @@ def sliceChk (R : List Nat) (T : Nat) (R' : List Nat) (G d : Nat) (vs : List Nat
   R.all (fun i => (List.range 128).all (fun r => !((xN i).testBit (rowOf vs w r))) ||
     (List.range 128).all (fun r => (xN i).testBit (rowOf vs w r)) ||
     R'.any (fun j => (List.range 128).all (fun r => (xN i).testBit (rowOf vs w r) == (xN j).testBit r)))
-
 theorem mkSlice {u R T E R' G E' d L vs w} (_hB : baseOK T R E = true) (hB' : baseOK G R' E' = true)
     (hL : LowN u R' G L) (h : sliceChk R T R' G d vs w = true) : SliceN u R T (d,L,vs) := by
   have b' := baseOK_ok hB'
@@ -1241,7 +1146,6 @@ theorem mkSlice {u R T E R' G E' d L vs w} (_hB : baseOK T R E = true) (hB' : ba
     exact observe_proper b'.prop
   · rw [obs]
     exact hL
-
 def opOK (u : Bool) (o : Nat) : Bool := u || Nat.blt o 2
 def av (u : Bool) (d : Nat) (P : List Nat) (v : Nat) : Bool :=
   let m := Nat.land v d
@@ -1260,7 +1164,6 @@ def mkPool (u : Bool) (P : List Nat) : List (Nat × Nat × Nat) → List Nat
   | [] => P
   | c::cs => mkPool u (bif opOK u c.1 then P ++ [nb c.1 (P.getD c.2.1 0) (P.getD c.2.2 0)] else P) cs
 def initPool (d : Nat) (vs : List Nat) : List Nat := vs.map fun v => Nat.land (xN v) d
-
 abbrev RF (f : Row → Row) (v : Nat) : Wire Row := restrictRows f (observe (W v))
 def PS (u : Bool) (f : Row → Row) (bank : List (Wire Row)) (P : List Nat) : Prop :=
   ∀ v ∈ P, Available u bank (RF f v)
@@ -1367,7 +1270,6 @@ theorem mkPool_ok {u} {f : Row → Row} {roots} (cs : List (Nat × Nat × Nat)) 
     obtain ⟨next,h1,this⟩ := big
     obtain ⟨out,o1,o2⟩ := ih h1 this
     exact ⟨out,by rw [List.length_cons,show p+(cs.length+1) = p+1+cs.length by omega]; exact o1,o2⟩
-
 abbrev CutV := Nat × Nat × Nat × List Nat
 def keepB (u : Bool) (d : Nat) (P : List Nat) (ka : Bool) (a : Nat) : Bool := bif ka then av u d P a else true
 def keepC (d : Nat) (ka : Bool) (a : Nat) : Nat := bif ka then cn d a else 0
@@ -1382,7 +1284,6 @@ def same (u : Bool) (p : Nat × Nat) (v : Nat) : Bool :=
 def sepEval (u : Bool) (rest : List Nat) (a b z : Nat) (ka kb : Bool) (p : Nat × Nat) : Bool :=
   same u p z && (!ka || same u p a) && (!kb || same u p b) && rest.all (same u p)
 def sepOK (T : Nat) (p : Nat × Nat) : Bool := Nat.blt p.1 128 && Nat.blt p.2 128 && T.testBit p.1 && !(T.testBit p.2)
-
 def kidW (rest : List Nat) (a b z : Nat) (ka kb : Bool) : List Sig :=
   W z :: kept ka (W a) (kept kb (W b) (rest.map W))
 theorem sumc_ok {f : Row → Row} {d : Nat} (dom : ∀ r, bit (f r) (W d) = true) (l : List Nat) :
@@ -1402,12 +1303,10 @@ theorem kid_map (f : Row → Row) (rest : List Nat) (a b z : Nat) (ka kb : Bool)
     ((kidW rest a b z ka kb).map observe).map (restrictRows f) =
       RF f z :: kept ka (RF f a) (kept kb (RF f b) (rest.map (RF f))) := by
   cases ka <;> cases kb <;> simp [kidW,kept,List.map_map,Function.comp_def,RF]
-
 def CutP (u : Bool) (_R : List Nat) (T : Nat) (c : CutV) : Prop :=
   ∃ (f : Row → Row) (roots : List Sig) (bank : List (Wire Row)), (∀ r, bit (f r) (W c.1) = true) ∧
     ¬Constant (restrictRows f (observe (W T))) ∧ Reach u (roots.map observe) c.2.2.1 bank ∧ PS u f bank c.2.2.2 ∧
     ∀ p bank, Reach u (roots.map observe) p bank → Available u bank (restrictRows f (observe (W T))) → c.2.1 ≤ p
-
 theorem cut_sound {u R T c k rest a b o ka kb} (hc : CutP u R T c) (ho : opOK u o = true)
     (nd : (kidW rest a b (nb o a b) ka kb).Nodup)
     (h : cutEval u k rest a b (nb o a b) ka kb c = true) :
@@ -1453,7 +1352,6 @@ theorem cut_sound {u R T c k rest a b o ka kb} (hc : CutP u R T c) (ho : opOK u 
   have m3 := sumc_ok dom rest
   have m4 := cn_ok dom (nb o a b)
   omega
-
 theorem kid_mem {rest : List Nat} {a b z : Nat} {ka kb : Bool} {v : Sig} (hv : v ∈ kidW rest a b z ka kb) :
     ∃ x, v = W x ∧ (x = z ∨ (ka = true ∧ x = a) ∨ (kb = true ∧ x = b) ∨ x ∈ rest) := by
   rcases List.mem_cons.mp hv with rfl | hv
@@ -1504,7 +1402,6 @@ theorem sep_sound {u T k rest a b o ka kb p} (hT : sepOK T p = true)
     apply hne
     rw [bit_W,bit_W]
     simpa only [same,cond_true,beq_iff_eq] using hx
-
 def posOK (T : Nat) (pm : Nat × Nat) : Bool :=
   Nat.blt pm.1 128 && T.testBit pm.1 && Nat.beq pm.2 (Nat.shiftLeft 1 pm.1)
 theorem testBit_land_shl1 (w p : Nat) : Nat.beq (Nat.land w (Nat.shiftLeft 1 p)) 0 = !(w.testBit p) := by
@@ -1539,7 +1436,6 @@ theorem testBit_land_shl1 (w p : Nat) : Nat.beq (Nat.land w (Nat.shiftLeft 1 p))
     intro h0
     have := congrArg (fun x => x.testBit p) h0
     simp [tb_land, hsh, hw] at this
-
 def sepStep (u : Bool) (pm acc w : Nat) : Nat :=
   bif u then Nat.land acc (bif Nat.beq (Nat.land w pm) 0 then Nat.xor full w else w)
   else bif Nat.beq (Nat.land w pm) 0 then acc else Nat.land acc w
@@ -1659,7 +1555,120 @@ theorem sepAuto_sound {u T posRows k rest a b o ka kb} (hTlt : T < 2 ^ 128)
   have hsepEv : sepEval u rest a b (nb o a b) ka kb (p, n) = true := by
     simp [sepEval, hz_ok, ha_ok, hb_ok, hrest]
   exact sep_sound hsepOK hsepEv
-
+def sepPair (u : Bool) (T : Nat) (posRows : List (Nat × Nat)) (rest : List Nat) : List (Nat × Nat × Nat) :=
+  posRows.filterMap fun pm =>
+    let m := sepFold u pm.2 (Nat.xor full T) rest
+    bif Nat.beq m 0 then none else some (pm.1, pm.2, m)
+def sepFast (u : Bool) (pm m a b z : Nat) (ka kb : Bool) : Bool :=
+  let m0 := sepStep u pm m z
+  bif Nat.beq m0 0 then false else
+    let m1 := bif ka then sepStep u pm m0 a else m0
+    bif Nat.beq m1 0 then false else
+      let m2 := bif kb then sepStep u pm m1 b else m1
+      !(Nat.beq m2 0)
+theorem sepFast_sound {u T posRows k rest a b o ka kb} (hTlt : T < 2 ^ 128)
+    (hpos : posRows.all (posOK T) = true)
+    (h : (sepPair u T posRows rest).any (fun r => sepFast u r.2.1 r.2.2 a b (nb o a b) ka kb) = true) :
+    Impossible u (W T) k (kidW rest a b (nb o a b) ka kb).toFinset := by
+  obtain ⟨⟨p, pm, m⟩, hmem, hf⟩ := List.any_eq_true.mp h
+  simp only [sepPair, List.mem_filterMap] at hmem
+  obtain ⟨⟨p', pm'⟩, hp', hfm⟩ := hmem
+  cases hm0 : Nat.beq (sepFold u pm' (Nat.xor full T) rest) 0
+  · rw [hm0, Bool.cond_false] at hfm
+    have heq := Option.some.inj hfm
+    have hp_eq : p' = p := (Prod.mk.inj heq).1
+    have hpm_eq1 : pm' = pm := (Prod.mk.inj (Prod.mk.inj heq).2).1
+    have hm_eq : sepFold u pm' (Nat.xor full T) rest = m := (Prod.mk.inj (Prod.mk.inj heq).2).2
+    subst hp_eq; subst hpm_eq1; subst hm_eq
+    have hp_ok := List.all_eq_true.mp hpos (p', pm') hp'
+    simp only [posOK, Bool.and_eq_true, Nat.blt_eq] at hp_ok
+    obtain ⟨⟨hp1, hp2⟩, hpm_eq⟩ := hp_ok
+    have hpm_sh := Nat.eq_of_beq_eq_true hpm_eq
+    subst hpm_sh
+    dsimp only [sepFast] at hf
+    cases h0z : Nat.beq (sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) 0
+    · rw [h0z, Bool.cond_false] at hf
+      cases h1z : Nat.beq (bif ka then sepStep u (Nat.shiftLeft 1 p') (sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) a else sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) 0
+      · rw [h1z, Bool.cond_false] at hf
+        let mBase := sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest
+        let m0 := sepStep u (Nat.shiftLeft 1 p') mBase (nb o a b)
+        let m1 := bif ka then sepStep u (Nat.shiftLeft 1 p') m0 a else m0
+        let m2 := bif kb then sepStep u (Nat.shiftLeft 1 p') m1 b else m1
+        have hnz : m2 ≠ 0 := by intro hz; change !(Nat.beq m2 0) = true at hf; rw [hz, Nat.beq_refl] at hf; exact Bool.noConfusion hf
+        have hex : ∃ n, m2.testBit n = true := by
+          by_contra hnone; apply hnz; apply Nat.eq_of_testBit_eq; intro n
+          rw [Nat.zero_testBit]
+          cases hb : m2.testBit n
+          · rfl
+          · exact False.elim (hnone ⟨n, hb⟩)
+        obtain ⟨n, hn_bit⟩ := hex
+        have hlt_m : m2 < 2 ^ 128 := by
+          have hb0 : Nat.xor full T < 2 ^ 128 := Nat.xor_lt_two_pow (by decide) hTlt
+          have hb1 : mBase < 2 ^ 128 := sepFold_lt rest _ hb0
+          have hb2 : m0 < 2 ^ 128 := sepStep_le hb1
+          have hb3 : m1 < 2 ^ 128 := by cases ka <;> [exact hb2; exact sepStep_le hb2]
+          cases kb <;> [exact hb3; exact sepStep_le hb3]
+        have hn128 : n < 128 := by
+          by_contra hge
+          have := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hlt_m (Nat.pow_le_pow_right (by omega) (Nat.le_of_not_lt hge)))
+          rw [this] at hn_bit; exact Bool.noConfusion hn_bit
+        have ⟨hm1, hb_ok⟩ : m1.testBit n = true ∧ (!kb || same u (p', n) b) = true := by
+          cases kb
+          · exact ⟨hn_bit, by simp⟩
+          · obtain ⟨h1, h2⟩ := sepStep_bit hn128 hn_bit; exact ⟨h1, by simp [h2]⟩
+        have ⟨hm0, ha_ok⟩ : m0.testBit n = true ∧ (!ka || same u (p', n) a) = true := by
+          cases ka
+          · exact ⟨hm1, by simp⟩
+          · obtain ⟨h1, h2⟩ := sepStep_bit hn128 hm1; exact ⟨h1, by simp [h2]⟩
+        obtain ⟨hmB, hz_ok⟩ := sepStep_bit hn128 hm0
+        obtain ⟨hxt, hrest⟩ := sepFold_bit hn128 rest _ hmB
+        rw [tb_xor, full_testBit, decide_eq_true hn128, Bool.true_xor, Bool.not_eq_true'] at hxt
+        have hsepOK : sepOK T (p', n) = true := by simp [sepOK, Nat.blt_eq, hp1, hn128, hp2, hxt]
+        have hsepEv : sepEval u rest a b (nb o a b) ka kb (p', n) = true := by
+          simp [sepEval, hz_ok, ha_ok, hb_ok, hrest]
+        exact sep_sound hsepOK hsepEv
+      · rw [h1z, Bool.cond_true] at hf; cases hf
+    · rw [h0z, Bool.cond_true] at hf; cases hf
+  · rw [hm0, Bool.cond_true] at hfm; cases hfm
+abbrev PCutV := CutV × Nat × Bool × Bool × Nat × Nat
+def prepCuts (u : Bool) (shCuts : List CutV) (rest : List Nat) (a b : Nat) : List PCutV :=
+  shCuts.filterMap fun c =>
+    bif rest.all (av u c.1 c.2.2.2) then
+      some (c, sumc c.1 rest, av u c.1 c.2.2.2 a, av u c.1 c.2.2.2 b, cn c.1 a, cn c.1 b)
+    else none
+def pCutEval (u : Bool) (k z : Nat) (ka kb : Bool) (pc : PCutV) : Bool :=
+  let c := pc.1
+  let sr := pc.2.1
+  let ava := pc.2.2.1
+  let avb := pc.2.2.2.1
+  let ca := pc.2.2.2.2.1
+  let cb := pc.2.2.2.2.2
+  (!ka || ava) && (!kb || avb) &&
+  (bif av u c.1 c.2.2.2 z then
+    Nat.blt (Nat.add k c.2.2.1) (Nat.add c.2.1 (Nat.add (Nat.add sr (cn c.1 z)) (Nat.add (bif ka then ca else 0) (bif kb then cb else 0))))
+  else ava && avb &&
+    Nat.blt (Nat.add (Nat.add k c.2.2.1) 1) (Nat.add c.2.1 (Nat.add (Nat.add sr (cn c.1 z)) (Nat.add (bif ka then ca else 0) (bif kb then cb else 0)))))
+theorem pCutEval_sound {u k rest a b z ka kb} {shCuts : List CutV}
+    (h : (prepCuts u shCuts rest a b).any (pCutEval u k z ka kb) = true) :
+    ∃ c ∈ shCuts, cutEval u k rest a b z ka kb c = true := by
+  obtain ⟨pc, hmem, hpe⟩ := List.any_eq_true.mp h
+  simp only [prepCuts, List.mem_filterMap] at hmem
+  obtain ⟨c, hc, hfm⟩ := hmem
+  cases hall : rest.all (av u c.1 c.2.2.2)
+  · rw [hall, Bool.cond_false] at hfm; cases hfm
+  · rw [hall, Bool.cond_true] at hfm
+    have heq := Option.some.inj hfm
+    subst heq
+    refine ⟨c, hc, ?_⟩
+    unfold cutEval
+    rw [hall, Bool.true_and]
+    dsimp only [pCutEval] at hpe
+    have hka : keepB u c.1 c.2.2.2 ka a = (!ka || av u c.1 c.2.2.2 a) := by cases ka <;> rfl
+    have hkb : keepB u c.1 c.2.2.2 kb b = (!kb || av u c.1 c.2.2.2 b) := by cases kb <;> rfl
+    have hca : keepC c.1 ka a = (bif ka then cn c.1 a else 0) := by cases ka <;> rfl
+    have hcb : keepC c.1 kb b = (bif kb then cn c.1 b else 0) := by cases kb <;> rfl
+    rw [hka, hkb, hca, hcb]
+    exact hpe
 def KWOwn (S : Finset Sig) (T : Sig) (owns : Sig → Row → Row → Prop) : Prop :=
   (∀ p n, bit p T = true → bit n T = false → ∃ v, owns v p n) ∧
   (∀ v p n, owns v p n → v ∈ S ∧ bit p v = true ∧ bit n v = false) ∧
@@ -1821,7 +1830,6 @@ theorem kw_sound {T k : Nat} {l : List Nat} (nd : (l.map W).Nodup) (size : l.len
     rw [bit_W,bit_W] at v
     rw [v.1,v.2] at h3
     exact Bool.noConfusion h3
-
 def KWIndep (S : Finset Sig) (T : Sig) (P : Finset Sig) : Prop :=
   ∃ own : Sig → Row → Row → Prop,
     (∀ v p n, own v p n → v ∈ P ∧ bit p v = true ∧ bit n v = false) ∧
@@ -3010,7 +3018,6 @@ theorem kwU1_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
         have de := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
         rw [←Nat.eq_of_beq_eq_true h.1, ←Nat.eq_of_beq_eq_true h.2] at de
         tauto
-
 def hiM : Nat → Nat
   | 0 => dup64 0x2222222222222222
   | 1 => dup64 0x0c0c0c0c0c0c0c0c
@@ -3121,7 +3128,6 @@ theorem perm_sound {u T k} (l : List Nat) (hT : symOK T l = true) (s : List Nat)
     simp only [List.mem_toFinset, List.mem_map, Finset.mem_image, exists_exists_and_eq_and, hW]
   rw [this]
   exact r2
-
 abbrev StD := List Nat × List (List Nat)
 def picks : List Nat → List (Nat × List Nat)
   | [] => []
@@ -3164,7 +3170,6 @@ theorem pairs_ok {l : List Nat} {a b : Nat} (ha : a ∈ l) (hb : b ∈ l) (hab :
         · simp only [pairs,List.mem_append,List.mem_map]
           exact Or.inr ⟨p,hp,rfl⟩
         · exact ((List.Perm.swap x p.2.1 p.2.2).cons p.1).trans ((List.Perm.swap x p.1 _).trans (q.cons x))
-
 def mem1 (z : Nat) (l : List Nat) : Bool := l.any fun x => Nat.beq x z
 def beqL : List Nat → List Nat → Bool
   | [],[] => true
@@ -3198,7 +3203,6 @@ theorem kid_fin (rest : List Nat) (a b z : Nat) (ka kb : Bool) :
     ((kidN rest a b z ka kb).map W).toFinset = (kidW rest a b z ka kb).toFinset := by
   ext v
   cases ka <;> cases kb <;> simp [kidN,kidW,kept,mem_ins] <;> aesop
-
 def keeps : List (Bool × Bool) := [(true,true),(true,false),(false,true),(false,false)]
 def bl (b : Bool) : Nat := bif b then 1 else 0
 def span (f : Nat → Bool) : Nat → Nat → Bool
@@ -3216,11 +3220,9 @@ theorem range_split {P : Nat → Prop} {a b c : Nat}
     (h1 : ∀ i, a ≤ i → i < b → P i) (h2 : ∀ i, b ≤ i → i < c → P i) :
     ∀ i, a ≤ i → i < c → P i := fun i ha hc =>
   if h : i < b then h1 i ha h else h2 i (by omega) hc
-
 def mkCutF (u : Bool) (zAt : Nat → SliceD) (c : Nat × List (Nat × Nat × Nat)) : CutV :=
   let s := zAt c.1
   (s.1, s.2.1, c.2.length, mkPool u (initPool s.1 s.2.2) c.2)
-
 structure FTabs where
   nCuts : Nat
   cutAt : Nat → CutV
@@ -3231,7 +3233,6 @@ structure FTabs where
   kcAt : Nat → List Nat
   nPerms : Nat
   permAt : Nat → List Nat
-
 def sortN (l : List Nat) : List Nat := l.foldr ins []
 theorem mem_sortN {v : Nat} {l : List Nat} : v ∈ sortN l ↔ v ∈ l := by
   induction l with
@@ -3240,7 +3241,6 @@ theorem mem_sortN {v : Nat} {l : List Nat} : v ∈ sortN l ↔ v ∈ l := by
     change v ∈ ins x (sortN xs) ↔ _
     rw [mem_ins,ih]
     simp
-
 inductive BTree (α : Type) where
   | l (vs : List α)
   | n (a b : BTree α)
@@ -3251,12 +3251,10 @@ def BTree.go {α : Type} : BTree α → Nat → List α
   | .n a b, k => bif Nat.beq (k % 2) 0 then a.go (k / 2) else b.go (k / 2)
 def BTree.get {α : Type} (d : α) (t : BTree α) (i : Nat) : α :=
   (t.go (i / 8)).getD (i % 8) d
-
 def kcCheck (u : Bool) (k : Nat) (kwAt : Nat → KwD) (kd : List Nat) : List Nat → Bool
   | [e0, e1, e2] => Nat.beq kd.length k && (bif u then kwU1 kwAt kd e0 e1 e2 else kwK3 kwAt kd e0 e1 e2)
   | [e0, e1, e2, e3, e4, e5] => !u && Nat.beq (Nat.add kd.length 1) k && kwK4 kwAt kd e0 e1 e2 e3 e4 e5
   | _ => false
-
 def hintOK (u : Bool) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
     (rest : List Nat) (a b z : Nat) (ka kb : Bool) (i : Nat) : Bool :=
   bif Nat.blt i 2000 then
@@ -3277,7 +3275,6 @@ def hintOK (u : Bool) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : F
       let pl := t.permAt pi
       let kd := kidN rest a b z ka kb
       beqL (bif pl.isEmpty then kd else sortN (kd.map (permN pl))) (nextAt nj)
-
 def unpackW (swAt : Nat → Nat) : Nat → Nat → List Nat → List Nat
   | 0, _, acc => acc
   | n + 1, x, acc =>
@@ -3331,25 +3328,26 @@ theorem allPairsIdx_ok {f idx ps sp} (h : allPairsIdx f idx ps sp = true) :
     rcases List.mem_cons.mp hp with rfl | hp
     · exact ⟨_, h.1⟩
     · exact ih h.2 p hp
-
 def keepsIdx : List (Bool × Bool × Nat) := [(true,true,0),(true,false,1),(false,true,2),(false,false,3)]
-def kidOK (u : Bool) (T : Nat) (k rlen : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
-    (shCuts : List CutV) (rest : List Nat) (hints : List (Nat × Nat)) (a b z oBase : Nat) (kk : Bool × Bool × Nat) : Bool :=
+def kidOK (u : Bool) (k rlen : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
+    (pCuts : List PCutV) (pRest : List (Nat × Nat × Nat)) (rest : List Nat) (hints : List (Nat × Nat))
+    (a b z oBase : Nat) (kk : Bool × Bool × Nat) : Bool :=
   Nat.blt k (Nat.add rlen (Nat.add (bl kk.1) (bl kk.2.1))) ||
   hints.any (fun ch => (Nat.beq ch.1 0 || Nat.beq ch.1 (Nat.add oBase kk.2.2)) &&
     hintOK u k nextN nextAt t rest a b z kk.1 kk.2.1 ch.2) ||
-  shCuts.any (cutEval u k rest a b z kk.1 kk.2.1) ||
-  sepAuto u T t.posRows rest a b z kk.1 kk.2.1
-
+  pCuts.any (pCutEval u k z kk.1 kk.2.1) ||
+  pRest.any (fun r => sepFast u r.2.1 r.2.2 a b z kk.1 kk.2.1)
 def opsOf (u : Bool) : List Nat := bif u then [0,1,2,3] else [0,1]
 def pairOK (u : Bool) (T : Nat) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
     (shCuts : List CutV) (s : List Nat) (p : Nat × Nat × List Nat) (hints : List (Nat × Nat)) : Bool :=
   let rlen := p.2.2.length
+  let pRest := sepPair u T t.posRows p.2.2
+  let pCuts := prepCuts u shCuts p.2.2 p.1 p.2.1
   (opsOf u).all fun o =>
     let z := nb o p.1 p.2.1
     mem1 z s || Nat.beq z 0 || Nat.beq z full ||
       let oBase := Nat.add (Nat.mul o 4) 1
-      keepsIdx.all (kidOK u T k rlen nextN nextAt t shCuts p.2.2 hints p.1 p.2.1 z oBase)
+      keepsIdx.all (kidOK u k rlen nextN nextAt t pCuts pRest p.2.2 hints p.1 p.2.1 z oBase)
 def asc : List Nat → Bool
   | [] => true
   | [x] => Nat.blt x (2^128)
@@ -3382,13 +3380,11 @@ theorem asc_nodup {l : List Nat} (h : asc l = true) : l.Nodup ∧ (l.map W).Nodu
   refine nd.map_on ?_
   intro x hx y hy e
   exact W_inj (h2 x hx) (h2 y hy) e
-
 def stOKF (u : Bool) (T : Nat) (t : FTabs) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat)
     (s : List Nat) (hs : List Nat) : Bool :=
   let sh := takeSh hs
   let shCuts := (sh.1.filter (fun i => Nat.blt i t.nCuts)).map t.cutAt
   asc s && !(mem1 T s) && allPairsIdx (pairOK u T k nextN nextAt t shCuts s) 0 (pairs s) (unpackSp sh.2)
-
 abbrev FTabsP (u : Bool) (R : List Nat) (T : Nat) (t : FTabs) : Prop :=
   (∀ i < t.nCuts, CutP u R T (t.cutAt i)) ∧
   t.posRows.all (posOK T) = true ∧
@@ -3400,10 +3396,8 @@ theorem FTabsP.s {u R T t} (h : FTabsP u R T t) : t.posRows.all (posOK T) = true
 theorem FTabsP.k {u R T t} (h : FTabsP u R T t) : ∀ i < t.nKws, kwOK T (t.kwAt i) = true := h.2.2.1
 theorem FTabsP.kc {u R T t} (h : FTabsP u R T t) : ∀ i < t.nKcs, (t.kcAt i).all (fun e => Nat.blt e t.nKws) = true := h.2.2.2.1
 theorem FTabsP.p {u R T t} (h : FTabsP u R T t) : ∀ i < t.nPerms, symOK T (t.permAt i) = true := h.2.2.2.2
-
 def LevelNF (u : Bool) (T k n : Nat) (stAt : Nat → List Nat) : Prop :=
   ∀ j < n, Impossible u (W T) k ((stAt j).map W).toFinset
-
 theorem cutsGoodF {u R T nZ nC} {zAt : Nat → SliceD} {cAt : Nat → Nat × List (Nat × Nat × Nat)}
     (hZ : ∀ i < nZ, SliceN u R T (zAt i))
     (hC : span (fun i => Nat.blt (cAt i).1 nZ) nC 0 = true) :
@@ -3419,7 +3413,6 @@ theorem cutsGoodF {u R T nZ nC} {zAt : Nat → SliceD} {cAt : Nat → Nat × Lis
   obtain ⟨bank,b1,b2⟩ := mkPool_ok (cAt i).2 (Reach.start (u:=u) (roots:=roots.map observe)) ps
   refine ⟨f,roots,bank,dom,nc,?_,b2,lo⟩
   simpa [mkCutF] using b1
-
 theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht : FTabsP u R T t)
     (hn : LevelNF u T k nextN nextAt)
     (h : stOKF u T t k nextN nextAt s hs = true) : Impossible u (W T) (k+1) (s.map W).toFinset := by
@@ -3459,7 +3452,6 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
     · rfl
   obtain ⟨p,hp,perm,ho⟩ := pairs_ok ham hcm hac
   obtain ⟨x,hx⟩ := allPairsIdx_ok hz p hp
-
   have core : ∀ (o : Nat) (ja jb : Bool), allowed u o → W (nb o p.1 p.2.1) = bin d (W a) (W c) →
       (p.2.2.length + (bl ja + bl jb) ≤ k) →
       Impossible u (W T) k (kidW p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).toFinset := by
@@ -3637,11 +3629,11 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
       · rw [h1,Bool.cond_true] at hi
         simp only [Bool.and_eq_true, Nat.blt_eq] at hi
         exact cut_sound (ht.c _ hi.1) (opk ho4) nk hi.2
-    · obtain ⟨c, hc, hce⟩ := List.any_eq_true.mp hk
+    · obtain ⟨c, hc, hce⟩ := pCutEval_sound hk
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc
       have hlt : i < t.nCuts := Nat.blt_eq.mp (List.mem_filter.mp hi).2
       exact cut_sound (ht.c i hlt) (opk ho4) nk hce
-    · exact sepAuto_sound b.lt ht.s hk
+    · exact sepFast_sound b.lt ht.s hk
   have rp : (((s.map W).erase (W a)).erase (W c)).Perm (p.2.2.map W) := by
     have e : (W a :: W c :: p.2.2.map W).Perm (s.map W) := by
       rcases ho with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
@@ -3677,14 +3669,12 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
       cases ka <;> cases kb <;> simp [kept,rp.mem_iff] <;> tauto
     rw [e]
     exact r
-
 theorem levelStepF {u R T E t k nextN nextAt curN} {curSt : Nat → List Nat} {curH : Nat → List Nat}
     (hB : baseOK T R E = true) (ht : FTabsP u R T t)
     (hI : LevelNF u T k nextN nextAt)
     (h : ∀ j, 0 ≤ j → j < curN → stOKF u T t k nextN nextAt (curSt j) (curH j) = true) :
     LevelNF u T (k+1) curN curSt :=
   fun j hj => stStepF hB ht hI (h j (Nat.zero_le j) hj)
-
 theorem lowSearchF {u R T E K curN} {curSt : Nat → List Nat} (hB : baseOK T R E = true)
     (hI : LevelNF u T K curN curSt) (h0 : 0 < curN) (heq : beqL (curSt 0) (R.map xN) = true) :
     LowN u R T (K+1) := by
@@ -3744,7 +3734,7 @@ noncomputable def s28_h5 (i : Nat) : List Nat := s28_hT5.get [] i
 noncomputable def s28_chk5 (j : Nat) : Bool := stOKF true s28_T s28_t 4 0 s28_st4 (s28_st5 j) (s28_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s28_C5 : sp s28_chk5 1 0 := span_ok (by decide +kernel)
+theorem s28_C5 : sp s28_chk5 1 0 := span_ok (by decide +kernel)
 theorem s28_I5 : LevelNF true s28_T 5 1 s28_st5 := levelStepF s28_B s28_W s28_I4 s28_C5
 theorem s28_L : LowN true s28_R s28_T 6 := lowSearchF s28_B s28_I5 (by omega) (by decide +kernel)
 
@@ -3786,7 +3776,7 @@ noncomputable def s27_h6 (i : Nat) : List Nat := s27_hT6.get [] i
 noncomputable def s27_chk6 (j : Nat) : Bool := stOKF true s27_T s27_t 5 0 s27_st5 (s27_st6 j) (s27_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s27_C6 : sp s27_chk6 1 0 := span_ok (by decide +kernel)
+theorem s27_C6 : sp s27_chk6 1 0 := span_ok (by decide +kernel)
 theorem s27_I6 : LevelNF true s27_T 6 1 s27_st6 := levelStepF s27_B s27_W s27_I5 s27_C6
 theorem s27_L : LowN true s27_R s27_T 7 := lowSearchF s27_B s27_I6 (by omega) (by decide +kernel)
 
@@ -3822,7 +3812,7 @@ noncomputable def s3_h3 (i : Nat) : List Nat := s3_hT3.get [] i
 noncomputable def s3_chk3 (j : Nat) : Bool := stOKF true s3_T s3_t 2 0 s3_st2 (s3_st3 j) (s3_h3 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s3_C3 : sp s3_chk3 1 0 := span_ok (by decide +kernel)
+theorem s3_C3 : sp s3_chk3 1 0 := span_ok (by decide +kernel)
 theorem s3_I3 : LevelNF true s3_T 3 1 s3_st3 := levelStepF s3_B s3_W s3_I2 s3_C3
 theorem s3_L : LowN true s3_R s3_T 4 := lowSearchF s3_B s3_I3 (by omega) (by decide +kernel)
 
@@ -3923,7 +3913,11 @@ noncomputable def s35_h6 (i : Nat) : List Nat := s35_hT6.get [] i
 noncomputable def s35_chk6 (j : Nat) : Bool := stOKF true s35_T s35_t 5 0 s35_st5 (s35_st6 j) (s35_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s35_C6 : sp s35_chk6 15 0 := span_ok (by decide +kernel)
+theorem s35_C6_0 : sp s35_chk6 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s35_C6_1 : sp s35_chk6 7 8 := span_ok (by decide +kernel)
+theorem s35_C6 : sp s35_chk6 15 0 := (range_split s35_C6_0 s35_C6_1)
 theorem s35_I6 : LevelNF true s35_T 6 15 s35_st6 := levelStepF s35_B s35_W s35_I5 s35_C6
 noncomputable def s35_stT7 : BTree (Nat × Nat) := TN (TN (TN (
   TL [(0x400300201e006,32773),(0x4003002001006,32773),(0x400300200101e,36869),(0x5004003002001,9),(0x400200101e01f,32773),(0x400300200101e,0x801b005),(0x400300b001006,32773),(0x500400300b001,32781)]) (
@@ -3942,11 +3936,20 @@ noncomputable def s35_h7 (i : Nat) : List Nat := s35_hT7.get [] i
 noncomputable def s35_chk7 (j : Nat) : Bool := stOKF true s35_T s35_t 6 15 s35_st6 (s35_st7 j) (s35_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s35_C7_0 : sp s35_chk7 32 0 := span_ok (by decide +kernel)
+theorem s35_C7_0 : sp s35_chk7 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s35_C7_1 : sp s35_chk7 7 32 := span_ok (by decide +kernel)
-private theorem s35_C7 : sp s35_chk7 39 0 := (range_split s35_C7_0 s35_C7_1)
+theorem s35_C7_1 : sp s35_chk7 8 8 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s35_C7_2 : sp s35_chk7 8 16 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s35_C7_3 : sp s35_chk7 8 24 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s35_C7_4 : sp s35_chk7 7 32 := span_ok (by decide +kernel)
+theorem s35_C7 : sp s35_chk7 39 0 := (range_split s35_C7_0 (range_split s35_C7_1 (range_split s35_C7_2 (range_split s35_C7_3 s35_C7_4))))
 theorem s35_I7 : LevelNF true s35_T 7 39 s35_st7 := levelStepF s35_B s35_W s35_I6 s35_C7
 noncomputable def s35_stT8 : BTree (Nat × Nat) := 
   TL [(0x400300200101e,32773),(0x400300b002001,32773),(0x4003002001006,32773),(0x400c003002001,32773),(0x400300200100e,32773),(0x4028003002001,32773),(0x4003002001026,32773),(0x5004003002001,32795)]
@@ -3957,7 +3960,7 @@ noncomputable def s35_h8 (i : Nat) : List Nat := s35_hT8.get [] i
 noncomputable def s35_chk8 (j : Nat) : Bool := stOKF true s35_T s35_t 7 39 s35_st7 (s35_st8 j) (s35_h8 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s35_C8 : sp s35_chk8 8 0 := span_ok (by decide +kernel)
+theorem s35_C8 : sp s35_chk8 8 0 := span_ok (by decide +kernel)
 theorem s35_I8 : LevelNF true s35_T 8 8 s35_st8 := levelStepF s35_B s35_W s35_I7 s35_C8
 noncomputable def s35_stT9 : BTree (Nat × Nat) := 
   TL [(0x5004003002001,8)]
@@ -3968,7 +3971,7 @@ noncomputable def s35_h9 (i : Nat) : List Nat := s35_hT9.get [] i
 noncomputable def s35_chk9 (j : Nat) : Bool := stOKF true s35_T s35_t 8 8 s35_st8 (s35_st9 j) (s35_h9 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s35_C9 : sp s35_chk9 1 0 := span_ok (by decide +kernel)
+theorem s35_C9 : sp s35_chk9 1 0 := span_ok (by decide +kernel)
 theorem s35_I9 : LevelNF true s35_T 9 1 s35_st9 := levelStepF s35_B s35_W s35_I8 s35_C9
 theorem s35_L : LowN true s35_R s35_T 10 := lowSearchF s35_B s35_I9 (by omega) (by decide +kernel)
 
@@ -4010,7 +4013,7 @@ noncomputable def s0_h10 (i : Nat) : List Nat := s0_hT10.get [] i
 noncomputable def s0_chk10 (j : Nat) : Bool := stOKF true s0_T s0_t 9 0 s0_st9 (s0_st10 j) (s0_h10 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s0_C10 : sp s0_chk10 1 0 := span_ok (by decide +kernel)
+theorem s0_C10 : sp s0_chk10 1 0 := span_ok (by decide +kernel)
 theorem s0_I10 : LevelNF true s0_T 10 1 s0_st10 := levelStepF s0_B s0_W s0_I9 s0_C10
 theorem s0_L : LowN true s0_R s0_T 11 := lowSearchF s0_B s0_I10 (by omega) (by decide +kernel)
 
@@ -4052,7 +4055,7 @@ noncomputable def s26_h7 (i : Nat) : List Nat := s26_hT7.get [] i
 noncomputable def s26_chk7 (j : Nat) : Bool := stOKF true s26_T s26_t 6 0 s26_st6 (s26_st7 j) (s26_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s26_C7 : sp s26_chk7 1 0 := span_ok (by decide +kernel)
+theorem s26_C7 : sp s26_chk7 1 0 := span_ok (by decide +kernel)
 theorem s26_I7 : LevelNF true s26_T 7 1 s26_st7 := levelStepF s26_B s26_W s26_I6 s26_C7
 theorem s26_L : LowN true s26_R s26_T 8 := lowSearchF s26_B s26_I7 (by omega) (by decide +kernel)
 
@@ -4094,7 +4097,7 @@ noncomputable def s11_h4 (i : Nat) : List Nat := s11_hT4.get [] i
 noncomputable def s11_chk4 (j : Nat) : Bool := stOKF true s11_T s11_t 3 0 s11_st3 (s11_st4 j) (s11_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s11_C4 : sp s11_chk4 1 0 := span_ok (by decide +kernel)
+theorem s11_C4 : sp s11_chk4 1 0 := span_ok (by decide +kernel)
 theorem s11_I4 : LevelNF true s11_T 4 1 s11_st4 := levelStepF s11_B s11_W s11_I3 s11_C4
 theorem s11_L : LowN true s11_R s11_T 5 := lowSearchF s11_B s11_I4 (by omega) (by decide +kernel)
 
@@ -4154,7 +4157,7 @@ noncomputable def s29_h6 (i : Nat) : List Nat := s29_hT6.get [] i
 noncomputable def s29_chk6 (j : Nat) : Bool := stOKF true s29_T s29_t 5 0 s29_st5 (s29_st6 j) (s29_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s29_C6 : sp s29_chk6 1 0 := span_ok (by decide +kernel)
+theorem s29_C6 : sp s29_chk6 1 0 := span_ok (by decide +kernel)
 theorem s29_I6 : LevelNF true s29_T 6 1 s29_st6 := levelStepF s29_B s29_W s29_I5 s29_C6
 theorem s29_L : LowN true s29_R s29_T 7 := lowSearchF s29_B s29_I6 (by omega) (by decide +kernel)
 
@@ -4196,7 +4199,7 @@ noncomputable def s2_h4 (i : Nat) : List Nat := s2_hT4.get [] i
 noncomputable def s2_chk4 (j : Nat) : Bool := stOKF true s2_T s2_t 3 0 s2_st3 (s2_st4 j) (s2_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s2_C4 : sp s2_chk4 1 0 := span_ok (by decide +kernel)
+theorem s2_C4 : sp s2_chk4 1 0 := span_ok (by decide +kernel)
 theorem s2_I4 : LevelNF true s2_T 4 1 s2_st4 := levelStepF s2_B s2_W s2_I3 s2_C4
 theorem s2_L : LowN true s2_R s2_T 5 := lowSearchF s2_B s2_I4 (by omega) (by decide +kernel)
 
@@ -4232,7 +4235,7 @@ noncomputable def s31_h4 (i : Nat) : List Nat := s31_hT4.get [] i
 noncomputable def s31_chk4 (j : Nat) : Bool := stOKF true s31_T s31_t 3 0 s31_st3 (s31_st4 j) (s31_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s31_C4 : sp s31_chk4 1 0 := span_ok (by decide +kernel)
+theorem s31_C4 : sp s31_chk4 1 0 := span_ok (by decide +kernel)
 theorem s31_I4 : LevelNF true s31_T 4 1 s31_st4 := levelStepF s31_B s31_W s31_I3 s31_C4
 theorem s31_L : LowN true s31_R s31_T 5 := lowSearchF s31_B s31_I4 (by omega) (by decide +kernel)
 
@@ -4268,7 +4271,7 @@ noncomputable def s37_h4 (i : Nat) : List Nat := s37_hT4.get [] i
 noncomputable def s37_chk4 (j : Nat) : Bool := stOKF true s37_T s37_t 3 0 s37_st3 (s37_st4 j) (s37_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s37_C4 : sp s37_chk4 1 0 := span_ok (by decide +kernel)
+theorem s37_C4 : sp s37_chk4 1 0 := span_ok (by decide +kernel)
 theorem s37_I4 : LevelNF true s37_T 4 1 s37_st4 := levelStepF s37_B s37_W s37_I3 s37_C4
 theorem s37_L : LowN true s37_R s37_T 5 := lowSearchF s37_B s37_I4 (by omega) (by decide +kernel)
 
@@ -4310,7 +4313,7 @@ noncomputable def s19_h4 (i : Nat) : List Nat := s19_hT4.get [] i
 noncomputable def s19_chk4 (j : Nat) : Bool := stOKF true s19_T s19_t 3 0 s19_st3 (s19_st4 j) (s19_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s19_C4 : sp s19_chk4 1 0 := span_ok (by decide +kernel)
+theorem s19_C4 : sp s19_chk4 1 0 := span_ok (by decide +kernel)
 theorem s19_I4 : LevelNF true s19_T 4 1 s19_st4 := levelStepF s19_B s19_W s19_I3 s19_C4
 theorem s19_L : LowN true s19_R s19_T 5 := lowSearchF s19_B s19_I4 (by omega) (by decide +kernel)
 
@@ -4348,7 +4351,7 @@ noncomputable def s33_h6 (i : Nat) : List Nat := s33_hT6.get [] i
 noncomputable def s33_chk6 (j : Nat) : Bool := stOKF true s33_T s33_t 5 0 s33_st5 (s33_st6 j) (s33_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s33_C6 : sp s33_chk6 1 0 := span_ok (by decide +kernel)
+theorem s33_C6 : sp s33_chk6 1 0 := span_ok (by decide +kernel)
 theorem s33_I6 : LevelNF true s33_T 6 1 s33_st6 := levelStepF s33_B s33_W s33_I5 s33_C6
 theorem s33_L : LowN true s33_R s33_T 7 := lowSearchF s33_B s33_I6 (by omega) (by decide +kernel)
 
@@ -4441,7 +4444,7 @@ noncomputable def s36_h5 (i : Nat) : List Nat := s36_hT5.get [] i
 noncomputable def s36_chk5 (j : Nat) : Bool := stOKF true s36_T s36_t 4 0 s36_st4 (s36_st5 j) (s36_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C5 : sp s36_chk5 1 0 := span_ok (by decide +kernel)
+theorem s36_C5 : sp s36_chk5 1 0 := span_ok (by decide +kernel)
 theorem s36_I5 : LevelNF true s36_T 5 1 s36_st5 := levelStepF s36_B s36_W s36_I4 s36_C5
 noncomputable def s36_stT6 : BTree (Nat × Nat) := TN (
   TL [(0xa004003002001,8),(0x4003013002001,8),(0x5004003001021,32781),(0x400300102102f,32773),(0x30004003002001,8),(0x31004003002001,8),(0x32003002001011,32773),(0x3002001033011,32773)]) (
@@ -4454,7 +4457,11 @@ noncomputable def s36_h6 (i : Nat) : List Nat := s36_hT6.get [] i
 noncomputable def s36_chk6 (j : Nat) : Bool := stOKF true s36_T s36_t 5 1 s36_st5 (s36_st6 j) (s36_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C6 : sp s36_chk6 15 0 := span_ok (by decide +kernel)
+theorem s36_C6_0 : sp s36_chk6 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s36_C6_1 : sp s36_chk6 7 8 := span_ok (by decide +kernel)
+theorem s36_C6 : sp s36_chk6 15 0 := (range_split s36_C6_0 s36_C6_1)
 theorem s36_I6 : LevelNF true s36_T 6 15 s36_st6 := levelStepF s36_B s36_W s36_I5 s36_C6
 noncomputable def s36_stT7 : BTree (Nat × Nat) := TN (TN (
   TL [(0x400300200101e,32773),(0x400300b002001,32773),(0x4003002001006,32773),(0x4003002001021,32773),(0x4003002001039,32773),(0x17004003002001,32773),(0x4003002001011,32773),(0x400300200103a,32773)]) (
@@ -4469,7 +4476,14 @@ noncomputable def s36_h7 (i : Nat) : List Nat := s36_hT7.get [] i
 noncomputable def s36_chk7 (j : Nat) : Bool := stOKF true s36_T s36_t 6 15 s36_st6 (s36_st7 j) (s36_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C7 : sp s36_chk7 20 0 := span_ok (by decide +kernel)
+theorem s36_C7_0 : sp s36_chk7 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s36_C7_1 : sp s36_chk7 8 8 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s36_C7_2 : sp s36_chk7 4 16 := span_ok (by decide +kernel)
+theorem s36_C7 : sp s36_chk7 20 0 := (range_split s36_C7_0 (range_split s36_C7_1 s36_C7_2))
 theorem s36_I7 : LevelNF true s36_T 7 20 s36_st7 := levelStepF s36_B s36_W s36_I6 s36_C7
 noncomputable def s36_stT8 : BTree (Nat × Nat) := 
   TL [(0x5004003002001,8)]
@@ -4480,7 +4494,7 @@ noncomputable def s36_h8 (i : Nat) : List Nat := s36_hT8.get [] i
 noncomputable def s36_chk8 (j : Nat) : Bool := stOKF true s36_T s36_t 7 20 s36_st7 (s36_st8 j) (s36_h8 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C8 : sp s36_chk8 1 0 := span_ok (by decide +kernel)
+theorem s36_C8 : sp s36_chk8 1 0 := span_ok (by decide +kernel)
 theorem s36_I8 : LevelNF true s36_T 8 1 s36_st8 := levelStepF s36_B s36_W s36_I7 s36_C8
 theorem s36_L : LowN true s36_R s36_T 9 := lowSearchF s36_B s36_I8 (by omega) (by decide +kernel)
 
@@ -4522,7 +4536,7 @@ noncomputable def s30_h4 (i : Nat) : List Nat := s30_hT4.get [] i
 noncomputable def s30_chk4 (j : Nat) : Bool := stOKF true s30_T s30_t 3 0 s30_st3 (s30_st4 j) (s30_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s30_C4 : sp s30_chk4 1 0 := span_ok (by decide +kernel)
+theorem s30_C4 : sp s30_chk4 1 0 := span_ok (by decide +kernel)
 theorem s30_I4 : LevelNF true s30_T 4 1 s30_st4 := levelStepF s30_B s30_W s30_I3 s30_C4
 theorem s30_L : LowN true s30_R s30_T 5 := lowSearchF s30_B s30_I4 (by omega) (by decide +kernel)
 
@@ -4582,7 +4596,7 @@ noncomputable def s32_h7 (i : Nat) : List Nat := s32_hT7.get [] i
 noncomputable def s32_chk7 (j : Nat) : Bool := stOKF true s32_T s32_t 6 0 s32_st6 (s32_st7 j) (s32_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s32_C7 : sp s32_chk7 1 0 := span_ok (by decide +kernel)
+theorem s32_C7 : sp s32_chk7 1 0 := span_ok (by decide +kernel)
 theorem s32_I7 : LevelNF true s32_T 7 1 s32_st7 := levelStepF s32_B s32_W s32_I6 s32_C7
 theorem s32_L : LowN true s32_R s32_T 8 := lowSearchF s32_B s32_I7 (by omega) (by decide +kernel)
 
@@ -4848,7 +4862,7 @@ noncomputable def s40_h7 (i : Nat) : List Nat := s40_hT7.get [] i
 noncomputable def s40_chk7 (j : Nat) : Bool := stOKF false s40_T s40_t 6 0 s40_st6 (s40_st7 j) (s40_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C7 : sp s40_chk7 5 0 := span_ok (by decide +kernel)
+theorem s40_C7 : sp s40_chk7 5 0 := span_ok (by decide +kernel)
 theorem s40_I7 : LevelNF false s40_T 7 5 s40_st7 := levelStepF s40_B s40_W s40_I6 s40_C7
 noncomputable def s40_stT8 : BTree (Nat × Nat) := TN (TN (TN (
   TL [(0x42007003002001,0x2d008005),(0x5004003002001,294921),(0x5004003002001,0x40048008),(0x42004003002001,0x48008005),(0x5004003002001,0x49048008),(0x17004012002001,0x2d008005),(0x1700402800300b,0x2d008005),(0x500402800300b,0x3f02d008)]) (
@@ -4871,11 +4885,26 @@ noncomputable def s40_h8 (i : Nat) : List Nat := s40_hT8.get [] i
 noncomputable def s40_chk8 (j : Nat) : Bool := stOKF false s40_T s40_t 7 5 s40_st7 (s40_st8 j) (s40_h8 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C8_0 : sp s40_chk8 32 0 := span_ok (by decide +kernel)
+theorem s40_C8_0 : sp s40_chk8 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C8_1 : sp s40_chk8 22 32 := span_ok (by decide +kernel)
-private theorem s40_C8 : sp s40_chk8 54 0 := (range_split s40_C8_0 s40_C8_1)
+theorem s40_C8_1 : sp s40_chk8 8 8 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C8_2 : sp s40_chk8 8 16 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C8_3 : sp s40_chk8 8 24 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C8_4 : sp s40_chk8 8 32 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C8_5 : sp s40_chk8 8 40 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C8_6 : sp s40_chk8 6 48 := span_ok (by decide +kernel)
+theorem s40_C8 : sp s40_chk8 54 0 := (range_split s40_C8_0 (range_split s40_C8_1 (range_split s40_C8_2 (range_split s40_C8_3 (range_split s40_C8_4 (range_split s40_C8_5 s40_C8_6))))))
 theorem s40_I8 : LevelNF false s40_T 8 54 s40_st8 := levelStepF s40_B s40_W s40_I7 s40_C8
 noncomputable def s40_stT9 : BTree (Nat × Nat) := TN (TN (TN (TN (
   TL [(0x4060003002001,0x2d008005),(0x400300200101e,0x48008005),(0x5004003002001,0x2d009008),(0x5004003002001,294920),(0x400300200101e,0x2d008005042),(0x400300200101e,0x4002d008005),(0x2800300b002001,0x2d008005004),(0x402800300b001,0x2d008005)]) (
@@ -4902,14 +4931,32 @@ noncomputable def s40_h9 (i : Nat) : List Nat := s40_hT9.get [] i
 noncomputable def s40_chk9 (j : Nat) : Bool := stOKF false s40_T s40_t 8 54 s40_st8 (s40_st9 j) (s40_h9 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C9_0 : sp s40_chk9 32 0 := span_ok (by decide +kernel)
+theorem s40_C9_0 : sp s40_chk9 8 0 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C9_1 : sp s40_chk9 32 32 := span_ok (by decide +kernel)
+theorem s40_C9_1 : sp s40_chk9 8 8 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C9_2 : sp s40_chk9 1 64 := span_ok (by decide +kernel)
-private theorem s40_C9 : sp s40_chk9 65 0 := (range_split s40_C9_0 (range_split s40_C9_1 s40_C9_2))
+theorem s40_C9_2 : sp s40_chk9 8 16 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C9_3 : sp s40_chk9 8 24 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C9_4 : sp s40_chk9 8 32 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C9_5 : sp s40_chk9 8 40 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C9_6 : sp s40_chk9 8 48 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C9_7 : sp s40_chk9 8 56 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C9_8 : sp s40_chk9 1 64 := span_ok (by decide +kernel)
+theorem s40_C9 : sp s40_chk9 65 0 := (range_split s40_C9_0 (range_split s40_C9_1 (range_split s40_C9_2 (range_split s40_C9_3 (range_split s40_C9_4 (range_split s40_C9_5 (range_split s40_C9_6 (range_split s40_C9_7 s40_C9_8))))))))
 theorem s40_I9 : LevelNF false s40_T 9 65 s40_st9 := levelStepF s40_B s40_W s40_I8 s40_C9
 noncomputable def s40_stT10 : BTree (Nat × Nat) := TN (
   TL [(0x400300200101e,0x2d008005),(0x400300b002001,0x2d008005),(0x4003002001063,0x2d008005),(0x400c003002001,0x2d008005),(0x4003002001039,0x2d008005),(0x4028003002001,0x2d008005),(0x5004003002001,0x2d022008),(0x5004003002001,0x2d00f008)]) (
@@ -4922,7 +4969,11 @@ noncomputable def s40_h10 (i : Nat) : List Nat := s40_hT10.get [] i
 noncomputable def s40_chk10 (j : Nat) : Bool := stOKF false s40_T s40_t 9 65 s40_st9 (s40_st10 j) (s40_h10 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C10 : sp s40_chk10 13 0 := span_ok (by decide +kernel)
+theorem s40_C10_0 : sp s40_chk10 8 0 := span_ok (by decide +kernel)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s40_C10_1 : sp s40_chk10 5 8 := span_ok (by decide +kernel)
+theorem s40_C10 : sp s40_chk10 13 0 := (range_split s40_C10_0 s40_C10_1)
 theorem s40_I10 : LevelNF false s40_T 10 13 s40_st10 := levelStepF s40_B s40_W s40_I9 s40_C10
 noncomputable def s40_stT11 : BTree (Nat × Nat) := 
   TL [(0x5004003002001,184328)]
@@ -4933,7 +4984,7 @@ noncomputable def s40_h11 (i : Nat) : List Nat := s40_hT11.get [] i
 noncomputable def s40_chk11 (j : Nat) : Bool := stOKF false s40_T s40_t 10 13 s40_st10 (s40_st11 j) (s40_h11 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s40_C11 : sp s40_chk11 1 0 := span_ok (by decide +kernel)
+theorem s40_C11 : sp s40_chk11 1 0 := span_ok (by decide +kernel)
 theorem s40_I11 : LevelNF false s40_T 11 1 s40_st11 := levelStepF s40_B s40_W s40_I10 s40_C11
 theorem s40_L : LowN false s40_R s40_T 12 := lowSearchF s40_B s40_I11 (by omega) (by decide +kernel)
 
