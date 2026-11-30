@@ -1660,6 +1660,128 @@ theorem sepAuto_sound {u T posRows k rest a b o ka kb} (hTlt : T < 2 ^ 128)
     simp [sepEval, hz_ok, ha_ok, hb_ok, hrest]
   exact sep_sound hsepOK hsepEv
 
+
+def sepPair (u : Bool) (T : Nat) (posRows : List (Nat × Nat)) (rest : List Nat) : List (Nat × Nat × Nat) :=
+  posRows.filterMap fun pm =>
+    let m := sepFold u pm.2 (Nat.xor full T) rest
+    bif Nat.beq m 0 then none else some (pm.1, pm.2, m)
+
+def sepFast (u : Bool) (pm m a b z : Nat) (ka kb : Bool) : Bool :=
+  let m0 := sepStep u pm m z
+  bif Nat.beq m0 0 then false else
+    let m1 := bif ka then sepStep u pm m0 a else m0
+    bif Nat.beq m1 0 then false else
+      let m2 := bif kb then sepStep u pm m1 b else m1
+      !(Nat.beq m2 0)
+
+theorem sepFast_sound {u T posRows k rest a b o ka kb} (hTlt : T < 2 ^ 128)
+    (hpos : posRows.all (posOK T) = true)
+    (h : (sepPair u T posRows rest).any (fun r => sepFast u r.2.1 r.2.2 a b (nb o a b) ka kb) = true) :
+    Impossible u (W T) k (kidW rest a b (nb o a b) ka kb).toFinset := by
+  obtain ⟨⟨p, pm, m⟩, hmem, hf⟩ := List.any_eq_true.mp h
+  simp only [sepPair, List.mem_filterMap] at hmem
+  obtain ⟨⟨p', pm'⟩, hp', hfm⟩ := hmem
+  cases hm0 : Nat.beq (sepFold u pm' (Nat.xor full T) rest) 0
+  · rw [hm0, Bool.cond_false] at hfm
+    have heq := Option.some.inj hfm
+    have hp_eq : p' = p := (Prod.mk.inj heq).1
+    have hpm_eq1 : pm' = pm := (Prod.mk.inj (Prod.mk.inj heq).2).1
+    have hm_eq : sepFold u pm' (Nat.xor full T) rest = m := (Prod.mk.inj (Prod.mk.inj heq).2).2
+    subst hp_eq; subst hpm_eq1; subst hm_eq
+    have hp_ok := List.all_eq_true.mp hpos (p', pm') hp'
+    simp only [posOK, Bool.and_eq_true, Nat.blt_eq] at hp_ok
+    obtain ⟨⟨hp1, hp2⟩, hpm_eq⟩ := hp_ok
+    have hpm_sh := Nat.eq_of_beq_eq_true hpm_eq
+    subst hpm_sh
+    dsimp only [sepFast] at hf
+    cases h0z : Nat.beq (sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) 0
+    · rw [h0z, Bool.cond_false] at hf
+      cases h1z : Nat.beq (bif ka then sepStep u (Nat.shiftLeft 1 p') (sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) a else sepStep u (Nat.shiftLeft 1 p') (sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest) (nb o a b)) 0
+      · rw [h1z, Bool.cond_false] at hf
+        let mBase := sepFold u (Nat.shiftLeft 1 p') (Nat.xor full T) rest
+        let m0 := sepStep u (Nat.shiftLeft 1 p') mBase (nb o a b)
+        let m1 := bif ka then sepStep u (Nat.shiftLeft 1 p') m0 a else m0
+        let m2 := bif kb then sepStep u (Nat.shiftLeft 1 p') m1 b else m1
+        have hnz : m2 ≠ 0 := by intro hz; change !(Nat.beq m2 0) = true at hf; rw [hz, Nat.beq_refl] at hf; exact Bool.noConfusion hf
+        have hex : ∃ n, m2.testBit n = true := by
+          by_contra hnone; apply hnz; apply Nat.eq_of_testBit_eq; intro n
+          rw [Nat.zero_testBit]
+          cases hb : m2.testBit n
+          · rfl
+          · exact False.elim (hnone ⟨n, hb⟩)
+        obtain ⟨n, hn_bit⟩ := hex
+        have hlt_m : m2 < 2 ^ 128 := by
+          have hb0 : Nat.xor full T < 2 ^ 128 := Nat.xor_lt_two_pow (by decide) hTlt
+          have hb1 : mBase < 2 ^ 128 := sepFold_lt rest _ hb0
+          have hb2 : m0 < 2 ^ 128 := sepStep_le hb1
+          have hb3 : m1 < 2 ^ 128 := by cases ka <;> [exact hb2; exact sepStep_le hb2]
+          cases kb <;> [exact hb3; exact sepStep_le hb3]
+        have hn128 : n < 128 := by
+          by_contra hge
+          have := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hlt_m (Nat.pow_le_pow_right (by omega) (Nat.le_of_not_lt hge)))
+          rw [this] at hn_bit; exact Bool.noConfusion hn_bit
+        have ⟨hm1, hb_ok⟩ : m1.testBit n = true ∧ (!kb || same u (p', n) b) = true := by
+          cases kb
+          · exact ⟨hn_bit, by simp⟩
+          · obtain ⟨h1, h2⟩ := sepStep_bit hn128 hn_bit; exact ⟨h1, by simp [h2]⟩
+        have ⟨hm0, ha_ok⟩ : m0.testBit n = true ∧ (!ka || same u (p', n) a) = true := by
+          cases ka
+          · exact ⟨hm1, by simp⟩
+          · obtain ⟨h1, h2⟩ := sepStep_bit hn128 hm1; exact ⟨h1, by simp [h2]⟩
+        obtain ⟨hmB, hz_ok⟩ := sepStep_bit hn128 hm0
+        obtain ⟨hxt, hrest⟩ := sepFold_bit hn128 rest _ hmB
+        rw [tb_xor, full_testBit, decide_eq_true hn128, Bool.true_xor, Bool.not_eq_true'] at hxt
+        have hsepOK : sepOK T (p', n) = true := by simp [sepOK, Nat.blt_eq, hp1, hn128, hp2, hxt]
+        have hsepEv : sepEval u rest a b (nb o a b) ka kb (p', n) = true := by
+          simp [sepEval, hz_ok, ha_ok, hb_ok, hrest]
+        exact sep_sound hsepOK hsepEv
+      · rw [h1z, Bool.cond_true] at hf; cases hf
+    · rw [h0z, Bool.cond_true] at hf; cases hf
+  · rw [hm0, Bool.cond_true] at hfm; cases hfm
+
+abbrev PCutV := CutV × Nat × Bool × Bool × Nat × Nat
+
+def prepCuts (u : Bool) (shCuts : List CutV) (rest : List Nat) (a b : Nat) : List PCutV :=
+  shCuts.filterMap fun c =>
+    bif rest.all (av u c.1 c.2.2.2) then
+      some (c, sumc c.1 rest, av u c.1 c.2.2.2 a, av u c.1 c.2.2.2 b, cn c.1 a, cn c.1 b)
+    else none
+
+def pCutEval (u : Bool) (k z : Nat) (ka kb : Bool) (pc : PCutV) : Bool :=
+  let c := pc.1
+  let sr := pc.2.1
+  let ava := pc.2.2.1
+  let avb := pc.2.2.2.1
+  let ca := pc.2.2.2.2.1
+  let cb := pc.2.2.2.2.2
+  (!ka || ava) && (!kb || avb) &&
+  (bif av u c.1 c.2.2.2 z then
+    Nat.blt (Nat.add k c.2.2.1) (Nat.add c.2.1 (Nat.add (Nat.add sr (cn c.1 z)) (Nat.add (bif ka then ca else 0) (bif kb then cb else 0))))
+  else ava && avb &&
+    Nat.blt (Nat.add (Nat.add k c.2.2.1) 1) (Nat.add c.2.1 (Nat.add (Nat.add sr (cn c.1 z)) (Nat.add (bif ka then ca else 0) (bif kb then cb else 0)))))
+
+theorem pCutEval_sound {u k rest a b z ka kb} {shCuts : List CutV}
+    (h : (prepCuts u shCuts rest a b).any (pCutEval u k z ka kb) = true) :
+    ∃ c ∈ shCuts, cutEval u k rest a b z ka kb c = true := by
+  obtain ⟨pc, hmem, hpe⟩ := List.any_eq_true.mp h
+  simp only [prepCuts, List.mem_filterMap] at hmem
+  obtain ⟨c, hc, hfm⟩ := hmem
+  cases hall : rest.all (av u c.1 c.2.2.2)
+  · rw [hall, Bool.cond_false] at hfm; cases hfm
+  · rw [hall, Bool.cond_true] at hfm
+    have heq := Option.some.inj hfm
+    subst heq
+    refine ⟨c, hc, ?_⟩
+    unfold cutEval
+    rw [hall, Bool.true_and]
+    dsimp only [pCutEval] at hpe
+    have hka : keepB u c.1 c.2.2.2 ka a = (!ka || av u c.1 c.2.2.2 a) := by cases ka <;> rfl
+    have hkb : keepB u c.1 c.2.2.2 kb b = (!kb || av u c.1 c.2.2.2 b) := by cases kb <;> rfl
+    have hca : keepC c.1 ka a = (bif ka then cn c.1 a else 0) := by cases ka <;> rfl
+    have hcb : keepC c.1 kb b = (bif kb then cn c.1 b else 0) := by cases kb <;> rfl
+    rw [hka, hkb, hca, hcb]
+    exact hpe
+
 def KWOwn (S : Finset Sig) (T : Sig) (owns : Sig → Row → Row → Prop) : Prop :=
   (∀ p n, bit p T = true → bit n T = false → ∃ v, owns v p n) ∧
   (∀ v p n, owns v p n → v ∈ S ∧ bit p v = true ∧ bit n v = false) ∧
@@ -1821,6 +1943,1195 @@ theorem kw_sound {T k : Nat} {l : List Nat} (nd : (l.map W).Nodup) (size : l.len
     rw [bit_W,bit_W] at v
     rw [v.1,v.2] at h3
     exact Bool.noConfusion h3
+
+def KWIndep (S : Finset Sig) (T : Sig) (P : Finset Sig) : Prop :=
+  ∃ own : Sig → Row → Row → Prop,
+    (∀ v p n, own v p n → v ∈ P ∧ bit p v = true ∧ bit n v = false) ∧
+    (∀ v w p n, own v p n → own w p n → v = w) ∧
+    (∀ v p n p' n', own v p n → own v p' n' → own v p n') ∧
+    (∀ v ∈ P, ∀ p n, bit p T = true → bit n T = false →
+      bit p v = true → bit n v = false →
+      (∀ u ∈ S, u ≠ v → ¬(bit p u = true ∧ bit n u = false)) → own v p n)
+def KWCover (m : Nat) (S : Finset Sig) (T : Sig) : Prop :=
+  ∃ col : Sig → Fin m, ∀ c : Fin m, KWIndep S T (S.filter fun v => col v = c)
+theorem kwIndep_singleton (S : Finset Sig) (T a : Sig) : KWIndep S T {a} := by
+  refine ⟨fun v p n => v = a ∧ bit p a = true ∧ bit n a = false, ?_, ?_, ?_, ?_⟩
+  · rintro v p n ⟨rfl, hp, hn⟩; exact ⟨by simp, hp, hn⟩
+  · rintro v w p n ⟨rfl, _⟩ ⟨rfl, _⟩; rfl
+  · rintro v p n p' n' ⟨rfl, hp, _⟩ ⟨_, _, hn'⟩; exact ⟨rfl, hp, hn'⟩
+  · intro v hv p n _ _ hp hn _; rw [Finset.mem_singleton.mp hv] at *; exact ⟨rfl, hp, hn⟩
+private lemma mono_bin_no_sep {d : Nat} (d01 : d = 0 ∨ d = 1) {a b : Sig} {p n : Row}
+    (ha : ¬(bit p a = true ∧ bit n a = false)) (hb : ¬(bit p b = true ∧ bit n b = false)) :
+    ¬(bit p (bin d a b) = true ∧ bit n (bin d a b) = false) := by
+  rw [bit_bin, bit_bin]
+  rcases d01 with rfl | rfl <;>
+    cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;> simp_all
+private lemma kwIndep_drop {T a b : Sig} {U P : Finset Sig} {d : Nat} (d01 : d = 0 ∨ d = 1)
+    (haP : a ∉ P) (hbP : b ∉ P)
+    (h : KWIndep (insert (bin d a b) U) T P) :
+    KWIndep (insert a (insert b U)) T P := by
+  obtain ⟨own, hval, huniq, hrect, hcov⟩ := h
+  refine ⟨own, hval, huniq, hrect, ?_⟩
+  intro v hv p n hpT hnT hpv hnv honly
+  apply hcov v hv p n hpT hnT hpv hnv
+  intro u hu huv
+  rcases Finset.mem_insert.mp hu with rfl | huU
+  · apply mono_bin_no_sep d01
+    · exact honly a (by simp) (fun h => haP (h ▸ hv))
+    · exact honly b (by simp) (fun h => hbP (h ▸ hv))
+  · exact honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem huU)) huv
+private lemma kwIndep_subset {S P Q : Finset Sig} {T : Sig} (hQP : Q ⊆ P) (h : KWIndep S T P) : KWIndep S T Q := by
+  obtain ⟨own, hval, huniq, hrect, hcov⟩ := h
+  refine ⟨fun v p n => v ∈ Q ∧ own v p n, ?_, ?_, ?_, ?_⟩
+  · rintro v p n ⟨hvQ, ho⟩; exact ⟨hvQ, (hval v p n ho).2⟩
+  · rintro v w p n ⟨_, ho1⟩ ⟨_, ho2⟩; exact huniq v w p n ho1 ho2
+  · rintro v p n p' n' ⟨hvQ, ho1⟩ ⟨_, ho2⟩; exact ⟨hvQ, hrect v p n p' n' ho1 ho2⟩
+  · intro v hvQ p n hpT hnT hpv hnv honly; exact ⟨hvQ, hcov v (hQP hvQ) p n hpT hnT hpv hnv honly⟩
+private lemma kwIndep_fork2 {T a b : Sig} {U P' : Finset Sig} {d k : Nat} (d01 : d = 0 ∨ d = 1)
+    (hab : a ≠ b) (haU : a ∉ U) (hbU : b ∉ U)
+    (hP' : P' ⊆ insert (bin d a b) U) (hzP' : bin d a b ∈ P')
+    (tail : Live false T k (insert (bin d a b) U))
+    (h : KWIndep (insert (bin d a b) U) T P') :
+    KWIndep (insert a (insert b U)) T (insert a (insert b (P'.erase (bin d a b)))) := by
+  classical
+  obtain ⟨own', hval', huniq', hrect', hcov'⟩ := h
+  have hPU : P'.erase (bin d a b) ⊆ U := by
+    intro v hv; obtain ⟨hnz, hvP⟩ := Finset.mem_erase.mp hv
+    exact (Finset.mem_insert.mp (hP' hvP)).resolve_left hnz
+  let pick : Row → Row → Sig := fun p n => if d = 0 then (if bit n a = false then a else b) else (if bit p a = true then a else b)
+  have pick_not : ∀ p n, pick p n ∉ P'.erase (bin d a b) := by
+    intro p n hm; have := hPU hm; simp only [pick] at this
+    split at this <;> split at this <;> contradiction
+  let own : Sig → Row → Row → Prop := fun v p n =>
+    (v ∈ P'.erase (bin d a b) ∧ own' v p n) ∨ (own' (bin d a b) p n ∧ v = pick p n)
+  refine ⟨own, ?_, ?_, ?_, ?_⟩
+  · intro v p n ho
+    rcases ho with ⟨hv, ho⟩ | ⟨ho, rfl⟩
+    · exact ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hv), (hval' v p n ho).2⟩
+    · obtain ⟨_, hpz, hnz⟩ := hval' (bin d a b) p n ho
+      rw [bit_bin] at hpz hnz
+      refine ⟨by simp only [pick]; split <;> split <;> simp, ?_⟩
+      simp only [pick]
+      rcases d01 with rfl | rfl <;>
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+        simp [pa, na, pb, nb'] at hpz hnz ⊢
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, rfl⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, rfl⟩
+    · exact huniq' v w p n ho1 ho2
+    · exact absurd (huniq' v (bin d a b) p n ho1 ho2 ▸ hv) (Finset.notMem_erase (bin d a b) P')
+    · exact absurd (huniq' (bin d a b) w p n ho1 ho2 ▸ hw) (Finset.notMem_erase (bin d a b) P')
+    · rfl
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, e1⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, e2⟩
+    · exact Or.inl ⟨hv, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ hv) (pick_not p' n')
+    · exact absurd (e1 ▸ hw) (pick_not p n)
+    · refine Or.inr ⟨hrect' (bin d a b) p n p' n' ho1 ho2, ?_⟩
+      simp only [pick] at e1 e2 ⊢
+      by_cases hd0 : d = 0
+      · rw [if_pos hd0] at e2 ⊢; exact e2
+      · rw [if_neg hd0] at e1 ⊢; exact e1
+  · intro v hv p n hpT hnT hpv hnv honly
+    rcases Finset.mem_insert.mp hv with hva | hv1
+    · subst v; have hnoU : ∀ u ∈ U, ¬(bit p u = true ∧ bit n u = false) := fun u hu =>
+        honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu)) (fun h => haU (h ▸ hu))
+      obtain ⟨w, hw, hpw, hnw⟩ := mono_row_difference tail rfl hpT hnT
+      have hwz : w = bin d a b := (Finset.mem_insert.mp hw).resolve_right (fun hu => hnoU w hu ⟨hpw, hnw⟩)
+      subst hwz
+      have hoz : own' (bin d a b) p n := hcov' (bin d a b) hzP' p n hpT hnT hpw hnw
+        (fun u hu huz => hnoU u ((Finset.mem_insert.mp hu).resolve_left huz))
+      refine Or.inr ⟨hoz, ?_⟩
+      simp only [pick]; rcases d01 with rfl | rfl <;> simp [hpv, hnv]
+    · rcases Finset.mem_insert.mp hv1 with hvb | hv2
+      · subst v; have hnoU : ∀ u ∈ U, ¬(bit p u = true ∧ bit n u = false) := fun u hu =>
+          honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu)) (fun h => hbU (h ▸ hu))
+        have hnoa : ¬(bit p a = true ∧ bit n a = false) := honly a (by simp) hab
+        obtain ⟨w, hw, hpw, hnw⟩ := mono_row_difference tail rfl hpT hnT
+        have hwz : w = bin d a b := (Finset.mem_insert.mp hw).resolve_right (fun hu => hnoU w hu ⟨hpw, hnw⟩)
+        subst hwz
+        have hoz : own' (bin d a b) p n := hcov' (bin d a b) hzP' p n hpT hnT hpw hnw
+          (fun u hu huz => hnoU u ((Finset.mem_insert.mp hu).resolve_left huz))
+        refine Or.inr ⟨hoz, ?_⟩
+        rw [bit_bin] at hpw hnw
+        simp only [pick]
+        rcases d01 with rfl | rfl <;>
+          cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+          simp [pa, na, pb, nb'] at hpw hnw hnoa ⊢
+      · refine Or.inl ⟨hv2, ?_⟩
+        have hvU : v ∈ U := hPU hv2
+        apply hcov' v (Finset.mem_of_mem_erase hv2) p n hpT hnT hpv hnv
+        intro u hu huv
+        rcases Finset.mem_insert.mp hu with rfl | huU
+        · exact mono_bin_no_sep d01 (honly a (by simp) (fun h => haU (h ▸ hvU))) (honly b (by simp) (fun h => hbU (h ▸ hvU)))
+        · exact honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem huU)) huv
+private lemma kwIndep_fork1 {T a b : Sig} {U P' : Finset Sig} {d k : Nat} (d01 : d = 0 ∨ d = 1)
+    (hab : a ≠ b) (hbU : b ∉ U)
+    (hP' : P' ⊆ insert (bin d a b) U) (hzP' : bin d a b ∈ P')
+    (tail : Live false T k (insert (bin d a b) U))
+    (h : KWIndep (insert (bin d a b) U) T P') :
+    KWIndep (insert a (insert b U)) T (insert b ((P'.erase (bin d a b)).erase a)) := by
+  classical
+  obtain ⟨own', hval', huniq', hrect', hcov'⟩ := h
+  let Q := (P'.erase (bin d a b)).erase a
+  have hQU : Q ⊆ U := by
+    intro v hv
+    obtain ⟨hnz, hvP⟩ := Finset.mem_erase.mp (Finset.mem_of_mem_erase hv)
+    exact (Finset.mem_insert.mp (hP' hvP)).resolve_left hnz
+  have hbQ : b ∉ Q := fun hb => hbU (hQU hb)
+  let pickB : Row → Row → Prop := fun p n => if d = 0 then bit n a = true else bit p a = false
+  let own : Sig → Row → Row → Prop := fun v p n =>
+    (v ∈ Q ∧ own' v p n) ∨ (own' (bin d a b) p n ∧ v = b ∧ pickB p n)
+  refine ⟨own, ?_, ?_, ?_, ?_⟩
+  · intro v p n ho
+    rcases ho with ⟨hv, ho⟩ | ⟨ho, hveq, hpb⟩
+    · exact ⟨Finset.mem_insert_of_mem hv, (hval' v p n ho).2⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' (bin d a b) p n ho
+      rw [bit_bin] at hpz hnz
+      refine ⟨Finset.mem_insert_self _ _, ?_⟩
+      simp only [pickB] at hpb
+      rcases d01 with h0 | h1
+      · rw [h0] at hpz hnz hpb
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+          simp [pa, na, pb, nb'] at hpz hnz hpb ⊢
+      · rw [h1] at hpz hnz hpb
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+          simp [pa, na, pb, nb'] at hpz hnz hpb ⊢
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, hv, _⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, hw, _⟩
+    · exact huniq' v w p n ho1 ho2
+    · have hv' : v ∈ P'.erase (bin d a b) := Finset.mem_of_mem_erase hv
+      rw [huniq' v (bin d a b) p n ho1 ho2] at hv'; exact absurd hv' (Finset.notMem_erase (bin d a b) P')
+    · have hw' : w ∈ P'.erase (bin d a b) := Finset.mem_of_mem_erase hw
+      rw [←huniq' (bin d a b) w p n ho1 ho2] at hw'; exact absurd hw' (Finset.notMem_erase (bin d a b) P')
+    · rw [hv, hw]
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, e1, hpb1⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, e2, hpb2⟩
+    · exact Or.inl ⟨hv, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ hv) hbQ
+    · exact absurd (e1 ▸ hw) hbQ
+    · refine Or.inr ⟨hrect' (bin d a b) p n p' n' ho1 ho2, e1, ?_⟩
+      simp only [pickB] at hpb1 hpb2 ⊢
+      by_cases hd0 : d = 0
+      · rw [if_pos hd0] at hpb2 ⊢; exact hpb2
+      · rw [if_neg hd0] at hpb1 ⊢; exact hpb1
+  · intro v hv p n hpT hnT hpv hnv honly
+    rcases Finset.mem_insert.mp hv with hvb | hvQ
+    · subst v; have hnoU : ∀ u ∈ U, ¬(bit p u = true ∧ bit n u = false) := fun u hu =>
+        honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hu)) (fun h => hbU (h ▸ hu))
+      have hnoa : ¬(bit p a = true ∧ bit n a = false) := honly a (by simp) hab
+      obtain ⟨w, hw, hpw, hnw⟩ := mono_row_difference tail rfl hpT hnT
+      have hwz : w = bin d a b := (Finset.mem_insert.mp hw).resolve_right (fun hu => hnoU w hu ⟨hpw, hnw⟩)
+      subst hwz
+      have hoz : own' (bin d a b) p n := hcov' (bin d a b) hzP' p n hpT hnT hpw hnw
+        (fun u hu huz => hnoU u ((Finset.mem_insert.mp hu).resolve_left huz))
+      refine Or.inr ⟨hoz, rfl, ?_⟩
+      rw [bit_bin] at hpw hnw
+      simp only [pickB]
+      rcases d01 with rfl | rfl <;>
+        cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+        simp [pa, na, pb, nb'] at hpw hnw hnoa ⊢
+    · refine Or.inl ⟨hvQ, ?_⟩
+      have hvU : v ∈ U := hQU hvQ
+      have hva : v ≠ a := (Finset.mem_erase.mp hvQ).1
+      apply hcov' v (Finset.mem_of_mem_erase (Finset.mem_of_mem_erase hvQ)) p n hpT hnT hpv hnv
+      intro u hu huv
+      rcases Finset.mem_insert.mp hu with rfl | huU
+      · exact mono_bin_no_sep d01 (honly a (by simp) hva.symm) (honly b (by simp) (fun h => hbU (h ▸ hvU)))
+      · exact honly u (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem huU)) huv
+theorem kwCover_live {T : Sig} {k : Nat} {S : Finset Sig} (run : Live false T k S) :
+    KWCover (k + 2 - S.card) S T := by
+  classical
+  induction run using Live.ind with
+  | stop hp =>
+    refine ⟨fun _ => ⟨0, by simp⟩, fun c => ?_⟩
+    have hc0 : c.val = 0 := by have := c.isLt; simp at this; omega
+    have hfilt : ({T} : Finset Sig).filter (fun _ => (⟨0, by simp⟩ : Fin (0 + 2 - ({T} : Finset Sig).card)) = c) = {T} := by
+      ext v; simp [Fin.ext_iff, hc0]
+    rw [hfilt]; exact kwIndep_singleton {T} T T
+  | @binary k U a b d hd ha hb hab hfresh tail ih =>
+    have hzU : bin d a b ∉ U := fun h => hfresh (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+    have d01 : d = 0 ∨ d = 1 := by rcases hd with h | ⟨h, _⟩; omega; exact Bool.noConfusion h
+    have hcard' : (insert (bin d a b) U).card = U.card + 1 := Finset.card_insert_of_notMem hzU
+    have hsz : (insert (bin d a b) U).card ≤ k + 1 := live_size tail
+    obtain ⟨col', hcol'⟩ := ih
+    have hm'_eq : k + 2 - (insert (bin d a b) U).card = k + 1 - U.card := by omega
+    by_cases haU : a ∈ U <;> by_cases hbU : b ∈ U
+    · have hS : insert a (insert b U) = U := by rw [Finset.insert_eq_of_mem hbU, Finset.insert_eq_of_mem haU]
+      have hcardS : (insert a (insert b U)).card = U.card := by rw [hS]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = a then ⟨k + 2 - (insert (bin d a b) U).card, by omega⟩
+        else if v = b then ⟨k + 2 - (insert (bin d a b) U).card + 1, by omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      by_cases hca : c.val = k + 2 - (insert (bin d a b) U).card
+      · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {a} := by
+          ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hca]
+          constructor
+          · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+            · exact h1
+            · dsimp at hv; omega
+            · dsimp at hv; have := (col' v).isLt; omega
+          · rintro rfl; simp
+        rw [hfilt]; exact kwIndep_singleton _ T a
+      · by_cases hcb : c.val = k + 2 - (insert (bin d a b) U).card + 1
+        · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {b} := by
+            ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hcb]
+            constructor
+            · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+              · dsimp at hv; omega
+              · exact h2
+              · dsimp at hv; have := (col' v).isLt; omega
+            · rintro rfl; simp [hab.symm]
+          rw [hfilt]; exact kwIndep_singleton _ T b
+        · have hclt : c.val < k + 2 - (insert (bin d a b) U).card := by have := c.isLt; omega
+          let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, hclt⟩
+          let P := (insert a (insert b U)).filter (fun v => col v = c)
+          have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+            intro v hv; simp only [P, Finset.mem_filter, col, Fin.ext_iff, c'] at hv ⊢
+            obtain ⟨hvS, hvcol⟩ := hv
+            have hva : v ≠ a := by rintro rfl; simp at hvcol; exact hca hvcol.symm
+            have hvb : v ≠ b := by rintro rfl; simp [hab.symm] at hvcol; exact hcb hvcol.symm
+            simp only [hva, hvb, ↓reduceIte] at hvcol
+            exact ⟨Finset.mem_insert_of_mem (hS ▸ hvS), hvcol⟩
+          have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, ↓reduceIte, Fin.ext_iff] at hm; exact hca hm.2.symm
+          have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, hab.symm, ↓reduceIte, Fin.ext_iff] at hm; exact hcb hm.2.symm
+          exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+    · have hcardS : (insert a (insert b U)).card = U.card + 1 := by
+        rw [Finset.insert_eq_of_mem (Finset.mem_insert_of_mem haU), Finset.card_insert_of_notMem hbU]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = a then ⟨k + 2 - (insert (bin d a b) U).card, by omega⟩
+        else if v = b then ⟨(col' (bin d a b)).val, by have := (col' (bin d a b)).isLt; omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      by_cases hca : c.val = k + 2 - (insert (bin d a b) U).card
+      · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {a} := by
+          ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hca]
+          constructor
+          · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+            · exact h1
+            · dsimp at hv; have := (col' (bin d a b)).isLt; omega
+            · dsimp at hv; have := (col' v).isLt; omega
+          · rintro rfl; simp
+        rw [hfilt]; exact kwIndep_singleton _ T a
+      · have hclt : c.val < k + 2 - (insert (bin d a b) U).card := by have := c.isLt; omega
+        let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, hclt⟩
+        by_cases hcz : col' (bin d a b) = c'
+        · have hczv : (col' (bin d a b)).val = c.val := Fin.ext_iff.mp hcz
+          have hfilt : (insert a (insert b U)).filter (fun v => col v = c) =
+              insert b ((((insert (bin d a b) U).filter (fun v => col' v = c')).erase (bin d a b)).erase a) := by
+            ext v
+            simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_erase, col, Fin.ext_iff, c']
+            constructor
+            · rintro ⟨hvS, hvcol⟩
+              by_cases hva : v = a
+              · subst hva; simp at hvcol; exact absurd hvcol.symm hca
+              · by_cases hvb : v = b
+                · exact Or.inl hvb
+                · simp only [hva, hvb, ↓reduceIte] at hvcol
+                  have hvU : v ∈ U := by rcases hvS with rfl | rfl | h; exact absurd rfl hva; exact absurd rfl hvb; exact h
+                  exact Or.inr ⟨hva, fun h => hzU (h ▸ hvU), Or.inr hvU, hvcol⟩
+            · rintro (rfl | ⟨hva, hvz, hv', hvcol⟩)
+              · exact ⟨Or.inr (Or.inl rfl), by simp [hab.symm, hczv]⟩
+              · have hvU : v ∈ U := hv'.resolve_left hvz
+                have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+                exact ⟨Or.inr (Or.inr hvU), by simp [hva, hvb, hvcol]⟩
+          rw [hfilt]
+          exact kwIndep_fork1 d01 hab hbU (Finset.filter_subset _ _) (Finset.mem_filter.mpr ⟨by simp, hcz⟩) tail (hcol' c')
+        · let P := (insert a (insert b U)).filter (fun v => col v = c)
+          have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+            intro v hv; simp only [P, Finset.mem_filter, col, Fin.ext_iff, c'] at hv ⊢
+            obtain ⟨hvS, hvcol⟩ := hv
+            have hva : v ≠ a := by rintro rfl; simp at hvcol; exact hca hvcol.symm
+            have hvb : v ≠ b := by rintro rfl; simp [hab.symm] at hvcol; exact hcz (Fin.ext hvcol)
+            simp only [hva, hvb, ↓reduceIte] at hvcol
+            have hvU : v ∈ U := by rcases Finset.mem_insert.mp hvS with rfl | h; exact absurd rfl hva; exact (Finset.mem_insert.mp h).resolve_left hvb
+            exact ⟨Finset.mem_insert_of_mem hvU, hvcol⟩
+          have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, ↓reduceIte, Fin.ext_iff] at hm; exact hca hm.2.symm
+          have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, hab.symm, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+          exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+    · have hcomm : bin d a b = bin d b a := by rcases d01 with rfl | rfl <;> simp [bin, BitVec.and_comm, BitVec.or_comm]
+      have hcardS : (insert a (insert b U)).card = U.card + 1 := by
+        rw [Finset.insert_eq_of_mem hbU, Finset.card_insert_of_notMem haU]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = b then ⟨k + 2 - (insert (bin d a b) U).card, by omega⟩
+        else if v = a then ⟨(col' (bin d a b)).val, by have := (col' (bin d a b)).isLt; omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      by_cases hcb : c.val = k + 2 - (insert (bin d a b) U).card
+      · have hfilt : (insert a (insert b U)).filter (fun v => col v = c) = {b} := by
+          ext v; simp only [Finset.mem_filter, Finset.mem_singleton, col, Fin.ext_iff, hcb]
+          constructor
+          · rintro ⟨_, hv⟩; split_ifs at hv with h1 h2
+            · exact h1
+            · dsimp at hv; have := (col' (bin d a b)).isLt; omega
+            · dsimp at hv; have := (col' v).isLt; omega
+          · rintro rfl; simp
+        rw [hfilt]; exact kwIndep_singleton _ T b
+      · have hclt : c.val < k + 2 - (insert (bin d a b) U).card := by have := c.isLt; omega
+        let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, hclt⟩
+        by_cases hcz : col' (bin d a b) = c'
+        · have hczv : (col' (bin d a b)).val = c.val := Fin.ext_iff.mp hcz
+          have hfilt : (insert a (insert b U)).filter (fun v => col v = c) =
+              insert a ((((insert (bin d a b) U).filter (fun v => col' v = c')).erase (bin d a b)).erase b) := by
+            ext v
+            simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_erase, col, Fin.ext_iff, c']
+            constructor
+            · rintro ⟨hvS, hvcol⟩
+              by_cases hvb : v = b
+              · subst hvb; simp at hvcol; exact absurd hvcol.symm hcb
+              · by_cases hva : v = a
+                · exact Or.inl hva
+                · simp only [hvb, hva, ↓reduceIte] at hvcol
+                  have hvU : v ∈ U := by rcases hvS with rfl | rfl | h; exact absurd rfl hva; exact absurd rfl hvb; exact h
+                  exact Or.inr ⟨hvb, fun h => hzU (h ▸ hvU), Or.inr hvU, hvcol⟩
+            · rintro (rfl | ⟨hvb, hvz, hv', hvcol⟩)
+              · exact ⟨Or.inl rfl, by simp [hab, hczv]⟩
+              · have hvU : v ∈ U := hv'.resolve_left hvz
+                have hva : v ≠ a := fun h => haU (h ▸ hvU)
+                exact ⟨Or.inr (Or.inr hvU), by simp [hvb, hva, hvcol]⟩
+          rw [hfilt, Finset.insert_comm a b U]
+          have hmem' : bin d b a ∈ (insert (bin d b a) U).filter (fun v => col' v = c') := by
+            rw [←hcomm]; exact Finset.mem_filter.mpr ⟨by simp, hcz⟩
+          have htail' : Live false T k (insert (bin d b a) U) := by rw [←hcomm]; exact tail
+          have hcc' : KWIndep (insert (bin d b a) U) T ((insert (bin d b a) U).filter (fun v => col' v = c')) := by
+            rw [←hcomm]; exact hcol' c'
+          have h1 := kwIndep_fork1 d01 hab.symm haU (Finset.filter_subset _ _) hmem' htail' hcc'
+          rw [←hcomm] at h1; exact h1
+        · let P := (insert a (insert b U)).filter (fun v => col v = c)
+          have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+            intro v hv; simp only [P, Finset.mem_filter, col, Fin.ext_iff, c'] at hv ⊢
+            obtain ⟨hvS, hvcol⟩ := hv
+            have hvb : v ≠ b := by rintro rfl; simp at hvcol; exact hcb hvcol.symm
+            have hva : v ≠ a := by rintro rfl; simp [hab] at hvcol; exact hcz (Fin.ext hvcol)
+            simp only [hvb, hva, ↓reduceIte] at hvcol
+            have hvU : v ∈ U := by rcases Finset.mem_insert.mp hvS with rfl | h; exact absurd rfl hva; exact (Finset.mem_insert.mp h).resolve_left hvb
+            exact ⟨Finset.mem_insert_of_mem hvU, hvcol⟩
+          have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, ↓reduceIte, Fin.ext_iff] at hm; exact hcb hm.2.symm
+          have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, hab, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+          exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+    · have hcardS : (insert a (insert b U)).card = U.card + 2 := by
+        rw [Finset.card_insert_of_notMem (by simp [hab, haU]), Finset.card_insert_of_notMem hbU]
+      let col : Sig → Fin ((k + 1) + 2 - (insert a (insert b U)).card) := fun v =>
+        if v = a ∨ v = b then ⟨(col' (bin d a b)).val, by have := (col' (bin d a b)).isLt; omega⟩
+        else ⟨(col' v).val, by have := (col' v).isLt; omega⟩
+      refine ⟨col, fun c => ?_⟩
+      let c' : Fin (k + 2 - (insert (bin d a b) U).card) := ⟨c.val, by have := c.isLt; omega⟩
+      by_cases hcz : col' (bin d a b) = c'
+      · have hczv : (col' (bin d a b)).val = c.val := Fin.ext_iff.mp hcz
+        have hfilt : (insert a (insert b U)).filter (fun v => col v = c) =
+            insert a (insert b (((insert (bin d a b) U).filter (fun v => col' v = c')).erase (bin d a b))) := by
+          ext v
+          simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_erase, col, Fin.ext_iff, c']
+          constructor
+          · rintro ⟨hvS, hvcol⟩
+            by_cases hva : v = a
+            · exact Or.inl hva
+            · by_cases hvb : v = b
+              · exact Or.inr (Or.inl hvb)
+              · simp only [hva, hvb, or_self, ↓reduceIte] at hvcol
+                have hvU : v ∈ U := by rcases hvS with rfl | rfl | h; exact absurd rfl hva; exact absurd rfl hvb; exact h
+                exact Or.inr (Or.inr ⟨fun h => hzU (h ▸ hvU), Or.inr hvU, hvcol⟩)
+          · rintro (rfl | rfl | ⟨hvz, hv', hvcol⟩)
+            · exact ⟨Or.inl rfl, by simp [hczv]⟩
+            · exact ⟨Or.inr (Or.inl rfl), by simp [hczv]⟩
+            · have hvU : v ∈ U := hv'.resolve_left hvz
+              have hva : v ≠ a := fun h => haU (h ▸ hvU)
+              have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+              exact ⟨Or.inr (Or.inr hvU), by simp [hva, hvb, hvcol]⟩
+        rw [hfilt]
+        exact kwIndep_fork2 d01 hab haU hbU (Finset.filter_subset _ _) (Finset.mem_filter.mpr ⟨by simp, hcz⟩) tail (hcol' c')
+      · let P := (insert a (insert b U)).filter (fun v => col v = c)
+        have haP : a ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, true_or, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+        have hbP : b ∉ P := by intro hm; simp only [P, Finset.mem_filter, col, or_true, ↓reduceIte, Fin.ext_iff] at hm; exact hcz (Fin.ext hm.2)
+        have hPU : P ⊆ U := by
+          intro v hv; have hvS := (Finset.mem_filter.mp hv).1
+          exact ((Finset.mem_insert.mp hvS).resolve_left (fun h => haP (h ▸ hv)) |> Finset.mem_insert.mp).resolve_left (fun h => hbP (h ▸ hv))
+        have hPsub : P ⊆ (insert (bin d a b) U).filter (fun v => col' v = c') := by
+          intro v hv
+          have hvU := hPU hv
+          have hva : v ≠ a := fun h => haU (h ▸ hvU)
+          have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+          have hvcol := (Finset.mem_filter.mp hv).2
+          simp only [col, hva, hvb, or_self, ↓reduceIte, Fin.ext_iff] at hvcol
+          exact Finset.mem_filter.mpr ⟨Finset.mem_insert_of_mem hvU, Fin.ext hvcol⟩
+        exact kwIndep_drop d01 haP hbP (kwIndep_subset hPsub (hcol' c'))
+def kwEdgeF (l : List Nat) (q : KwD) : Option (Nat × Nat) :=
+  let a := findW l q.1 q.2.2.1
+  let b := findW l q.1 q.2.2.2.2.1
+  bif only l q.1 q.2.2.1 a && only l q.2.2.2.1 q.2.1 a &&
+      only l q.1 q.2.2.2.2.1 b && only l q.2.2.2.2.2 q.2.1 b && !(Nat.beq a b) then
+    some (a, b)
+  else none
+private lemma only_in_live {l : List Nat} {T k p n a : Nat}
+    (run : Live false (W T) k (l.map W).toFinset)
+    (h : only l p n a = true) (tp : T.testBit p = true) (tn : T.testBit n = false) :
+    ∃ (hp : p < 128) (hn : n < 128), W a ∈ (l.map W).toFinset ∧
+      bit ⟨p, hp⟩ (W a) = true ∧ bit ⟨n, hn⟩ (W a) = false ∧
+      ∀ u ∈ (l.map W).toFinset, u ≠ W a → ¬(bit ⟨p, hp⟩ u = true ∧ bit ⟨n, hn⟩ u = false) := by
+  simp only [only, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h
+  obtain ⟨⟨hp, hn⟩, hl⟩ := h
+  obtain ⟨v, hv, hpv, hnv⟩ := mono_row_difference run rfl (r := ⟨p, hp⟩) (s := ⟨n, hn⟩)
+    (by rw [bit_W]; exact tp) (by rw [bit_W]; exact tn)
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hv)
+  rw [bit_W] at hpv hnv
+  have hxa : x = a := by
+    rcases hl x hx with (h | h) | h
+    · rw [h] at hpv; exact Bool.noConfusion hpv
+    · rw [h] at hnv; exact Bool.noConfusion hnv
+    · exact Nat.eq_of_beq_eq_true h
+  subst hxa
+  refine ⟨hp, hn, hv, by rw [bit_W]; exact hpv, by rw [bit_W]; exact hnv, ?_⟩
+  intro u hu hne ⟨hpu, hnu⟩
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hu)
+  rw [bit_W] at hpu hnu
+  rcases hl y hy with (h | h) | h
+  · rw [h] at hpu; exact Bool.noConfusion hpu
+  · rw [h] at hnu; exact Bool.noConfusion hnu
+  · exact hne (by rw [Nat.eq_of_beq_eq_true h])
+private lemma kwEdgeF_diff {T k m : Nat} {l : List Nat} (lt : ∀ x ∈ l, x < 2^128)
+    (run : Live false (W T) k (l.map W).toFinset)
+    {col : Sig → Fin m} (hcol : ∀ c : Fin m, KWIndep (l.map W).toFinset (W T) ((l.map W).toFinset.filter fun v => col v = c))
+    {q : KwD} (hT : kwOK T q = true) {a b : Nat} (he : kwEdgeF l q = some (a, b)) :
+    col (W a) ≠ col (W b) := by
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩ := hT
+  dsimp only [kwEdgeF] at he
+  cases hchk : (only l q.1 q.2.2.1 (findW l q.1 q.2.2.1) && only l q.2.2.2.1 q.2.1 (findW l q.1 q.2.2.1) &&
+      only l q.1 q.2.2.2.2.1 (findW l q.1 q.2.2.2.2.1) && only l q.2.2.2.2.2 q.2.1 (findW l q.1 q.2.2.2.2.1) &&
+      !(Nat.beq (findW l q.1 q.2.2.1) (findW l q.1 q.2.2.2.2.1)))
+  · rw [hchk, Bool.cond_false] at he; cases he
+  · rw [hchk, Bool.cond_true] at he
+    have ha_eq : a = findW l q.1 q.2.2.1 := (Prod.mk.inj (Option.some.inj he)).1.symm
+    have hb_eq : b = findW l q.1 q.2.2.2.2.1 := (Prod.mk.inj (Option.some.inj he)).2.symm
+    subst ha_eq; subst hb_eq
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hchk
+    obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, hne⟩ := hchk
+    obtain ⟨hp, hna, haM, hpa1, hna1, ho1⟩ := only_in_live run h1 t1 t5
+    obtain ⟨hpa, hn, _, hpa2, hna2, ho2⟩ := only_in_live run h2 t2 t4
+    obtain ⟨_, hnb, hbM, hpb1, hnb1, ho3⟩ := only_in_live run h3 t1 t6
+    obtain ⟨hpb, _, _, hpb2, hnb2, ho4⟩ := only_in_live run h4 t3 t4
+    intro hceq
+    let c := col (W (findW l q.1 q.2.2.1))
+    obtain ⟨own, _, huniq, hrect, hcov⟩ := hcol c
+    have haP : W (findW l q.1 q.2.2.1) ∈ (l.map W).toFinset.filter (fun v => col v = c) := Finset.mem_filter.mpr ⟨haM, rfl⟩
+    have hbP : W (findW l q.1 q.2.2.2.2.1) ∈ (l.map W).toFinset.filter (fun v => col v = c) := Finset.mem_filter.mpr ⟨hbM, hceq.symm⟩
+    have oa1 := hcov _ haP ⟨q.1, hp⟩ ⟨q.2.2.1, hna⟩ (by rw [bit_W]; exact t1) (by rw [bit_W]; exact t5) hpa1 hna1 ho1
+    have oa2 := hcov _ haP ⟨q.2.2.2.1, hpa⟩ ⟨q.2.1, hn⟩ (by rw [bit_W]; exact t2) (by rw [bit_W]; exact t4) hpa2 hna2 ho2
+    have oa := hrect _ _ _ _ _ oa1 oa2
+    have ob1 := hcov _ hbP ⟨q.1, hp⟩ ⟨q.2.2.2.2.1, hnb⟩ (by rw [bit_W]; exact t1) (by rw [bit_W]; exact t6) hpb1 hnb1 ho3
+    have ob2 := hcov _ hbP ⟨q.2.2.2.2.2, hpb⟩ ⟨q.2.1, hn⟩ (by rw [bit_W]; exact t3) (by rw [bit_W]; exact t4) hpb2 hnb2 ho4
+    have ob := hrect _ _ _ _ _ ob1 ob2
+    have hW := huniq _ _ _ _ oa ob
+    have fw : ∀ p n, findW l p n < 2^128 := by
+      intro p n; unfold findW
+      cases hf : l.find? (fun x => Nat.testBit x p && !(Nat.testBit x n)) with
+      | none => exact Nat.two_pow_pos 128
+      | some x => exact lt x (List.mem_of_find?_eq_some hf)
+    have heq := W_inj (fw _ _) (fw _ _) hW
+    rw [heq, Nat.beq_refl] at hne; exact Bool.noConfusion hne
+def kwK3 (kwAt : Nat → KwD) (l : List Nat) (e0 e1 e2 : Nat) : Bool :=
+  match kwEdgeF l (kwAt e0), kwEdgeF l (kwAt e1), kwEdgeF l (kwAt e2) with
+  | some (a, b), some (b', c), some (c', a') =>
+    Nat.beq b b' && Nat.beq c c' && Nat.beq a a'
+  | _, _, _ => false
+theorem kwK3_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
+    (nd : (l.map W).Nodup) (size : l.length = k) (lt : ∀ x ∈ l, x < 2^128)
+    {e0 e1 e2 : Nat} (h0 : kwOK T (kwAt e0) = true) (h1 : kwOK T (kwAt e1) = true) (h2 : kwOK T (kwAt e2) = true)
+    (h : kwK3 kwAt l e0 e1 e2 = true) : Impossible false (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have hcard : (l.map W).toFinset.card = k := by rw [List.toFinset_card_of_nodup nd, List.length_map, size]
+  have hle : k' + 2 - (l.map W).toFinset.card ≤ 2 := by omega
+  obtain ⟨col, hcol⟩ := kwCover_live run
+  unfold kwK3 at h
+  cases r0 : kwEdgeF l (kwAt e0) with
+  | none => rw [r0] at h; cases h
+  | some p0 =>
+    cases r1 : kwEdgeF l (kwAt e1) with
+    | none => rw [r0, r1] at h; cases h
+    | some p1 =>
+      cases r2 : kwEdgeF l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h
+        simp only [Bool.and_eq_true] at h
+        have d0 := kwEdgeF_diff lt run hcol h0 r0
+        have d1 := kwEdgeF_diff lt run hcol h1 r1
+        have d2 := kwEdgeF_diff lt run hcol h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1.1] at d1
+        rw [←Nat.eq_of_beq_eq_true h.1.2, ←Nat.eq_of_beq_eq_true h.2] at d2
+        have c0 := (col (W p0.1)).isLt; have c1 := (col (W p0.2)).isLt; have c2 := (col (W p1.2)).isLt
+        have n0 : (col (W p0.1)).val ≠ (col (W p0.2)).val := fun e => d0 (Fin.ext e)
+        have n1 : (col (W p0.2)).val ≠ (col (W p1.2)).val := fun e => d1 (Fin.ext e)
+        have n2 : (col (W p1.2)).val ≠ (col (W p0.1)).val := fun e => d2 (Fin.ext e)
+        omega
+def kwK4 (kwAt : Nat → KwD) (l : List Nat) (e0 e1 e2 e3 e4 e5 : Nat) : Bool :=
+  match kwEdgeF l (kwAt e0), kwEdgeF l (kwAt e1), kwEdgeF l (kwAt e2),
+        kwEdgeF l (kwAt e3), kwEdgeF l (kwAt e4), kwEdgeF l (kwAt e5) with
+  | some (a, b), some (a1, c), some (a2, d), some (b1, c1), some (b2, d1), some (c2, d2) =>
+    Nat.beq a a1 && Nat.beq a a2 && Nat.beq b b1 && Nat.beq b b2 && Nat.beq c c1 && Nat.beq c c2 && Nat.beq d d1 && Nat.beq d d2
+  | _, _, _, _, _, _ => false
+theorem kwK4_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
+    (nd : (l.map W).Nodup) (size : l.length + 1 = k) (lt : ∀ x ∈ l, x < 2^128)
+    {e0 e1 e2 e3 e4 e5 : Nat}
+    (h0 : kwOK T (kwAt e0) = true) (h1 : kwOK T (kwAt e1) = true) (h2 : kwOK T (kwAt e2) = true)
+    (h3 : kwOK T (kwAt e3) = true) (h4 : kwOK T (kwAt e4) = true) (h5 : kwOK T (kwAt e5) = true)
+    (h : kwK4 kwAt l e0 e1 e2 e3 e4 e5 = true) : Impossible false (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have hcard : (l.map W).toFinset.card + 1 = k := by rw [List.toFinset_card_of_nodup nd, List.length_map, size]
+  have hle : k' + 2 - (l.map W).toFinset.card ≤ 3 := by omega
+  obtain ⟨col, hcol⟩ := kwCover_live run
+  unfold kwK4 at h
+  cases r0 : kwEdgeF l (kwAt e0) with
+  | none => rw [r0] at h; cases h
+  | some p0 =>
+  cases r1 : kwEdgeF l (kwAt e1) with
+  | none => rw [r0, r1] at h; cases h
+  | some p1 =>
+  cases r2 : kwEdgeF l (kwAt e2) with
+  | none => rw [r0, r1, r2] at h; cases h
+  | some p2 =>
+  cases r3 : kwEdgeF l (kwAt e3) with
+  | none => rw [r0, r1, r2, r3] at h; cases h
+  | some p3 =>
+  cases r4 : kwEdgeF l (kwAt e4) with
+  | none => rw [r0, r1, r2, r3, r4] at h; cases h
+  | some p4 =>
+  cases r5 : kwEdgeF l (kwAt e5) with
+  | none => rw [r0, r1, r2, r3, r4, r5] at h; cases h
+  | some p5 =>
+    rw [r0, r1, r2, r3, r4, r5] at h
+    simp only [Bool.and_eq_true] at h
+    have d0 := kwEdgeF_diff lt run hcol h0 r0
+    have d1 := kwEdgeF_diff lt run hcol h1 r1
+    have d2 := kwEdgeF_diff lt run hcol h2 r2
+    have d3 := kwEdgeF_diff lt run hcol h3 r3
+    have d4 := kwEdgeF_diff lt run hcol h4 r4
+    have d5 := kwEdgeF_diff lt run hcol h5 r5
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.1.1.1] at d1
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.1.1.2] at d2
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.1.2, ←Nat.eq_of_beq_eq_true h.1.1.1.2] at d3
+    rw [←Nat.eq_of_beq_eq_true h.1.1.1.1.2, ←Nat.eq_of_beq_eq_true h.1.2] at d4
+    rw [←Nat.eq_of_beq_eq_true h.1.1.2, ←Nat.eq_of_beq_eq_true h.2] at d5
+    have ca := (col (W p0.1)).isLt; have cb := (col (W p0.2)).isLt
+    have cc := (col (W p1.2)).isLt; have cd := (col (W p2.2)).isLt
+    have nab : (col (W p0.1)).val ≠ (col (W p0.2)).val := fun e => d0 (Fin.ext e)
+    have nac : (col (W p0.1)).val ≠ (col (W p1.2)).val := fun e => d1 (Fin.ext e)
+    have nad : (col (W p0.1)).val ≠ (col (W p2.2)).val := fun e => d2 (Fin.ext e)
+    have nbc : (col (W p0.2)).val ≠ (col (W p1.2)).val := fun e => d3 (Fin.ext e)
+    have nbd : (col (W p0.2)).val ≠ (col (W p2.2)).val := fun e => d4 (Fin.ext e)
+    have ncd : (col (W p1.2)).val ≠ (col (W p2.2)).val := fun e => d5 (Fin.ext e)
+    omega
+def KWOwnU (S : Finset Sig) (T : Sig) (pol : Sig → Bool) (owns : Sig → Row → Row → Prop) : Prop :=
+  (∀ p n, bit p T = true → bit n T = false → ∃ v, owns v p n) ∧
+  (∀ v p n, owns v p n → v ∈ S ∧ bit p v = pol v ∧ bit n v = !(pol v)) ∧
+  (∀ v w p n, owns v p n → owns w p n → v = w) ∧
+  (∀ v p n p' n', owns v p n → owns v p' n' → owns v p n')
+def KWRoomsU (S : Finset Sig) (T : Sig) : Prop :=
+  ∃ pol owns, KWOwnU S T pol owns
+def uPolA (d : Nat) (pz : Bool) : Bool := if d = 3 then !pz else pz
+def uPolB (d : Nat) (pz : Bool) : Bool := if d = 2 then !pz else pz
+def uPickA (d : Nat) (pz : Bool) (a : Sig) (p n : Row) : Prop :=
+  if d = 0 then (if pz then bit n a = false else bit p a = false)
+  else if d = 1 then (if pz then bit p a = true else bit n a = true)
+  else if d = 2 then (if pz then bit n a = false else bit p a = false)
+  else (if pz then bit n a = true else bit p a = true)
+private lemma uPickA_valid {d : Nat} (hd : d < 4) (pz : Bool) (a b : Sig) (p n : Row)
+    (hpz : bit p (bin d a b) = pz) (hnz : bit n (bin d a b) = !pz) :
+    (uPickA d pz a p n → bit p a = uPolA d pz ∧ bit n a = !(uPolA d pz)) ∧
+    (¬uPickA d pz a p n → bit p b = uPolB d pz ∧ bit n b = !(uPolB d pz)) := by
+  rw [bit_bin] at hpz hnz
+  have h4 : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 := by omega
+  rcases h4 with rfl | rfl | rfl | rfl <;>
+    cases pz <;> cases pa : bit p a <;> cases na : bit n a <;> cases pb : bit p b <;> cases nb' : bit n b <;>
+    simp [uPickA, uPolA, uPolB, pa, na, pb, nb'] at hpz hnz ⊢
+private lemma uPickA_rect {d : Nat} (pz : Bool) (a : Sig) (p n p' n' : Row) :
+    (uPickA d pz a p n → uPickA d pz a p' n' → uPickA d pz a p n') ∧
+    (¬uPickA d pz a p n → ¬uPickA d pz a p' n' → ¬uPickA d pz a p n') := by
+  unfold uPickA
+  split_ifs <;> exact ⟨fun h1 h2 => by assumption, fun h1 h2 => by assumption⟩
+theorem kwLeafU (T : Sig) : KWRoomsU {T} T := by
+  refine ⟨fun _ => true, fun v p n => v = T ∧ bit p T = true ∧ bit n T = false, ?_, ?_, ?_, ?_⟩
+  · intro p n hp hn; exact ⟨T, rfl, hp, hn⟩
+  · rintro v p n ⟨rfl, hp, hn⟩; exact ⟨by simp, hp, hn⟩
+  · rintro v w p n ⟨rfl, _⟩ ⟨rfl, _⟩; rfl
+  · rintro v p n p' n' ⟨rfl, hp, _⟩ ⟨_, _, hn'⟩; exact ⟨rfl, hp, hn'⟩
+theorem kwForkU {T : Sig} {U : Finset Sig} {a b : Sig} {d : Nat} (hd : d < 4)
+    (hab : a ≠ b) (ha : a ∉ U) (hb : b ∉ U) (hz : bin d a b ∉ U)
+    (H : KWRoomsU (insert (bin d a b) U) T) : KWRoomsU (insert a (insert b U)) T := by
+  classical
+  obtain ⟨pol', own', htot', hval', huniq', hrect'⟩ := H
+  let z := bin d a b
+  let pz := pol' z
+  let pol : Sig → Bool := fun v => if v = a then uPolA d pz else if v = b then uPolB d pz else pol' v
+  let own : Sig → Row → Row → Prop := fun v p n =>
+    (v ∈ U ∧ own' v p n) ∨
+    (own' z p n ∧ ((v = a ∧ uPickA d pz a p n) ∨ (v = b ∧ ¬uPickA d pz a p n)))
+  refine ⟨pol, own, ?_, ?_, ?_, ?_⟩
+  · intro p n hp hn
+    obtain ⟨v, hv⟩ := htot' p n hp hn
+    rcases Finset.mem_insert.mp (hval' v p n hv).1 with rfl | hvU
+    · by_cases hpa : uPickA d pz a p n
+      · exact ⟨a, Or.inr ⟨hv, Or.inl ⟨rfl, hpa⟩⟩⟩
+      · exact ⟨b, Or.inr ⟨hv, Or.inr ⟨rfl, hpa⟩⟩⟩
+    · exact ⟨v, Or.inl ⟨hvU, hv⟩⟩
+  · intro v p n ho
+    rcases ho with ⟨hvU, ho⟩ | ⟨ho, ⟨hveq, hpa⟩ | ⟨hveq, hpa⟩⟩
+    · have hva : v ≠ a := fun h => ha (h ▸ hvU)
+      have hvb : v ≠ b := fun h => hb (h ▸ hvU)
+      obtain ⟨_, hpv, hnv⟩ := hval' v p n ho
+      exact ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hvU), by simp [pol, hva, hvb, hpv, hnv]⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' z p n ho
+      have hv := (uPickA_valid hd pz a b p n hpz hnz).1 hpa
+      exact ⟨by simp, by simp [pol, hv.1, hv.2]⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' z p n ho
+      have hv := (uPickA_valid hd pz a b p n hpz hnz).2 hpa
+      exact ⟨by simp, by simp [pol, hab.symm, hv.1, hv.2]⟩
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hvU, ho1⟩ | ⟨ho1, ⟨hv, hpa1⟩ | ⟨hv, hpa1⟩⟩ <;>
+      rcases h2 with ⟨hwU, ho2⟩ | ⟨ho2, ⟨hw, hpa2⟩ | ⟨hw, hpa2⟩⟩
+    · exact huniq' v w p n ho1 ho2
+    · have e := huniq' v z p n ho1 ho2; rw [e] at hvU; exact absurd hvU hz
+    · have e := huniq' v z p n ho1 ho2; rw [e] at hvU; exact absurd hvU hz
+    · have e := huniq' z w p n ho1 ho2; rw [←e] at hwU; exact absurd hwU hz
+    · rw [hv, hw]
+    · exact absurd hpa1 hpa2
+    · have e := huniq' z w p n ho1 ho2; rw [←e] at hwU; exact absurd hwU hz
+    · exact absurd hpa2 hpa1
+    · rw [hv, hw]
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hvU, ho1⟩ | ⟨ho1, ⟨e1, hpa1⟩ | ⟨e1, hpa1⟩⟩ <;>
+      rcases h2 with ⟨hwU, ho2⟩ | ⟨ho2, ⟨e2, hpa2⟩ | ⟨e2, hpa2⟩⟩
+    · exact Or.inl ⟨hvU, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ hvU) ha
+    · exact absurd (e2 ▸ hvU) hb
+    · exact absurd (e1 ▸ hwU) ha
+    · exact Or.inr ⟨hrect' z p n p' n' ho1 ho2, Or.inl ⟨e1, (uPickA_rect pz a p n p' n').1 hpa1 hpa2⟩⟩
+    · exact absurd (e1.symm.trans e2) hab
+    · exact absurd (e1 ▸ hwU) hb
+    · exact absurd (e1.symm.trans e2) hab.symm
+    · exact Or.inr ⟨hrect' z p n p' n' ho1 ho2, Or.inr ⟨e1, (uPickA_rect pz a p n p' n').2 hpa1 hpa2⟩⟩
+theorem kwTightU {T : Sig} {k : Nat} {S : Finset Sig} (run : Live true T k S) (tight : S.card = k + 1) :
+    KWRoomsU S T := by
+  induction k generalizing S with
+  | zero =>
+    obtain ⟨rfl, _⟩ := run
+    exact kwLeafU T
+  | succ k ih =>
+    obtain ⟨U, a, b, d, hd, rfl, _, _, hab, hfresh, tail⟩ := run
+    have fresh : bin d a b ∉ U := fun h => hfresh (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+    have li := live_size tail
+    rw [Finset.card_insert_of_notMem fresh] at li
+    have le1 := Finset.card_insert_le a (insert b U)
+    have le2 := Finset.card_insert_le b U
+    have ha : a ∉ U := by intro h; rw [Finset.insert_eq_of_mem (Finset.mem_insert_of_mem h : a ∈ insert b U)] at tight; omega
+    have hb : b ∉ U := by intro h; rw [Finset.insert_eq_of_mem h] at tight le1; omega
+    have eq : (insert (bin d a b) U).card = k + 1 := by rw [Finset.card_insert_of_notMem fresh]; omega
+    have hd4 : d < 4 := by rcases hd with h | ⟨_, h⟩ <;> omega
+    exact kwForkU hd4 hab ha hb fresh (ih tail eq)
+def KWSplitU (S : Finset Sig) (T : Sig) : Prop :=
+  ∃ (A : Finset Sig) (g : Sig), A ⊆ S ∧ KWRoomsU A g ∧
+    ∃ (pol0 : Sig → Bool) (own0 : Sig → Row → Row → Prop),
+      (∀ v p n, own0 v p n → v ∈ S \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v)) ∧
+      (∀ v w p n, own0 v p n → own0 w p n → v = w) ∧
+      (∀ v p n p' n', own0 v p n → own0 v p' n' → own0 v p n') ∧
+      (∀ p n, bit p T = true → bit n T = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+private lemma kwSplitU_keep {T a b : Sig} {U : Finset Sig} {d : Nat} (hd : d < 4)
+    (hab : a ≠ b) (haU : a ∈ U) (hbU : b ∉ U) (hzU : bin d a b ∉ U)
+    (H : KWRoomsU (insert (bin d a b) U) T) : KWSplitU (insert a (insert b U)) T := by
+  classical
+  obtain ⟨pol', own', htot', hval', huniq', hrect'⟩ := H
+  let z := bin d a b
+  let pz := pol' z
+  have hS : insert a (insert b U) = insert b U := Finset.insert_eq_of_mem (Finset.mem_insert_of_mem haU)
+  refine ⟨{a}, a, by simp, kwLeafU a, fun v => if v = b then uPolB d pz else pol' v,
+    fun v p n => (v ∈ U.erase a ∧ own' v p n) ∨ (own' z p n ∧ v = b ∧ ¬uPickA d pz a p n), ?_, ?_, ?_, ?_⟩
+  · intro v p n ho
+    rcases ho with ⟨hv, ho⟩ | ⟨ho, hveq, hnb⟩
+    · obtain ⟨hva, hvU⟩ := Finset.mem_erase.mp hv
+      have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+      obtain ⟨_, hpv, hnv⟩ := hval' v p n ho
+      exact ⟨Finset.mem_sdiff.mpr ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hvU), by simp [hva]⟩, by simp [hvb, hpv, hnv]⟩
+    · subst v
+      obtain ⟨_, hpz, hnz⟩ := hval' z p n ho
+      have hv := (uPickA_valid hd pz a b p n hpz hnz).2 hnb
+      exact ⟨Finset.mem_sdiff.mpr ⟨by simp, by simp [hab.symm]⟩, by simp [hv.1, hv.2]⟩
+  · intro v w p n h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, hv, _⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, hw, _⟩
+    · exact huniq' v w p n ho1 ho2
+    · have hvU : v ∈ U := Finset.mem_of_mem_erase hv; rw [huniq' v z p n ho1 ho2] at hvU; exact absurd hvU hzU
+    · have hwU : w ∈ U := Finset.mem_of_mem_erase hw; rw [←huniq' z w p n ho1 ho2] at hwU; exact absurd hwU hzU
+    · rw [hv, hw]
+  · intro v p n p' n' h1 h2
+    rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, rfl, hnb1⟩ <;> rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, e2, hnb2⟩
+    · exact Or.inl ⟨hv, hrect' v p n p' n' ho1 ho2⟩
+    · exact absurd (e2 ▸ Finset.mem_of_mem_erase hv) hbU
+    · exact absurd (Finset.mem_of_mem_erase hw) hbU
+    · exact Or.inr ⟨hrect' z p n p' n' ho1 ho2, rfl, (uPickA_rect pz a p n p' n').2 hnb1 hnb2⟩
+  · intro p n hpT hnT
+    obtain ⟨v, hv⟩ := htot' p n hpT hnT
+    rcases Finset.mem_insert.mp (hval' v p n hv).1 with rfl | hvU
+    · by_cases hpa : uPickA d pz a p n
+      · right; obtain ⟨_, hpz, hnz⟩ := hval' z p n hv
+        have ha1 := (uPickA_valid hd pz a b p n hpz hnz).1 hpa
+        rw [ha1.1, ha1.2]; cases uPolA d pz <;> simp
+      · left; exact ⟨b, Or.inr ⟨hv, rfl, hpa⟩⟩
+    · by_cases hva : v = a
+      · subst hva; right; obtain ⟨_, hpv, hnv⟩ := hval' v p n hv
+        rw [hpv, hnv]; cases pol' v <;> simp
+      · left; exact ⟨v, Or.inl ⟨Finset.mem_erase.mpr ⟨hva, hvU⟩, hv⟩⟩
+theorem kwSplitU_live {T : Sig} {k : Nat} {S : Finset Sig} (run : Live true T k S) (hcard : S.card = k) :
+    KWSplitU S T := by
+  classical
+  induction k generalizing S with
+  | zero =>
+    obtain ⟨rfl, _⟩ := run
+    simp at hcard
+  | succ k ih =>
+    obtain ⟨U, a, b, d, hd, rfl, _, _, hab, hfresh, tail⟩ := run
+    have hzU : bin d a b ∉ U := fun h => hfresh (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+    have hd4 : d < 4 := by rcases hd with h | ⟨_, h⟩ <;> omega
+    have hcard' : (insert (bin d a b) U).card = U.card + 1 := Finset.card_insert_of_notMem hzU
+    have li := live_size tail
+    by_cases haU : a ∈ U
+    · by_cases hbU : b ∈ U
+      · rw [Finset.insert_eq_of_mem hbU, Finset.insert_eq_of_mem haU] at hcard; omega
+      · rw [Finset.insert_eq_of_mem (Finset.mem_insert_of_mem haU), Finset.card_insert_of_notMem hbU] at hcard
+        exact kwSplitU_keep hd4 hab haU hbU hzU (kwTightU tail (by omega))
+    · by_cases hbU : b ∈ U
+      · rw [Finset.insert_eq_of_mem hbU, Finset.card_insert_of_notMem haU] at hcard
+        have hfl := flip_flip hd
+        have hfl4 : flipOp d < 4 := by rcases hfl.1 with h | ⟨_, h⟩ <;> omega
+        have hbf : bin d a b = bin (flipOp d) b a := bin_flip hd a b
+        have hzU' : bin (flipOp d) b a ∉ U := by rw [←hbf]; exact hzU
+        have htail' : Live true T k (insert (bin (flipOp d) b a) U) := by rw [←hbf]; exact tail
+        have hcard'' : (insert (bin (flipOp d) b a) U).card = k + 1 := by rw [←hbf]; omega
+        rw [Finset.insert_comm a b U]
+        exact kwSplitU_keep hfl4 hab.symm hbU haU hzU' (kwTightU htail' hcard'')
+      · rw [Finset.card_insert_of_notMem (by simp [hab, haU]), Finset.card_insert_of_notMem hbU] at hcard
+        obtain ⟨A, g, hAS', hAg, pol0, own0, hval0, huniq0, hrect0, hcov0⟩ := ih tail (by omega)
+        set z := bin d a b
+        by_cases hzA : z ∈ A
+        · let A' := insert a (insert b (A.erase z))
+          have hAEU : A.erase z ⊆ U := by
+            intro v hv; obtain ⟨hvz, hvA⟩ := Finset.mem_erase.mp hv
+            exact (Finset.mem_insert.mp (hAS' hvA)).resolve_left hvz
+          have hAeq : insert z (A.erase z) = A := Finset.insert_erase hzA
+          have hAg0 : KWRoomsU (insert (bin d a b) (A.erase z)) g := by change KWRoomsU (insert z (A.erase z)) g; rw [hAeq]; exact hAg
+          have hAg' : KWRoomsU A' g := kwForkU hd4 hab (fun h => haU (hAEU h)) (fun h => hbU (hAEU h))
+            (Finset.notMem_erase z A) hAg0
+          have hsdiff : insert a (insert b U) \ A' = insert z U \ A := by
+            ext v; simp only [A', Finset.mem_sdiff, Finset.mem_insert, Finset.mem_erase, not_or]
+            constructor
+            · rintro ⟨rfl | rfl | hvU, hva, hvb, hvA⟩
+              · exact absurd rfl hva
+              · exact absurd rfl hvb
+              · exact ⟨Or.inr hvU, fun h => hvA ⟨fun e => hzU (e ▸ hvU), h⟩⟩
+            · rintro ⟨rfl | hvU, hvA⟩
+              · exact absurd hzA hvA
+              · exact ⟨Or.inr (Or.inr hvU), fun e => haU (e ▸ hvU), fun e => hbU (e ▸ hvU), fun h => hvA h.2⟩
+          refine ⟨A', g, ?_, hAg', pol0, own0, ?_, huniq0, hrect0, hcov0⟩
+          · intro v hv; rcases Finset.mem_insert.mp hv with rfl | hv1; simp
+            rcases Finset.mem_insert.mp hv1 with rfl | hv2; simp
+            exact Finset.mem_insert_of_mem (Finset.mem_insert_of_mem (hAEU hv2))
+          · intro v p n ho; rw [hsdiff]; exact hval0 v p n ho
+        · have hAU : A ⊆ U := fun v hv => (Finset.mem_insert.mp (hAS' hv)).resolve_left (fun e => hzA (e ▸ hv))
+          have haA : a ∉ A := fun h => haU (hAU h)
+          have hbA : b ∉ A := fun h => hbU (hAU h)
+          let pz := pol0 z
+          let pol : Sig → Bool := fun v => if v = a then uPolA d pz else if v = b then uPolB d pz else pol0 v
+          let own : Sig → Row → Row → Prop := fun v p n =>
+            (v ∈ U \ A ∧ own0 v p n) ∨
+            (own0 z p n ∧ ((v = a ∧ uPickA d pz a p n) ∨ (v = b ∧ ¬uPickA d pz a p n)))
+          refine ⟨A, g, fun v hv => Finset.mem_insert_of_mem (Finset.mem_insert_of_mem (hAU hv)), hAg,
+            pol, own, ?_, ?_, ?_, ?_⟩
+          · intro v p n ho
+            rcases ho with ⟨hvUA, ho⟩ | ⟨ho, ⟨hveq, hpa⟩ | ⟨hveq, hpa⟩⟩
+            · obtain ⟨hvU, hvA⟩ := Finset.mem_sdiff.mp hvUA
+              have hva : v ≠ a := fun h => haU (h ▸ hvU)
+              have hvb : v ≠ b := fun h => hbU (h ▸ hvU)
+              obtain ⟨_, hpv, hnv⟩ := hval0 v p n ho
+              exact ⟨Finset.mem_sdiff.mpr ⟨Finset.mem_insert_of_mem (Finset.mem_insert_of_mem hvU), hvA⟩, by simp [pol, hva, hvb, hpv, hnv]⟩
+            · subst v
+              obtain ⟨_, hpz, hnz⟩ := hval0 z p n ho
+              have hv := (uPickA_valid hd4 pz a b p n hpz hnz).1 hpa
+              exact ⟨Finset.mem_sdiff.mpr ⟨by simp, haA⟩, by simp [pol, hv.1, hv.2]⟩
+            · subst v
+              obtain ⟨_, hpz, hnz⟩ := hval0 z p n ho
+              have hv := (uPickA_valid hd4 pz a b p n hpz hnz).2 hpa
+              exact ⟨Finset.mem_sdiff.mpr ⟨by simp, hbA⟩, by simp [pol, hab.symm, hv.1, hv.2]⟩
+          · intro v w p n h1 h2
+            rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, ⟨hv, hpa1⟩ | ⟨hv, hpa1⟩⟩ <;>
+              rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, ⟨hw, hpa2⟩ | ⟨hw, hpa2⟩⟩
+            · exact huniq0 v w p n ho1 ho2
+            · have hvU : v ∈ U := (Finset.mem_sdiff.mp hv).1; rw [huniq0 v z p n ho1 ho2] at hvU; exact absurd hvU hzU
+            · have hvU : v ∈ U := (Finset.mem_sdiff.mp hv).1; rw [huniq0 v z p n ho1 ho2] at hvU; exact absurd hvU hzU
+            · have hwU : w ∈ U := (Finset.mem_sdiff.mp hw).1; rw [←huniq0 z w p n ho1 ho2] at hwU; exact absurd hwU hzU
+            · rw [hv, hw]
+            · exact absurd hpa1 hpa2
+            · have hwU : w ∈ U := (Finset.mem_sdiff.mp hw).1; rw [←huniq0 z w p n ho1 ho2] at hwU; exact absurd hwU hzU
+            · exact absurd hpa2 hpa1
+            · rw [hv, hw]
+          · intro v p n p' n' h1 h2
+            rcases h1 with ⟨hv, ho1⟩ | ⟨ho1, ⟨e1, hpa1⟩ | ⟨e1, hpa1⟩⟩ <;>
+              rcases h2 with ⟨hw, ho2⟩ | ⟨ho2, ⟨e2, hpa2⟩ | ⟨e2, hpa2⟩⟩
+            · exact Or.inl ⟨hv, hrect0 v p n p' n' ho1 ho2⟩
+            · exact absurd (e2 ▸ (Finset.mem_sdiff.mp hv).1) haU
+            · exact absurd (e2 ▸ (Finset.mem_sdiff.mp hv).1) hbU
+            · exact absurd (e1 ▸ (Finset.mem_sdiff.mp hw).1) haU
+            · exact Or.inr ⟨hrect0 z p n p' n' ho1 ho2, Or.inl ⟨e1, (uPickA_rect pz a p n p' n').1 hpa1 hpa2⟩⟩
+            · exact absurd (e1.symm.trans e2) hab
+            · exact absurd (e1 ▸ (Finset.mem_sdiff.mp hw).1) hbU
+            · exact absurd (e1.symm.trans e2) hab.symm
+            · exact Or.inr ⟨hrect0 z p n p' n' ho1 ho2, Or.inr ⟨e1, (uPickA_rect pz a p n p' n').2 hpa1 hpa2⟩⟩
+          · intro p n hpT hnT
+            rcases hcov0 p n hpT hnT with ⟨v, hv⟩ | hg
+            · obtain ⟨hvSA, _, _⟩ := hval0 v p n hv
+              obtain ⟨hvS', hvA⟩ := Finset.mem_sdiff.mp hvSA
+              rcases Finset.mem_insert.mp hvS' with rfl | hvU
+              · by_cases hpa : uPickA d pz a p n
+                · exact Or.inl ⟨a, Or.inr ⟨hv, Or.inl ⟨rfl, hpa⟩⟩⟩
+                · exact Or.inl ⟨b, Or.inr ⟨hv, Or.inr ⟨rfl, hpa⟩⟩⟩
+              · exact Or.inl ⟨v, Or.inl ⟨Finset.mem_sdiff.mpr ⟨hvU, hvA⟩, hv⟩⟩
+            · exact Or.inr hg
+def onlyU (l : List Nat) (p n a : Nat) : Bool :=
+  Nat.blt p 128 && Nat.blt n 128 && l.all (fun x => (Nat.testBit x p == Nat.testBit x n) || Nat.beq x a)
+def findWU (l : List Nat) (p n : Nat) : Nat :=
+  (l.find? (fun x => Nat.testBit x p != Nat.testBit x n)).getD 0
+def kwPolU (l : List Nat) (q : KwD) : Option Nat :=
+  let a := findWU l q.1 q.2.2.1
+  bif onlyU l q.1 q.2.2.1 a && onlyU l q.2.2.2.1 q.2.1 a && (Nat.testBit a q.1 != Nat.testBit a q.2.2.2.1) then
+    some a
+  else none
+def kwEdgeU (l : List Nat) (q : KwD) : Option (Nat × Nat) :=
+  let a := findWU l q.1 q.2.2.1
+  let b := findWU l q.1 q.2.2.2.2.1
+  bif onlyU l q.1 q.2.2.1 a && onlyU l q.2.2.2.1 q.2.1 a && (Nat.testBit a q.1 == Nat.testBit a q.2.2.2.1) &&
+      onlyU l q.1 q.2.2.2.2.1 b && onlyU l q.2.2.2.2.2 q.2.1 b && (Nat.testBit b q.1 == Nat.testBit b q.2.2.2.2.2) &&
+      !(Nat.beq a b) then
+    some (a, b)
+  else none
+def kwListU (l : List Nat) (q : KwD) : Bool :=
+  bif Nat.beq q.1 q.2.2.2.2.2 && Nat.beq q.2.1 q.2.2.2.2.1 then (kwPolU l q).isSome
+  else (kwEdgeU l q).isSome
+private lemma onlyU_own {l : List Nat} {T p n a : Nat} {pol : Sig → Bool} {own : Sig → Row → Row → Prop}
+    (H : KWOwnU (l.map W).toFinset (W T) pol own)
+    (h : onlyU l p n a = true) (tp : T.testBit p = true) (tn : T.testBit n = false) :
+    ∃ (hp : p < 128) (hn : n < 128), own (W a) ⟨p, hp⟩ ⟨n, hn⟩ := by
+  simp only [onlyU, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨hp, hn⟩, hl⟩ := h
+  refine ⟨hp, hn, ?_⟩
+  obtain ⟨v, hv⟩ := H.1 ⟨p, hp⟩ ⟨n, hn⟩ (by rw [bit_W]; exact tp) (by rw [bit_W]; exact tn)
+  obtain ⟨hm, h1, h2⟩ := H.2.1 v _ _ hv
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hm)
+  rw [bit_W] at h1 h2
+  rcases hl x hx with heq | hxa
+  · rw [h1, h2] at heq; cases pol (W x) <;> simp at heq
+  · rw [Nat.eq_of_beq_eq_true hxa] at hv; exact hv
+private lemma findWU_lt {l : List Nat} (lt : ∀ x ∈ l, x < 2^128) (p n : Nat) : findWU l p n < 2^128 := by
+  unfold findWU
+  cases hf : l.find? (fun x => Nat.testBit x p != Nat.testBit x n) with
+  | none => exact Nat.two_pow_pos 128
+  | some x => exact lt x (List.mem_of_find?_eq_some hf)
+theorem kwU0_sound {T k : Nat} {l : List Nat} (nd : (l.map W).Nodup) (size : l.length = k + 1)
+    (lt : ∀ x ∈ l, x < 2^128) (q : KwD) (hT : kwOK T q = true) (h : kwListU l q = true) :
+    Impossible true (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have lb := live_size run
+  rw [List.toFinset_card_of_nodup nd, List.length_map] at lb
+  obtain ⟨pol, own, H⟩ := kwTightU run (by rw [List.toFinset_card_of_nodup nd, List.length_map]; omega)
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩ := hT
+  dsimp only [kwListU] at h
+  cases hsent : (Nat.beq q.1 q.2.2.2.2.2 && Nat.beq q.2.1 q.2.2.2.2.1)
+  · rw [hsent, Bool.cond_false] at h
+    dsimp only [kwEdgeU] at h
+    cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+        (Nat.testBit (findWU l q.1 q.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1) &&
+        onlyU l q.1 q.2.2.2.2.1 (findWU l q.1 q.2.2.2.2.1) && onlyU l q.2.2.2.2.2 q.2.1 (findWU l q.1 q.2.2.2.2.1) &&
+        (Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.2.2.2.2.2) &&
+        !(Nat.beq (findWU l q.1 q.2.2.1) (findWU l q.1 q.2.2.2.2.1)))
+    · rw [hchk, Bool.cond_false] at h; cases h
+    · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hchk
+      obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, _⟩, h3⟩, h4⟩, _⟩, hne⟩ := hchk
+      obtain ⟨_, _, oa1⟩ := onlyU_own H h1 t1 t5
+      obtain ⟨_, _, oa2⟩ := onlyU_own H h2 t2 t4
+      obtain ⟨_, _, ob1⟩ := onlyU_own H h3 t1 t6
+      obtain ⟨_, _, ob2⟩ := onlyU_own H h4 t3 t4
+      have ee := H.2.2.1 _ _ _ _ (H.2.2.2 _ _ _ _ _ oa1 oa2) (H.2.2.2 _ _ _ _ _ ob1 ob2)
+      have heq := W_inj (findWU_lt lt _ _) (findWU_lt lt _ _) ee
+      rw [heq, Nat.beq_refl] at hne; exact Bool.noConfusion hne
+  · rw [hsent, Bool.cond_true] at h
+    dsimp only [kwPolU] at h
+    cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+        (Nat.testBit (findWU l q.1 q.2.2.1) q.1 != Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1))
+    · rw [hchk, Bool.cond_false] at h; cases h
+    · simp only [Bool.and_eq_true, bne_iff_ne] at hchk
+      obtain ⟨⟨h1, h2⟩, hdiff⟩ := hchk
+      obtain ⟨hp1, _, oa1⟩ := onlyU_own H h1 t1 t5
+      obtain ⟨hp2, _, oa2⟩ := onlyU_own H h2 t2 t4
+      have v1 := (H.2.1 _ _ _ oa1).2.1
+      have v2 := (H.2.1 _ _ _ oa2).2.1
+      rw [bit_W] at v1 v2
+      exact hdiff (v1.trans v2.symm)
+private lemma onlyU_split {l : List Nat} {T p n a : Nat} {A : Finset Sig} {g : Sig}
+    {polA : Sig → Bool} {ownA : Sig → Row → Row → Prop}
+    {pol0 : Sig → Bool} {own0 : Sig → Row → Row → Prop}
+    (hAS : A ⊆ (l.map W).toFinset)
+    (hAg : KWOwnU A g polA ownA)
+    (hval0 : ∀ v p n, own0 v p n → v ∈ (l.map W).toFinset \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v))
+    (hcov0 : ∀ p n, bit p (W T) = true → bit n (W T) = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+    (h : onlyU l p n a = true) (tp : T.testBit p = true) (tn : T.testBit n = false) :
+    ∃ (hp : p < 128) (hn : n < 128),
+      (W a ∈ (l.map W).toFinset \ A ∧ own0 (W a) ⟨p, hp⟩ ⟨n, hn⟩) ∨
+      (W a ∈ A ∧ ((bit ⟨p, hp⟩ g = true ∧ bit ⟨n, hn⟩ g = false ∧ ownA (W a) ⟨p, hp⟩ ⟨n, hn⟩) ∨
+                  (bit ⟨p, hp⟩ g = false ∧ bit ⟨n, hn⟩ g = true ∧ ownA (W a) ⟨n, hn⟩ ⟨p, hp⟩))) := by
+  simp only [onlyU, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨hp, hn⟩, hl⟩ := h
+  refine ⟨hp, hn, ?_⟩
+  have huniq : ∀ v ∈ (l.map W).toFinset, bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v → v = W a := by
+    intro v hv hne
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hv)
+    rw [bit_W, bit_W] at hne
+    rcases hl x hx with heq | hxa
+    · exact absurd heq hne
+    · rw [Nat.eq_of_beq_eq_true hxa]
+  rcases hcov0 ⟨p, hp⟩ ⟨n, hn⟩ (by rw [bit_W]; exact tp) (by rw [bit_W]; exact tn) with ⟨v, hv⟩ | hg
+  · obtain ⟨hvSA, h1, h2⟩ := hval0 v _ _ hv
+    have hne : bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v := by rw [h1, h2]; cases pol0 v <;> simp
+    have hva : v = W a := huniq v (Finset.mem_sdiff.mp hvSA).1 hne
+    subst hva; exact Or.inl ⟨hvSA, hv⟩
+  · cases hpg : bit ⟨p, hp⟩ g <;> cases hng : bit ⟨n, hn⟩ g
+    · exact absurd (hpg.trans hng.symm) hg
+    · obtain ⟨v, hv⟩ := hAg.1 ⟨n, hn⟩ ⟨p, hp⟩ hng hpg
+      obtain ⟨hvA, h1, h2⟩ := hAg.2.1 v _ _ hv
+      have hne : bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v := by rw [h1, h2]; cases polA v <;> simp
+      have hva : v = W a := huniq v (hAS hvA) hne
+      subst hva; exact Or.inr ⟨hvA, Or.inr ⟨rfl, rfl, hv⟩⟩
+    · obtain ⟨v, hv⟩ := hAg.1 ⟨p, hp⟩ ⟨n, hn⟩ hpg hng
+      obtain ⟨hvA, h1, h2⟩ := hAg.2.1 v _ _ hv
+      have hne : bit ⟨p, hp⟩ v ≠ bit ⟨n, hn⟩ v := by rw [h1, h2]; cases polA v <;> simp
+      have hva : v = W a := huniq v (hAS hvA) hne
+      subst hva; exact Or.inr ⟨hvA, Or.inl ⟨rfl, rfl, hv⟩⟩
+    · exact absurd (hpg.trans hng.symm) hg
+private lemma kwPolU_in_A {l : List Nat} {T a : Nat} {A : Finset Sig} {g : Sig}
+    {polA : Sig → Bool} {ownA : Sig → Row → Row → Prop}
+    {pol0 : Sig → Bool} {own0 : Sig → Row → Row → Prop}
+    (hAS : A ⊆ (l.map W).toFinset)
+    (hAg : KWOwnU A g polA ownA)
+    (hval0 : ∀ v p n, own0 v p n → v ∈ (l.map W).toFinset \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v))
+    (hcov0 : ∀ p n, bit p (W T) = true → bit n (W T) = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+    {q : KwD} (hT : kwOK T q = true) (hp : kwPolU l q = some a) : W a ∈ A := by
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, _⟩, t4⟩, t5⟩, _⟩ := hT
+  dsimp only [kwPolU] at hp
+  cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+      (Nat.testBit (findWU l q.1 q.2.2.1) q.1 != Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1))
+  · rw [hchk, Bool.cond_false] at hp; cases hp
+  · rw [hchk, Bool.cond_true] at hp
+    have ha_eq : a = findWU l q.1 q.2.2.1 := (Option.some.inj hp).symm
+    subst ha_eq
+    simp only [Bool.and_eq_true, bne_iff_ne] at hchk
+    obtain ⟨⟨h1, h2⟩, hdiff⟩ := hchk
+    obtain ⟨hp1, _, r1⟩ := onlyU_split hAS hAg hval0 hcov0 h1 t1 t5
+    obtain ⟨hp2, _, r2⟩ := onlyU_split hAS hAg hval0 hcov0 h2 t2 t4
+    rcases r1 with ⟨hSA1, ho1⟩ | ⟨hA1, _⟩
+    · rcases r2 with ⟨_, ho2⟩ | ⟨hA2, _⟩
+      · have v1 := (hval0 _ _ _ ho1).2.1
+        have v2 := (hval0 _ _ _ ho2).2.1
+        rw [bit_W] at v1 v2
+        exact False.elim (hdiff (v1.trans v2.symm))
+      · exact hA2
+    · exact hA1
+private lemma kwEdgeU_diff {l : List Nat} {T a b : Nat} {A : Finset Sig} {g : Sig}
+    {polA : Sig → Bool} {ownA : Sig → Row → Row → Prop}
+    {pol0 : Sig → Bool} {own0 : Sig → Row → Row → Prop}
+    (lt : ∀ x ∈ l, x < 2^128)
+    (hAS : A ⊆ (l.map W).toFinset)
+    (hAg : KWOwnU A g polA ownA)
+    (hval0 : ∀ v p n, own0 v p n → v ∈ (l.map W).toFinset \ A ∧ bit p v = pol0 v ∧ bit n v = !(pol0 v))
+    (huniq0 : ∀ v w p n, own0 v p n → own0 w p n → v = w)
+    (hrect0 : ∀ v p n p' n', own0 v p n → own0 v p' n' → own0 v p n')
+    (hcov0 : ∀ p n, bit p (W T) = true → bit n (W T) = false → (∃ v, own0 v p n) ∨ bit p g ≠ bit n g)
+    {q : KwD} (hT : kwOK T q = true) (he : kwEdgeU l q = some (a, b)) :
+    (W a ∈ A) ↔ (W b ∉ A) := by
+  simp only [kwOK, Bool.and_eq_true, Bool.not_eq_true'] at hT
+  obtain ⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩ := hT
+  dsimp only [kwEdgeU] at he
+  cases hchk : (onlyU l q.1 q.2.2.1 (findWU l q.1 q.2.2.1) && onlyU l q.2.2.2.1 q.2.1 (findWU l q.1 q.2.2.1) &&
+      (Nat.testBit (findWU l q.1 q.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.1) q.2.2.2.1) &&
+      onlyU l q.1 q.2.2.2.2.1 (findWU l q.1 q.2.2.2.2.1) && onlyU l q.2.2.2.2.2 q.2.1 (findWU l q.1 q.2.2.2.2.1) &&
+      (Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.1 == Nat.testBit (findWU l q.1 q.2.2.2.2.1) q.2.2.2.2.2) &&
+      !(Nat.beq (findWU l q.1 q.2.2.1) (findWU l q.1 q.2.2.2.2.1)))
+  · rw [hchk, Bool.cond_false] at he; cases he
+  · rw [hchk, Bool.cond_true] at he
+    have ha_eq : a = findWU l q.1 q.2.2.1 := (Prod.mk.inj (Option.some.inj he)).1.symm
+    have hb_eq : b = findWU l q.1 q.2.2.2.2.1 := (Prod.mk.inj (Option.some.inj he)).2.symm
+    subst ha_eq; subst hb_eq
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hchk
+    obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, hpa_eq⟩, h3⟩, h4⟩, hpb_eq⟩, hne⟩ := hchk
+    have hWne : W (findWU l q.1 q.2.2.1) ≠ W (findWU l q.1 q.2.2.2.2.1) := by
+      intro ee; have := W_inj (findWU_lt lt _ _) (findWU_lt lt _ _) ee
+      rw [this, Nat.beq_refl] at hne; exact Bool.noConfusion hne
+    obtain ⟨hp, hna, ra1⟩ := onlyU_split hAS hAg hval0 hcov0 h1 t1 t5
+    obtain ⟨hpa, hn, ra2⟩ := onlyU_split hAS hAg hval0 hcov0 h2 t2 t4
+    obtain ⟨_, hnb, rb1⟩ := onlyU_split hAS hAg hval0 hcov0 h3 t1 t6
+    obtain ⟨hpb, _, rb2⟩ := onlyU_split hAS hAg hval0 hcov0 h4 t3 t4
+    have hA_claim : ∀ (x : Nat) (hxA : W x ∈ A) (hxe : Nat.testBit x q.1 = Nat.testBit x q.2.2.2.1)
+        (r1 : (bit ⟨q.1, hp⟩ g = true ∧ bit ⟨q.2.2.1, hna⟩ g = false ∧ ownA (W x) ⟨q.1, hp⟩ ⟨q.2.2.1, hna⟩) ∨
+              (bit ⟨q.1, hp⟩ g = false ∧ bit ⟨q.2.2.1, hna⟩ g = true ∧ ownA (W x) ⟨q.2.2.1, hna⟩ ⟨q.1, hp⟩))
+        (r2 : (bit ⟨q.2.2.2.1, hpa⟩ g = true ∧ bit ⟨q.2.1, hn⟩ g = false ∧ ownA (W x) ⟨q.2.2.2.1, hpa⟩ ⟨q.2.1, hn⟩) ∨
+              (bit ⟨q.2.2.2.1, hpa⟩ g = false ∧ bit ⟨q.2.1, hn⟩ g = true ∧ ownA (W x) ⟨q.2.1, hn⟩ ⟨q.2.2.2.1, hpa⟩)),
+        (bit ⟨q.1, hp⟩ g = true ∧ ownA (W x) ⟨q.1, hp⟩ ⟨q.2.1, hn⟩) ∨
+        (bit ⟨q.1, hp⟩ g = false ∧ ownA (W x) ⟨q.2.1, hn⟩ ⟨q.1, hp⟩) := by
+      intro x _ hxe r1 r2
+      rcases r1 with ⟨hpg, _, o1⟩ | ⟨hpg, _, o1⟩ <;> rcases r2 with ⟨_, _, o2⟩ | ⟨_, _, o2⟩
+      · exact Or.inl ⟨hpg, hAg.2.2.2 _ _ _ _ _ o1 o2⟩
+      · have v1 := (hAg.2.1 _ _ _ o1).2.1; have v2 := (hAg.2.1 _ _ _ o2).2.2
+        rw [bit_W] at v1 v2; rw [hxe, v2] at v1; cases polA (W x) <;> simp at v1
+      · have v1 := (hAg.2.1 _ _ _ o1).2.2; have v2 := (hAg.2.1 _ _ _ o2).2.1
+        rw [bit_W] at v1 v2; rw [hxe, v2] at v1; cases polA (W x) <;> simp at v1
+      · exact Or.inr ⟨hpg, hAg.2.2.2 _ _ _ _ _ o2 o1⟩
+    constructor
+    · intro haA hbA
+      rcases ra1 with ⟨hSA, _⟩ | ⟨_, ra1'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 haA
+      rcases ra2 with ⟨hSA, _⟩ | ⟨_, ra2'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 haA
+      rcases rb1 with ⟨hSA, _⟩ | ⟨_, rb1'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 hbA
+      rcases rb2 with ⟨hSA, _⟩ | ⟨_, rb2'⟩
+      · exact (Finset.mem_sdiff.mp hSA).2 hbA
+      have ha_o := hA_claim _ haA hpa_eq ra1' ra2'
+      have hb_o : (bit ⟨q.1, hp⟩ g = true ∧ ownA (W (findWU l q.1 q.2.2.2.2.1)) ⟨q.1, hp⟩ ⟨q.2.1, hn⟩) ∨
+                  (bit ⟨q.1, hp⟩ g = false ∧ ownA (W (findWU l q.1 q.2.2.2.2.1)) ⟨q.2.1, hn⟩ ⟨q.1, hp⟩) := by
+        rcases rb1' with ⟨hpg, _, o1⟩ | ⟨hpg, _, o1⟩ <;> rcases rb2' with ⟨_, _, o2⟩ | ⟨_, _, o2⟩
+        · exact Or.inl ⟨hpg, hAg.2.2.2 _ _ _ _ _ o1 o2⟩
+        · have v1 := (hAg.2.1 _ _ _ o1).2.1; have v2 := (hAg.2.1 _ _ _ o2).2.2
+          rw [bit_W] at v1 v2; rw [hpb_eq, v2] at v1; cases polA (W (findWU l q.1 q.2.2.2.2.1)) <;> simp at v1
+        · have v1 := (hAg.2.1 _ _ _ o1).2.2; have v2 := (hAg.2.1 _ _ _ o2).2.1
+          rw [bit_W] at v1 v2; rw [hpb_eq, v2] at v1; cases polA (W (findWU l q.1 q.2.2.2.2.1)) <;> simp at v1
+        · exact Or.inr ⟨hpg, hAg.2.2.2 _ _ _ _ _ o2 o1⟩
+      rcases ha_o with ⟨hg1, oa⟩ | ⟨hg1, oa⟩ <;> rcases hb_o with ⟨hg2, ob⟩ | ⟨hg2, ob⟩
+      · exact hWne (hAg.2.2.1 _ _ _ _ oa ob)
+      · rw [hg1] at hg2; cases hg2
+      · rw [hg1] at hg2; cases hg2
+      · exact hWne (hAg.2.2.1 _ _ _ _ oa ob)
+    · intro hbNA
+      by_contra haNA
+      rcases ra1 with ⟨_, oa1⟩ | ⟨hA, _⟩
+      · rcases ra2 with ⟨_, oa2⟩ | ⟨hA, _⟩
+        · rcases rb1 with ⟨_, ob1⟩ | ⟨hA, _⟩
+          · rcases rb2 with ⟨_, ob2⟩ | ⟨hA, _⟩
+            · exact hWne (huniq0 _ _ _ _ (hrect0 _ _ _ _ _ oa1 oa2) (hrect0 _ _ _ _ _ ob1 ob2))
+            · exact hbNA hA
+          · exact hbNA hA
+        · exact haNA hA
+      · exact haNA hA
+def kwU1 (kwAt : Nat → KwD) (l : List Nat) (e0 e1 e2 : Nat) : Bool :=
+  let q0 := kwAt e0
+  bif Nat.beq q0.1 q0.2.2.2.2.2 && Nat.beq q0.2.1 q0.2.2.2.2.1 then
+    match kwPolU l q0, kwPolU l (kwAt e1), kwEdgeU l (kwAt e2) with
+    | some a, some b, some (a', b') => Nat.beq a a' && Nat.beq b b'
+    | _, _, _ => false
+  else
+    match kwEdgeU l q0, kwEdgeU l (kwAt e1), kwEdgeU l (kwAt e2) with
+    | some (a, b), some (b', c), some (c', a') => Nat.beq b b' && Nat.beq c c' && Nat.beq a a'
+    | _, _, _ => false
+theorem kwU1_sound {T k : Nat} {kwAt : Nat → KwD} {l : List Nat}
+    (nd : (l.map W).Nodup) (size : l.length = k) (lt : ∀ x ∈ l, x < 2^128)
+    {e0 e1 e2 : Nat} (h0 : kwOK T (kwAt e0) = true) (h1 : kwOK T (kwAt e1) = true) (h2 : kwOK T (kwAt e2) = true)
+    (h : kwU1 kwAt l e0 e1 e2 = true) : Impossible true (W T) k (l.map W).toFinset := by
+  intro k' hk run
+  have lb := live_size run
+  have hcard : (l.map W).toFinset.card = k := by rw [List.toFinset_card_of_nodup nd, List.length_map, size]
+  have hk_cases : k' + 1 = k ∨ k' = k := by omega
+  rcases hk_cases with htight | heq
+  ·
+    obtain ⟨pol, own, H⟩ := kwTightU run (by omega)
+    have hKWS : KWSplitU (l.map W).toFinset (W T) := by
+      refine ⟨∅, zero, Finset.empty_subset _, ⟨fun _ => true, fun _ _ _ => False, ?_, ?_, ?_, ?_⟩,
+        pol, own, ?_, H.2.2.1, H.2.2.2, ?_⟩
+      · intro p n hp _; rw [bit_zero] at hp; cases hp
+      · intro _ _ _ h; exact False.elim h
+      · intro _ _ _ _ h; exact False.elim h
+      · intro _ _ _ _ _ h; exact False.elim h
+      · intro v p n ho; obtain ⟨hv, h1, h2⟩ := H.2.1 v p n ho; exact ⟨by simp [hv], h1, h2⟩
+      · intro p n hp hn; exact Or.inl (H.1 p n hp hn)
+    obtain ⟨A, g, hAS, ⟨polA, ownA, hAg⟩, pol0, own0, hval0, huniq0, hrect0, hcov0⟩ := hKWS
+    dsimp only [kwU1] at h
+    cases hsent : (Nat.beq (kwAt e0).1 (kwAt e0).2.2.2.2.2 && Nat.beq (kwAt e0).2.1 (kwAt e0).2.2.2.2.1)
+    · rw [hsent, Bool.cond_false] at h
+      cases r0 : kwEdgeU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some p0 =>
+      cases r1 : kwEdgeU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some p1 =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have d0 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h0 r0
+        have d1 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h1 r1
+        have d2 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1.1] at d1
+        rw [←Nat.eq_of_beq_eq_true h.1.2, ←Nat.eq_of_beq_eq_true h.2] at d2
+        tauto
+    · rw [hsent, Bool.cond_true] at h
+      cases r0 : kwPolU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some a =>
+      cases r1 : kwPolU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some b =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have ha := kwPolU_in_A hAS hAg hval0 hcov0 h0 r0
+        have hb := kwPolU_in_A hAS hAg hval0 hcov0 h1 r1
+        have de := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1, ←Nat.eq_of_beq_eq_true h.2] at de
+        tauto
+  · obtain ⟨A, g, hAS, ⟨polA, ownA, hAg⟩, pol0, own0, hval0, huniq0, hrect0, hcov0⟩ := kwSplitU_live run (by omega)
+    dsimp only [kwU1] at h
+    cases hsent : (Nat.beq (kwAt e0).1 (kwAt e0).2.2.2.2.2 && Nat.beq (kwAt e0).2.1 (kwAt e0).2.2.2.2.1)
+    · rw [hsent, Bool.cond_false] at h
+      cases r0 : kwEdgeU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some p0 =>
+      cases r1 : kwEdgeU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some p1 =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have d0 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h0 r0
+        have d1 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h1 r1
+        have d2 := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1.1] at d1
+        rw [←Nat.eq_of_beq_eq_true h.1.2, ←Nat.eq_of_beq_eq_true h.2] at d2
+        tauto
+    · rw [hsent, Bool.cond_true] at h
+      cases r0 : kwPolU l (kwAt e0) with
+      | none => rw [r0] at h; cases h
+      | some a =>
+      cases r1 : kwPolU l (kwAt e1) with
+      | none => rw [r0, r1] at h; cases h
+      | some b =>
+      cases r2 : kwEdgeU l (kwAt e2) with
+      | none => rw [r0, r1, r2] at h; cases h
+      | some p2 =>
+        rw [r0, r1, r2] at h; simp only [Bool.and_eq_true] at h
+        have ha := kwPolU_in_A hAS hAg hval0 hcov0 h0 r0
+        have hb := kwPolU_in_A hAS hAg hval0 hcov0 h1 r1
+        have de := kwEdgeU_diff lt hAS hAg hval0 huniq0 hrect0 hcov0 h2 r2
+        rw [←Nat.eq_of_beq_eq_true h.1, ←Nat.eq_of_beq_eq_true h.2] at de
+        tauto
 
 def hiM : Nat → Nat
   | 0 => dup64 0x2222222222222222
@@ -2038,6 +3349,8 @@ structure FTabs where
   posRows : List (Nat × Nat)
   nKws : Nat
   kwAt : Nat → KwD
+  nKcs : Nat
+  kcAt : Nat → List Nat
   nPerms : Nat
   permAt : Nat → List Nat
 
@@ -2061,16 +3374,25 @@ def BTree.go {α : Type} : BTree α → Nat → List α
 def BTree.get {α : Type} (d : α) (t : BTree α) (i : Nat) : α :=
   (t.go (i / 8)).getD (i % 8) d
 
+def kcCheck (u : Bool) (k : Nat) (kwAt : Nat → KwD) (kd : List Nat) : List Nat → Bool
+  | [e0, e1, e2] => Nat.beq kd.length k && (bif u then kwU1 kwAt kd e0 e1 e2 else kwK3 kwAt kd e0 e1 e2)
+  | [e0, e1, e2, e3, e4, e5] => !u && Nat.beq (Nat.add kd.length 1) k && kwK4 kwAt kd e0 e1 e2 e3 e4 e5
+  | _ => false
+
 def hintOK (u : Bool) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
     (rest : List Nat) (a b z : Nat) (ka kb : Bool) (i : Nat) : Bool :=
   bif Nat.blt i 2000 then
     Nat.blt i t.nCuts && cutEval u k rest a b z ka kb (t.cutAt i)
-  else bif Nat.blt i 5000 then
+  else bif Nat.blt i 10000 then
     let j := i - 2000
     let kd := kidN rest a b z ka kb
-    !u && Nat.blt j t.nKws && Nat.beq kd.length (k+1) && kwList kd (t.kwAt j)
+    Nat.blt j t.nKws && Nat.beq kd.length (k+1) && (bif u then kwListU kd (t.kwAt j) else kwList kd (t.kwAt j))
+  else bif Nat.blt i 30000 then
+    let j := i - 10000
+    let kd := kidN rest a b z ka kb
+    Nat.blt j t.nKcs && kcCheck u k t.kwAt kd (t.kcAt j)
   else
-    let code := i - 5000
+    let code := i - 30000
     let pi := code % t.nPerms
     let nj := code / t.nPerms
     Nat.blt pi t.nPerms && Nat.blt nj nextN &&
@@ -2133,23 +3455,26 @@ theorem allPairsIdx_ok {f idx ps sp} (h : allPairsIdx f idx ps sp = true) :
     · exact ih h.2 p hp
 
 def keepsIdx : List (Bool × Bool × Nat) := [(true,true,0),(true,false,1),(false,true,2),(false,false,3)]
-def kidOK (u : Bool) (T : Nat) (k rlen : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
-    (shCuts : List CutV) (rest : List Nat) (hints : List (Nat × Nat)) (a b z oBase : Nat) (kk : Bool × Bool × Nat) : Bool :=
+def kidOK (u : Bool) (k rlen : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
+    (pCuts : List PCutV) (pRest : List (Nat × Nat × Nat)) (rest : List Nat) (hints : List (Nat × Nat))
+    (a b z oBase : Nat) (kk : Bool × Bool × Nat) : Bool :=
   Nat.blt k (Nat.add rlen (Nat.add (bl kk.1) (bl kk.2.1))) ||
   hints.any (fun ch => (Nat.beq ch.1 0 || Nat.beq ch.1 (Nat.add oBase kk.2.2)) &&
     hintOK u k nextN nextAt t rest a b z kk.1 kk.2.1 ch.2) ||
-  shCuts.any (cutEval u k rest a b z kk.1 kk.2.1) ||
-  sepAuto u T t.posRows rest a b z kk.1 kk.2.1
+  pRest.any (fun r => sepFast u r.2.1 r.2.2 a b z kk.1 kk.2.1) ||
+  pCuts.any (pCutEval u k z kk.1 kk.2.1)
 
 def opsOf (u : Bool) : List Nat := bif u then [0,1,2,3] else [0,1]
 def pairOK (u : Bool) (T : Nat) (k : Nat) (nextN : Nat) (nextAt : Nat → List Nat) (t : FTabs)
     (shCuts : List CutV) (s : List Nat) (p : Nat × Nat × List Nat) (hints : List (Nat × Nat)) : Bool :=
   let rlen := p.2.2.length
+  let pRest := sepPair u T t.posRows p.2.2
+  let pCuts := prepCuts u shCuts p.2.2 p.1 p.2.1
   (opsOf u).all fun o =>
     let z := nb o p.1 p.2.1
     mem1 z s || Nat.beq z 0 || Nat.beq z full ||
       let oBase := Nat.add (Nat.mul o 4) 1
-      keepsIdx.all (kidOK u T k rlen nextN nextAt t shCuts p.2.2 hints p.1 p.2.1 z oBase)
+      keepsIdx.all (kidOK u k rlen nextN nextAt t pCuts pRest p.2.2 hints p.1 p.2.1 z oBase)
 def asc : List Nat → Bool
   | [] => true
   | [x] => Nat.blt x (2^128)
@@ -2193,11 +3518,13 @@ abbrev FTabsP (u : Bool) (R : List Nat) (T : Nat) (t : FTabs) : Prop :=
   (∀ i < t.nCuts, CutP u R T (t.cutAt i)) ∧
   t.posRows.all (posOK T) = true ∧
   (∀ i < t.nKws, kwOK T (t.kwAt i) = true) ∧
+  (∀ i < t.nKcs, (t.kcAt i).all (fun e => Nat.blt e t.nKws) = true) ∧
   (∀ i < t.nPerms, symOK T (t.permAt i) = true)
 theorem FTabsP.c {u R T t} (h : FTabsP u R T t) : ∀ i < t.nCuts, CutP u R T (t.cutAt i) := h.1
 theorem FTabsP.s {u R T t} (h : FTabsP u R T t) : t.posRows.all (posOK T) = true := h.2.1
 theorem FTabsP.k {u R T t} (h : FTabsP u R T t) : ∀ i < t.nKws, kwOK T (t.kwAt i) = true := h.2.2.1
-theorem FTabsP.p {u R T t} (h : FTabsP u R T t) : ∀ i < t.nPerms, symOK T (t.permAt i) = true := h.2.2.2
+theorem FTabsP.kc {u R T t} (h : FTabsP u R T t) : ∀ i < t.nKcs, (t.kcAt i).all (fun e => Nat.blt e t.nKws) = true := h.2.2.2.1
+theorem FTabsP.p {u R T t} (h : FTabsP u R T t) : ∀ i < t.nPerms, symOK T (t.permAt i) = true := h.2.2.2.2
 
 def LevelNF (u : Bool) (T k n : Nat) (stAt : Nat → List Nat) : Prop :=
   ∀ j < n, Impossible u (W T) k ((stAt j).map W).toFinset
@@ -2338,58 +3665,108 @@ theorem stStepF {u R T E t k nextN nextAt s hs} (hB : baseOK T R E = true) (ht :
           cases Nat.beq o 0 <;> cases Nat.beq o 1 <;> cases Nat.beq o 2 <;>
             first | exact la | exact Nat.or_lt_two_pow l1 l2 | exact Nat.xor_lt_two_pow l1 la | exact Nat.xor_lt_two_pow l2 la
         · exact lt x hx'
+      have nd' : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).Nodup := by
+        apply List.dedup_eq_self.mp
+        apply (List.dedup_sublist _).eq_of_length
+        have c1 : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).toFinset.card = (kidW p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).length := by
+          rw [kid_fin,List.toFinset_card_of_nodup nk]
+        rw [List.card_toFinset] at c1
+        rw [c1,List.length_map]
+        have il : ∀ (z : Nat) (l : List Nat), (ins z l).length = l.length + 1 := by
+          intro z l
+          induction l with
+          | nil => rfl
+          | cons x xs ih =>
+            unfold ins
+            cases Nat.ble z x
+            · rw [Bool.cond_false,List.length_cons,ih,List.length_cons]
+            · rfl
+        unfold kidN kidW
+        cases ja <;> cases jb <;> simp [kept,il]
       cases h1 : Nat.blt i 2000
       · rw [h1,Bool.cond_false] at hi
-        cases h2 : Nat.blt i 5000
+        cases h2 : Nat.blt i 10000
         · rw [h2,Bool.cond_false] at hi
-          simp only [Bool.and_eq_true, Nat.blt_eq] at hi
-          obtain ⟨⟨hpi, hnj⟩, he⟩ := hi
-          rw [←kid_fin]
-          cases hpl : (t.permAt ((i - 5000) % t.nPerms)).isEmpty
-          · rw [hpl, Bool.cond_false] at he
-            apply perm_sound (t.permAt ((i - 5000) % t.nPerms)) (ht.p _ hpi)
-            have : (((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map (permN (t.permAt ((i - 5000) % t.nPerms)))).map W).toFinset = ((nextAt ((i - 5000) / t.nPerms)).map W).toFinset := by
-              rw [←beqL_ok he]
-              ext v
-              simp only [List.mem_toFinset,List.mem_map,mem_sortN]
-            rw [this]
-            exact hn _ hnj
-          · rw [hpl, Bool.cond_true] at he
-            rw [beqL_ok he]
-            exact hn _ hnj
+          cases h3 : Nat.blt i 30000
+          · rw [h3,Bool.cond_false] at hi
+            simp only [Bool.and_eq_true, Nat.blt_eq] at hi
+            obtain ⟨⟨hpi, hnj⟩, he⟩ := hi
+            rw [←kid_fin]
+            cases hpl : (t.permAt ((i - 30000) % t.nPerms)).isEmpty
+            · rw [hpl, Bool.cond_false] at he
+              apply perm_sound (t.permAt ((i - 30000) % t.nPerms)) (ht.p _ hpi)
+              have : (((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map (permN (t.permAt ((i - 30000) % t.nPerms)))).map W).toFinset = ((nextAt ((i - 30000) / t.nPerms)).map W).toFinset := by
+                rw [←beqL_ok he]
+                ext v
+                simp only [List.mem_toFinset,List.mem_map,mem_sortN]
+              rw [this]
+              exact hn _ hnj
+            · rw [hpl, Bool.cond_true] at he
+              rw [beqL_ok he]
+              exact hn _ hnj
+          · rw [h3,Bool.cond_true] at hi
+            simp only [Bool.and_eq_true, Nat.blt_eq] at hi
+            obtain ⟨hlt_kc, hkc⟩ := hi
+            have hall := List.all_eq_true.mp (ht.kc _ hlt_kc)
+            rw [←kid_fin]
+            cases hkl : t.kcAt (i - 10000) with
+            | nil => rw [hkl] at hkc; cases hkc
+            | cons e0 l1 =>
+              cases l1 with
+              | nil => rw [hkl] at hkc; cases hkc
+              | cons e1 l2 =>
+                cases l2 with
+                | nil => rw [hkl] at hkc; cases hkc
+                | cons e2 l3 =>
+                  cases l3 with
+                  | nil =>
+                    rw [hkl] at hkc hall
+                    simp only [kcCheck, Bool.and_eq_true] at hkc
+                    have sz := Nat.eq_of_beq_eq_true hkc.1
+                    have he0 := ht.k e0 (Nat.blt_eq.mp (hall e0 (by simp)))
+                    have he1 := ht.k e1 (Nat.blt_eq.mp (hall e1 (by simp)))
+                    have he2 := ht.k e2 (Nat.blt_eq.mp (hall e2 (by simp)))
+                    cases u
+                    · exact kwK3_sound nd' sz sub he0 he1 he2 hkc.2
+                    · exact kwU1_sound nd' sz sub he0 he1 he2 hkc.2
+                  | cons e3 l4 =>
+                    cases l4 with
+                    | nil => rw [hkl] at hkc; cases hkc
+                    | cons e4 l5 =>
+                      cases l5 with
+                      | nil => rw [hkl] at hkc; cases hkc
+                      | cons e5 l6 =>
+                        cases l6 with
+                        | nil =>
+                          rw [hkl] at hkc hall
+                          simp only [kcCheck, Bool.and_eq_true, Bool.not_eq_true'] at hkc
+                          obtain ⟨⟨hu, hlen⟩, hk4⟩ := hkc
+                          have sz := Nat.eq_of_beq_eq_true hlen
+                          have he0 := ht.k e0 (Nat.blt_eq.mp (hall e0 (by simp)))
+                          have he1 := ht.k e1 (Nat.blt_eq.mp (hall e1 (by simp)))
+                          have he2 := ht.k e2 (Nat.blt_eq.mp (hall e2 (by simp)))
+                          have he3 := ht.k e3 (Nat.blt_eq.mp (hall e3 (by simp)))
+                          have he4 := ht.k e4 (Nat.blt_eq.mp (hall e4 (by simp)))
+                          have he5 := ht.k e5 (Nat.blt_eq.mp (hall e5 (by simp)))
+                          subst hu
+                          exact kwK4_sound nd' sz sub he0 he1 he2 he3 he4 he5 hk4
+                        | cons _ _ => rw [hkl] at hkc; cases hkc
         · rw [h2,Bool.cond_true] at hi
-          simp only [Bool.and_eq_true, Bool.not_eq_true', Nat.blt_eq] at hi
-          obtain ⟨⟨⟨hu, hlt_kw⟩, hlen⟩, hkw⟩ := hi
+          simp only [Bool.and_eq_true, Nat.blt_eq] at hi
+          obtain ⟨⟨hlt_kw, hlen⟩, hkw⟩ := hi
           rw [←kid_fin]
           have sz := Nat.eq_of_beq_eq_true hlen
-          have nd' : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).Nodup := by
-            apply List.dedup_eq_self.mp
-            apply (List.dedup_sublist _).eq_of_length
-            have c1 : ((kidN p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).map W).toFinset.card = (kidW p.2.2 p.1 p.2.1 (nb o p.1 p.2.1) ja jb).length := by
-              rw [kid_fin,List.toFinset_card_of_nodup nk]
-            rw [List.card_toFinset] at c1
-            rw [c1,List.length_map]
-            have il : ∀ (z : Nat) (l : List Nat), (ins z l).length = l.length + 1 := by
-              intro z l
-              induction l with
-              | nil => rfl
-              | cons x xs ih =>
-                unfold ins
-                cases Nat.ble z x
-                · rw [Bool.cond_false,List.length_cons,ih,List.length_cons]
-                · rfl
-            unfold kidN kidW
-            cases ja <;> cases jb <;> simp [kept,il]
-          subst hu
-          exact kw_sound nd' sz sub (t.kwAt (i - 2000)) (ht.k _ hlt_kw) hkw
+          cases u
+          · exact kw_sound nd' sz sub (t.kwAt (i - 2000)) (ht.k _ hlt_kw) hkw
+          · exact kwU0_sound nd' sz sub (t.kwAt (i - 2000)) (ht.k _ hlt_kw) hkw
       · rw [h1,Bool.cond_true] at hi
         simp only [Bool.and_eq_true, Nat.blt_eq] at hi
         exact cut_sound (ht.c _ hi.1) (opk ho4) nk hi.2
-    · obtain ⟨c, hc, hce⟩ := List.any_eq_true.mp hk
+    · exact sepFast_sound b.lt ht.s hk
+    · obtain ⟨c, hc, hce⟩ := pCutEval_sound hk
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc
       have hlt : i < t.nCuts := Nat.blt_eq.mp (List.mem_filter.mp hi).2
       exact cut_sound (ht.c i hlt) (opk ho4) nk hce
-    · exact sepAuto_sound b.lt ht.s hk
   have rp : (((s.map W).erase (W a)).erase (W c)).Perm (p.2.2.map W) := by
     have e : (W a :: W c :: p.2.2.map W).Perm (s.map W) := by
       rcases ho with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
@@ -2441,25 +3818,16 @@ theorem lowSearchF {u R T E K curN} {curSt : Nat → List Nat} (hB : baseOK T R 
   rw [beqL_ok heq] at h
   simpa only [rootsW,List.map_map,Function.comp_def] using h
 
-noncomputable def swT : BTree Nat := TN (TN (TN (TN (TN (
-  TL [dup64 0xaaaaaaaaaaaaaaaa,dup64 0xcccccccccccccccc,dup64 0xf0f0f0f0f0f0f0f0,dup64 0xff88ff88ff88ff88,dup64 0x44cc44cc44cc44cc,dup64 0xff00ff00ff00ff00,dup64 0xc8c8c8c8c8c8c8c8,dup64 0xee00ee00ee00ee]) (
-  TL [dup64 0xffffffffeeeeeeee,dup64 0xa0a0a0a0a0a0a0a0,dup64 0xfffafffafffafffa,dup64 0xfffffffffafafafa,dup64 0xaa00aa00aa00aa00,dup64 0xffffffffffaaffaa,dup64 0xffffffffaaaaaaaa,dup64 0xfffffafafffffafa])) (
-  TL [dup64 0xff00ffccff00ffcc,dup64 0xffffffff00000000,mk128 0xffffffffffffffff 0,dup64 0xaaaaaaaa,dup64 0xfafafafafafafafa,dup64 0xfac8fac8fac8fac8,dup64 0xcccccccceeeeeeee,dup64 0xcccc0000eeee])) (TN (
-  TL [dup64 0xee00ee00ee00ee00,dup64 0xeeee0000eeee,dup64 0xe000e000e000e00,dup64 0xf0e0f0e0f0e0f0e,dup64 0xffee0000ffee,dup64 0xff220000ff22,dup64 0xffff0044ffff0044,dup64 0xc0c0e0e0c0c0e0e]) (
-  TL [dup64 0xffffffffa0a0a0a0,mk128 0xffffffffffffffff 0xaaaaaaaaaaaaaaaa,dup64 0xfff0fff0fff0fff0,dup64 0xf0f0a0a0f0f0a0a0,dup64 0xfafafafa00000000,dup64 0xffffffaaffffffaa,dup64 0xfafafafac8c8c8c8,dup64 0xeecceecceecceecc]))) (TN (TN (
-  TL [dup64 0xcc00cc00cc00cc,dup64 0xfff8fff8fff8fff8,dup64 0xfffff8f8fffff8f8,dup64 0xe0e00000e0e,dup64 0xe000e000e000e,dup64 0x2222222222222222,dup64 0xf8f8f8f8f8f8f8f8,dup64 0xffff0000ffff0000]) (
-  TL [dup64 0xfcfcececfcfcecec,dup64 0xfff0ffa0fff0ffa0,dup64 0xfffffffff0f0a0a0,mk128 0xffffffffffffffff 0xffffaaaaffffaaaa,dup64 0xffffff00ffffcc00,dup64 0xfefefefefefefefe,dup64 0xfffffffff0f0f0f0,dup64 0xffffffffff00ff00])) (TN (
-  TL [dup64 0x222200002222,dup64 0xff44ff44ff44ff44,dup64 0x444400004444,dup64 0xaaaa0000aaaa,dup64 0xffffaaaaffffaaaa,dup64 0xffffccccffffcccc,dup64 0xcc88cc88cc88cc88,dup64 0x3322332233223322]) (
-  TL [mk128 0xffffffffffffffff 0xffaaffaaffaaffaa,dup64 0xfcfca8a8fcfca8a8,dup64 0xffffeeeeffffeeee,dup64 0xffffffffff00aa00,dup64 0xf0f0f0a0f0f0f0a0,dup64 0xf0f0f0f0f0f0a0a0,dup64 0xffa8ffa8ffa8ffa8,dup64 0xffffa8a8ffffa8a8])))) (TN (TN (TN (TN (
-  TL [dup64 0xc0c0c0c0c0c0c0c0,dup64 0xfcfcfcfcfcfcfcfc,dup64 0xff0cff0cff0cff0c,dup64 0xc0ccc0ccc0ccc0cc,dup64 0x8888888888888888,dup64 0xeeeeeeeeeeeeeeee,dup64 0xaa00aa00aa00aa,dup64 0x4444444444444444]) (
-  TL [dup64 0xff00aa00ff00aa00,dup64 0xffffffffffffaaaa,dup64 0xfffcfffcfffcfffc,dup64 0xfffffffffcfcfcfc,dup64 0xa8a8a8a8a8a8a8a8,dup64 0xaaaaaaaa88888888,dup64 0xf0f0f0f0c0c0c0c0,dup64 0xfffffffffff0fff0])) (
-  TL [dup64 0xfa00fa00fa00fa,dup64 0xffff0000ffffaaaa,dup64 0xf0c0f0c0f0c0f0c,dup64 0xffffffffffccffcc,dup64 0xffffffffcccccccc,dup64 0xffffffffffff0000,dup64 0xfaaafaaafaaafaaa,dup64 0xfeaafeaafeaafeaa])) (TN (
-  TL [dup64 0xccee0000ccee,dup64 0xfaf8faf8faf8faf8,dup64 0xffffaa88ffffaa88,dup64 0x888800008888,dup64 0xffccffccffccffcc,dup64 0xcccc0000cccc,dup64 0xffeeffeeffeeffee,dup64 0xff22ff22ff22ff22]) (
-  TL [dup64 0xfefcfefcfefcfefc,dup64 0xffffffffeecceecc,dup64 0xfaf0faf0faf0faf0,dup64 0xffffaa00ffffaa00,mk128 0xffffffffffffffff 0xffffaa00ffffaa00,dup64 0xffffffffaa00aa00,dup64 0xffaaffaacc88cc88,dup64 0xffaaffaa00000000]))) (TN (TN (
-  TL [dup64 0xffff8888ffff8888,dup64 0x7700770077007700,dup64 0x700070007000700,dup64 0xf0f0f8f8f0f0f8f8,dup64 0xffff0088ffff0088,dup64 0x6666666666666666,dup64 0xffff00ccffff00cc,dup64 0xe0e0e0e0e0e0e0e]) (
-  TL [dup64 0xf000f000f000f000,dup64 0xecececececececec,dup64 0xfc00fc00fc00fc00,dup64 0xffffffffecececec,mk128 0xffffffffffffffff 0xff00ff00ff00ff00,dup64 0xffa0ffa0ffa0ffa0,mk128 0xffffffffffffffff 0xffa0ffa0ffa0ffa0,dup64 0xffffa0a0ffffa0a0])) (TN (
-  TL [dup64 0xffaa0000ffaa,dup64 0xffaaffaaffaaffaa,dup64 0xcccceeeecccceeee,dup64 0xcc44cc44cc44cc44,dup64 0xaa88aa88aa88aa88,dup64 0x5544554455445544,dup64 0xaaaaeeeeaaaaeeee,dup64 0xaa22aa22aa22aa22]) (
-  TL [dup64 0xffffffffa8a8a8a8,dup64 0xfe00fe00fe00fe00,dup64 0xfafafafaf8f8f8f8,dup64 0xffaaffaaff88ff88,dup64 0xffffaaaaffff8888,dup64 0xff00ff00ee00ee00,dup64 0xfcccfcccfcccfccc,dup64 0xff00ff00cc00cc00]))))
+noncomputable def swT : BTree Nat := TN (TN (TN (TN (
+  TL [dup64 0xaaaaaaaaaaaaaaaa,dup64 0xcccccccccccccccc,dup64 0xf0f0f0f0f0f0f0f0,dup64 0xff00ff00ff00ff00,dup64 0xfaf8faf8faf8faf8,dup64 0xffff0000ffff0000,dup64 0xf8f8f8f8f8f8f8f8,dup64 0xffff8888ffff8888]) (
+  TL [dup64 0xf0f0f0f0c0c0c0c0,dup64 0xfffffffffff0fff0,dup64 0xa0a0a0a0a0a0a0a0,dup64 0xaa00aa00aa00aa00])) (
+  TL [dup64 0xfeaafeaafeaafeaa,dup64 0xffffff00ffffcc00,dup64 0xffffffffffccffcc,dup64 0xfffffffff0f0f0f0,dup64 0xffffffffff00ff00,dup64 0xf000f000f000f000,dup64 0xfc00fc00fc00fc00,dup64 0xfff0fff0fff0fff0])) (TN (
+  TL [dup64 0xcccceeeecccceeee,dup64 0xaaaa0000aaaa,dup64 0xaa88aa88aa88aa88,dup64 0x8888888888888888,dup64 0x2222222222222222,dup64 0xffaaffaaffaaffaa,dup64 0xffffffff00000000,mk128 0xffffffffffffffff 0]) (
+  TL [dup64 0xecececececececec,dup64 0xffa0ffa0ffa0ffa0,dup64 0xffffa0a0ffffa0a0,dup64 0xffffffffa0a0a0a0,dup64 0xeecceecceecceecc,dup64 0xfaf0faf0faf0faf0,dup64 0xffffffffaa00aa00,dup64 0xffffffffaaaaaaaa]))) (TN (TN (
+  TL [dup64 0xeeeeeeeeeeeeeeee,dup64 0xffccffccffccffcc,dup64 0xcccc0000cccc,dup64 0xff22ff22ff22ff22,dup64 0x222200002222,dup64 0x4444444444444444,dup64 0xffffaaaaffffaaaa,dup64 0xffffccccffffcccc]) (
+  TL [dup64 0xffffffaaffffffaa,dup64 0xfcfcececfcfcecec,dup64 0xfff0ffa0fff0ffa0,dup64 0xfffffffff0f0a0a0,dup64 0xffffffffff00aa00,dup64 0xf0f0f0a0f0f0f0a0,dup64 0xf0f0f0f0f0f0a0a0,dup64 0xff00ff00cc00cc00])) (TN (
+  TL [dup64 0xaaaaaaaa,dup64 0xfafafafafafafafa,dup64 0xfac8fac8fac8fac8,dup64 0xcccccccceeeeeeee,dup64 0xffffffffcccccccc,dup64 0xffffffffffff0000,dup64 0xfaaafaaafaaafaaa,dup64 0xfcfcfcfcfcfcfcfc]) (
+  TL [mk128 0xffffffffffffffff 0xaaaaaaaaaaaaaaaa,dup64 0xf0f0a0a0f0f0a0a0,dup64 0xff00aa00ff00aa00,mk128 0xffffffffffffffff 0xff00ff00ff00ff00,dup64 0xffffffffffffaaaa,mk128 0xffffffffffffffff 0xffffaaaaffffaaaa,dup64 0xfffcfffcfffcfffc,dup64 0xfffffffffcfcfcfc])))
 noncomputable def swAt (i : Nat) : Nat := swT.get 0 i
 
 def s34_T : Nat := dup64 0xeaa8eaa8eaa8eaa8
@@ -2471,54 +3839,29 @@ def s34_zAt : Nat → SliceD
 theorem s34_Y : ∀ i < 0, SliceN true s34_R s34_T (s34_zAt i) := by omega
 noncomputable def s34_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
 noncomputable def s34_cutAt (i : Nat) : CutV := mkCutF true s34_zAt (s34_cAt i)
-noncomputable def s34_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
-def s34_permAt : Nat → List Nat
-  | 0 => []
-  | 1 => [2]
-  | 2 => [1]
-  | 3 => [2,1]
-  | 4 => [1,2]
-  | 5 => [1,2,1]
-  | _ => []
-noncomputable def s34_t : FTabs := ⟨0, s34_cutAt, [(3,8),(5,32),(14,16384),(9,512),(7,128),(11,2048),(13,8192)], 0, s34_kwAt, 6, s34_permAt⟩
+noncomputable def s34_kwT : BTree KwD := 
+  TL [(14,1,10,5,6,9),(14,1,12,3,6,9),(14,1,12,3,10,5),(9,6,8,7,1,14),(5,10,4,11,1,14),(3,12,2,13,1,14)]
+noncomputable def s34_kwAt (i : Nat) : KwD := s34_kwT.get (0,0,0,0,0,0) i
+noncomputable def s34_kcAt (_ : Nat) : List Nat := []
+def s34_permAt (_ : Nat) : List Nat := []
+noncomputable def s34_t : FTabs := ⟨0, s34_cutAt, [(3,8),(14,16384),(5,32),(9,512)], 6, s34_kwAt, 0, s34_kcAt, 0, s34_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s34_W : FTabsP true s34_R s34_T s34_t :=
   ⟨cutsGoodF s34_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s34_T (s34_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
-   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s34_T (s34_permAt j)) 6 0 = true) i (Nat.zero_le i) hi⟩
-def s34_st2 (_ : Nat) : List Nat := []
-theorem s34_I2 : LevelNF true s34_T 2 0 s34_st2 := by intro j hj; omega
-noncomputable def s34_stT3 : BTree (Nat × Nat) := 
-  TL [(0x4003002001,0),(0x6003001005,0),(0x6003007001,0),(0x3002001008,0),(0x600a009001,0),(0xb003002001,0),(0x600300c001,0)]
-noncomputable def s34_st3 (i : Nat) : List Nat := getW swAt (s34_stT3.get (0,0) i)
-noncomputable def s34_hT3 : BTree (List Nat) := 
-  TL [[],[],[],[],[],[],[]]
-noncomputable def s34_h3 (i : Nat) : List Nat := s34_hT3.get [] i
-noncomputable def s34_chk3 (j : Nat) : Bool := stOKF true s34_T s34_t 2 0 s34_st2 (s34_st3 j) (s34_h3 j)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s34_C3 : sp s34_chk3 7 0 := span_ok (by decide +kernel)
-theorem s34_I3 : LevelNF true s34_T 3 7 s34_st3 := levelStepF s34_B s34_W s34_I2 s34_C3
-noncomputable def s34_stT4 : BTree (Nat × Nat) := 
-  TL [(0x600300200100d,0),(0x600300e002001,0),(0x600300200100f,0),(0x6003002001010,0),(0x6003002009001,0),(0x600a003002001,0),(0x6003002001011,0)]
-noncomputable def s34_st4 (i : Nat) : List Nat := getW swAt (s34_stT4.get (0,0) i)
-noncomputable def s34_hT4 : BTree (List Nat) := 
-  TL [[0,0x272700809c5202,0x272900c09c4a03],[0,0x2738c1c09cb907,0x2736c2009cc108],[],[],[0,10291719],[0,10291460],[0,0x276300809d4202]]
-noncomputable def s34_h4 (i : Nat) : List Nat := s34_hT4.get [] i
-noncomputable def s34_chk4 (j : Nat) : Bool := stOKF true s34_T s34_t 3 7 s34_st3 (s34_st4 j) (s34_h4 j)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s34_C4 : sp s34_chk4 7 0 := span_ok (by decide +kernel)
-theorem s34_I4 : LevelNF true s34_T 4 7 s34_st4 := levelStepF s34_B s34_W s34_I3 s34_C4
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s34_T (s34_kwAt j)) 6 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s34_kcAt j).all (fun e => Nat.blt e 6)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s34_T (s34_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
+def s34_st4 (_ : Nat) : List Nat := []
+theorem s34_I4 : LevelNF true s34_T 4 0 s34_st4 := by intro j hj; omega
 noncomputable def s34_stT5 : BTree (Nat × Nat) := 
-  TL [(0x6003002001,0)]
+  TL [(0x4003002001,0)]
 noncomputable def s34_st5 (i : Nat) : List Nat := getW swAt (s34_stT5.get (0,0) i)
 noncomputable def s34_hT5 : BTree (List Nat) := 
-  TL [[0,0x271e50009c4840,0x2736d0009cca40,0x272250409c5841,0x273ad0409cb241,0x272450809c6042,0x273cd0809caa42,0x274e50c09d0843,0x2762d0c09d7243,0x275051009d1044,0x2764d1009d6a44,0x275651409d2845,0x2760d1409d7a45]]
+  TL [[0,0xfa400403e8800,0xfa800c03e9802,0xfac01403ea804]]
 noncomputable def s34_h5 (i : Nat) : List Nat := s34_hT5.get [] i
-noncomputable def s34_chk5 (j : Nat) : Bool := stOKF true s34_T s34_t 4 7 s34_st4 (s34_st5 j) (s34_h5 j)
+noncomputable def s34_chk5 (j : Nat) : Bool := stOKF true s34_T s34_t 4 0 s34_st4 (s34_st5 j) (s34_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 private theorem s34_C5 : sp s34_chk5 1 0 := span_ok (by decide +kernel)
@@ -2535,14 +3878,16 @@ theorem s25_Y : ∀ i < 0, SliceN true s25_R s25_T (s25_zAt i) := by omega
 noncomputable def s25_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
 noncomputable def s25_cutAt (i : Nat) : CutV := mkCutF true s25_zAt (s25_cAt i)
 noncomputable def s25_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s25_kcAt (_ : Nat) : List Nat := []
 def s25_permAt (_ : Nat) : List Nat := []
-noncomputable def s25_t : FTabs := ⟨0, s25_cutAt, [(3,8),(5,32),(6,64)], 0, s25_kwAt, 0, s25_permAt⟩
+noncomputable def s25_t : FTabs := ⟨0, s25_cutAt, [(3,8),(5,32),(6,64)], 0, s25_kwAt, 0, s25_kcAt, 0, s25_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s25_W : FTabsP true s25_R s25_T s25_t :=
   ⟨cutsGoodF s25_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s25_T (s25_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s25_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s25_T (s25_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s25_st2 (_ : Nat) : List Nat := []
 theorem s25_I2 : LevelNF true s25_T 2 0 s25_st2 := by intro j hj; omega
@@ -2575,19 +3920,21 @@ noncomputable def s24_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s24_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s24_cT.get (0,[]) i
 noncomputable def s24_cutAt (i : Nat) : CutV := mkCutF true s24_zAt (s24_cAt i)
 noncomputable def s24_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s24_kcAt (_ : Nat) : List Nat := []
 def s24_permAt (_ : Nat) : List Nat := []
-noncomputable def s24_t : FTabs := ⟨1, s24_cutAt, [(3,8),(5,32),(6,64),(9,512),(14,16384)], 0, s24_kwAt, 0, s24_permAt⟩
+noncomputable def s24_t : FTabs := ⟨1, s24_cutAt, [(3,8),(5,32),(6,64),(9,512),(14,16384)], 0, s24_kwAt, 0, s24_kcAt, 0, s24_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s24_W : FTabsP true s24_R s24_T s24_t :=
   ⟨cutsGoodF s24_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s24_T (s24_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s24_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s24_T (s24_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s24_st3 (_ : Nat) : List Nat := []
 theorem s24_I3 : LevelNF true s24_T 3 0 s24_st3 := by intro j hj; omega
 noncomputable def s24_stT4 : BTree (Nat × Nat) := 
-  TL [(0x6003002001,0)]
+  TL [(0x4003002001,0)]
 noncomputable def s24_st4 (i : Nat) : List Nat := getW swAt (s24_stT4.get (0,0) i)
 noncomputable def s24_hT4 : BTree (List Nat) := 
   TL [[1]]
@@ -2619,96 +3966,74 @@ theorem s33_Y : ∀ i < 4, SliceN true s33_R s33_T (s33_zAt i) := by
   · exact s33_S1
   · exact s33_S2
   · exact s33_S3
-noncomputable def s33_cT : BTree (Nat × List (Nat × Nat × Nat)) := TN (TN (
-  TL [(0,[]),(0,[(2,0,1)]),(0,[(3,0,1)]),(0,[(0,0,1)]),(1,[]),(0,[(0,0,1),(1,4,3)]),(2,[]),(0,[(0,0,1),(1,4,2)])]) (
-  TL [(0,[(2,0,3)]),(0,[(1,1,2)]),(0,[(2,1,3)]),(0,[(2,1,2),(1,4,3)])])) (
-  TL [(0,[(0,0,1),(3,4,2)]),(3,[]),(0,[(1,0,1)]),(0,[(1,0,1),(2,4,2)]),(0,[(1,0,1),(0,4,2)]),(0,[(1,0,1),(2,4,3)]),(0,[(1,0,2)]),(0,[(1,0,2),(2,4,3)])])
+noncomputable def s33_cT : BTree (Nat × List (Nat × Nat × Nat)) := TN (
+  TL [(0,[]),(1,[]),(0,[(0,0,1),(1,4,3)]),(2,[]),(0,[(0,0,1)]),(0,[(3,0,1)]),(0,[(1,0,1)]),(0,[(2,0,1)])]) (
+  TL [(3,[]),(0,[(1,0,2)]),(0,[(1,0,1),(2,4,3)]),(0,[(2,0,3)]),(0,[(0,0,1),(1,4,2)]),(0,[(1,1,2)]),(0,[(2,1,3)])])
 noncomputable def s33_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s33_cT.get (0,[]) i
 noncomputable def s33_cutAt (i : Nat) : CutV := mkCutF true s33_zAt (s33_cAt i)
-noncomputable def s33_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s33_kwT : BTree KwD := TN (TN (
+  TL [(26,1,18,9,10,17),(5,10,4,11,1,14),(5,18,4,19,1,22),(5,2,1,6,0,3),(3,0,2,5,1,6),(6,1,0,3,2,5),(3,12,2,13,1,14),(9,18,1,26,0,19)]) (
+  TL [(26,1,2,9,10,17),(22,1,20,3,18,5),(9,18,8,19,1,26),(26,1,18,9,2,17),(17,2,1,26,16,3)])) (
+  TL [(3,4,2,13,1,14),(26,1,16,3,18,9),(3,20,2,21,1,22),(17,10,1,26,0,11),(3,4,2,21,1,22),(26,1,8,3,10,17),(6,1,4,3,2,5),(9,2,8,19,1,26)])
+noncomputable def s33_kwAt (i : Nat) : KwD := s33_kwT.get (0,0,0,0,0,0) i
+noncomputable def s33_kcT : BTree (List Nat) := 
+  TL [[3,4,5],[7,8,9],[11,12,13],[11,15,16],[18,19,20]]
+noncomputable def s33_kcAt (i : Nat) : List Nat := s33_kcT.get [] i
 def s33_permAt : Nat → List Nat
   | 0 => []
   | 1 => [3]
   | _ => []
-noncomputable def s33_t : FTabs := ⟨20, s33_cutAt, [(3,8),(5,32),(6,64),(9,512),(17,131072),(26,67108864),(14,16384),(22,4194304),(11,2048),(19,524288),(25,33554432),(13,8192),(21,2097152)], 0, s33_kwAt, 2, s33_permAt⟩
+noncomputable def s33_t : FTabs := ⟨15, s33_cutAt, [(5,32),(3,8),(6,64),(9,512),(17,131072),(26,67108864),(14,16384),(22,4194304),(19,524288),(11,2048),(25,33554432),(13,8192),(21,2097152)], 21, s33_kwAt, 5, s33_kcAt, 2, s33_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s33_W : FTabsP true s33_R s33_T s33_t :=
   ⟨cutsGoodF s33_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s33_T (s33_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s33_T (s33_kwAt j)) 21 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s33_kcAt j).all (fun e => Nat.blt e 21)) 5 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s33_T (s33_permAt j)) 2 0 = true) i (Nat.zero_le i) hi⟩
-def s33_st2 (_ : Nat) : List Nat := []
-theorem s33_I2 : LevelNF true s33_T 2 0 s33_st2 := by intro j hj; omega
-noncomputable def s33_stT3 : BTree (Nat × Nat) := 
-  TL [(0x13012002001,0),(0x2001015014,0)]
-noncomputable def s33_st3 (i : Nat) : List Nat := getW swAt (s33_stT3.get (0,0) i)
-noncomputable def s33_hT3 : BTree (List Nat) := 
-  TL [[],[]]
-noncomputable def s33_h3 (i : Nat) : List Nat := s33_hT3.get [] i
-noncomputable def s33_chk3 (j : Nat) : Bool := stOKF true s33_T s33_t 2 0 s33_st2 (s33_st3 j) (s33_h3 j)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s33_C3 : sp s33_chk3 2 0 := span_ok (by decide +kernel)
-theorem s33_I3 : LevelNF true s33_T 3 2 s33_st3 := levelStepF s33_B s33_W s33_I2 s33_C3
-noncomputable def s33_stT4 : BTree (Nat × Nat) := TN (TN (
-  TL [(0x18006017002016,0),(0x18006017001010,0),(0x19006003001010,0),(0x19006017002001,0),(0x1801700200101a,0),(0x1800601700e001,0),(0x1800601700e002,0),(0x13006017002001,0)]) (
-  TL [(0x1f00600300e001,0),(0x18021002001020,0),(0x6002001020022,0),(0x18002001020023,0),(0x6002001020014,0),(0x3021002001022,0),(0x18006002001024,0),(0x6003002001025,0)])) (TN (
-  TL [(0x1801700200101b,0),(0x19004003002001,0),(0x1900300200101a,0),(0x1900600300e001,0),(0x1800601c002001,0),(0x1d006003002001,0),(0x1800600300101e,0),(0x1800600300201e,0)]) (
-  TL [(0x3002001008022,0),(0x6003002001026,0),(0x27006003002001,0),(0x1f006003001010,0),(0x18006002001028,0),(0x6003002001029,0),(0x1800602a002001,0),(0x2b006003002001,0)]))
+def s33_st3 (_ : Nat) : List Nat := []
+theorem s33_I3 : LevelNF true s33_T 3 0 s33_st3 := by intro j hj; omega
+noncomputable def s33_stT4 : BTree (Nat × Nat) := 
+  TL [(0x6004005002001,0)]
 noncomputable def s33_st4 (i : Nat) : List Nat := getW swAt (s33_stT4.get (0,0) i)
-noncomputable def s33_hT4 : BTree (List Nat) := TN (TN (
-  TL [[],[],[],[],[],[],[],[0,10242567]]) (
-  TL [[],[],[],[],[0,10246918],[],[],[]])) (TN (
-  TL [[],[],[],[],[],[],[],[]]) (
-  TL [[],[],[],[],[],[],[],[]]))
+noncomputable def s33_hT4 : BTree (List Nat) := 
+  TL [[]]
 noncomputable def s33_h4 (i : Nat) : List Nat := s33_hT4.get [] i
-noncomputable def s33_chk4 (j : Nat) : Bool := stOKF true s33_T s33_t 3 2 s33_st3 (s33_st4 j) (s33_h4 j)
+noncomputable def s33_chk4 (j : Nat) : Bool := stOKF true s33_T s33_t 3 0 s33_st3 (s33_st4 j) (s33_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s33_C4 : sp s33_chk4 32 0 := span_ok (by decide +kernel)
-theorem s33_I4 : LevelNF true s33_T 4 32 s33_st4 := levelStepF s33_B s33_W s33_I3 s33_C4
-noncomputable def s33_stT5 : BTree (Nat × Nat) := TN (TN (TN (
-  TL [(0x600300200d016,24),(0x600300100d010,24),(0x601700200100d,24),(0x18006017002001,0),(0x600300200100d,25),(0x4006003002001,24),(0x19006003002001,0),(0x600300200102c,24)]) (
-  TL [(0x6003002037001,24),(0x6003002001038,24),(0x6003002001039,58),(0x6003002001039,0),(0x600303b002001,24),(0x600300203c001,24),(0x300200102e034,6),(0x600300200103d,24)])) (
-  TL [(0x18006002001020,0),(0x300e021002001,24),(0x2f006003002001,24),(0x300e002001022,6),(0x6003002001022,24),(0x6003002001022,0),(0x30006003002001,24),(0x6003002001031,24)])) (TN (TN (
-  TL [(0x300200100d01a,24),(0x600300e00100d,24),(0x600300e00200d,24),(0x600300e001016,24),(0x600300e002010,24),(0x2d00600300e001,24),(0x600300e00102e,24),(0x600e002001020,24)]) (
-  TL [(0x600300200103e,24),(0x600300200102e,54),(0x600300203f001,24),(0x6003002001040,24),(0x4100300200102e,24),(0x1f006003002001,0)])) (
-  TL [(0x6003001010016,24),(0x6003002010016,24),(0x32006003002001,24),(0x6003002001033,24),(0x2d006003001010,24),(0x600300101002e,24),(0x6003002001034,53),(0x35006003002001,54)]))
+private theorem s33_C4 : sp s33_chk4 1 0 := span_ok (by decide +kernel)
+theorem s33_I4 : LevelNF true s33_T 4 1 s33_st4 := levelStepF s33_B s33_W s33_I3 s33_C4
+noncomputable def s33_stT5 : BTree (Nat × Nat) := TN (
+  TL [(0x6004007002001,0),(0x8004003002001,0),(0xa004003009001,6),(0x400300900100b,6),(0xc004003002001,6),(0x400300200100d,6),(0xa00400300100e,6),(0x400300100e00b,6)]) (
+  TL [(0xf004003002001,16),(0x4003011002001,6),(0x300200100b012,4),(0x4003002001013,6)])
 noncomputable def s33_st5 (i : Nat) : List Nat := getW swAt (s33_stT5.get (0,0) i)
-noncomputable def s33_hT5 : BTree (List Nat) := TN (TN (TN (
-  TL [[1,10242566],[1,0x271c81c09c5a06,10250760],[1,0x271700409c4c00,0x272300c09c8203,0x272501009c7a04],[0,0x272a70009c9980,0x2716e0009c4ac0,0x2732e1c09cc187,0x2734e2009cb988],[28678,0x271e80809c6c01,0x273b00c09cda03],[],[6,0x271ae0009cf980],[0x6005001,0x274880c09d0a02]]) (
-  TL [[8],[],[7],[16],[0xe005001,0x2788c2809e0b09],[],[40974],[0x7008001005,0x278e81009e2a02]])) (
-  TL [[0,0x2764a0809d7882,0x2762a0c09d8083],[0xa00d00c,0x2766c3409d5b0c],[0x700c001,0x276ec3809dac0a],[57351,0x276643409d6b0c,10341133],[],[14],[7,10345230],[]])) (TN (TN (
-  TL [[0xa009008,0x273a82009c8a07],[0,0x272680809d2c01,0x273e81009d0203],[0,0x272a80809d3c01],[1],[1],[5],[7,10310147],[1,0x275cc3009d590c,0x275ac3409d610d]]) (
-  TL [[],[4106],[14],[5],[5],[20,0x277ee0009d4980]])) (
-  TL [[0,10299904],[0,10304000],[],[5,10351107],[],[7,10355203],[40961],[24586]]))
+noncomputable def s33_hT5 : BTree (List Nat) := TN (
+  TL [[0,0xfa201c03e8800,4098056],[3,4098048],[2],[4,4098563],[4,4098830],[],[],[4,4098563]]) (
+  TL [[12297],[0xb002001,0xfaec2803e9309],[36875],[0x400d001002,0xfa68103a98a02]])
 noncomputable def s33_h5 (i : Nat) : List Nat := s33_hT5.get [] i
-noncomputable def s33_chk5 (j : Nat) : Bool := stOKF true s33_T s33_t 4 32 s33_st4 (s33_st5 j) (s33_h5 j)
+noncomputable def s33_chk5 (j : Nat) : Bool := stOKF true s33_T s33_t 4 1 s33_st4 (s33_st5 j) (s33_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s33_C5_0 : sp s33_chk5 32 0 := span_ok (by decide +kernel)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s33_C5_1 : sp s33_chk5 14 32 := span_ok (by decide +kernel)
-private theorem s33_C5 : sp s33_chk5 46 0 := (range_split s33_C5_0 s33_C5_1)
-theorem s33_I5 : LevelNF true s33_T 5 46 s33_st5 := levelStepF s33_B s33_W s33_I4 s33_C5
+private theorem s33_C5 : sp s33_chk5 12 0 := span_ok (by decide +kernel)
+theorem s33_I5 : LevelNF true s33_T 5 12 s33_st5 := levelStepF s33_B s33_W s33_I4 s33_C5
 noncomputable def s33_stT6 : BTree (Nat × Nat) := 
-  TL [(0x600300200100d,24),(0x600300e002001,24),(0x6003002001016,24),(0x6003002001010,24),(0x3a006003002001,24),(0x6003002001034,24),(0x2d006003002001,24),(0x600300200102e,24)]
+  TL [(0x4003002001014,6),(0x4003009002001,6),(0x4003002001015,6),(0x400300200100e,6),(0x16004003002001,6),(0x4003002001012,6),(0xa004003002001,6),(0x400300200100b,6)]
 noncomputable def s33_st6 (i : Nat) : List Nat := getW swAt (s33_stT6.get (0,0) i)
 noncomputable def s33_hT6 : BTree (List Nat) := 
-  TL [[0x1005001003002004,7,0x2716e0409c4b80,0x271e80809c6982,0x272670c09c9183,0x2730b0c09cb203,0x272261009ccb83,0x272a81009ca1c4,0x2734e1009cbac4,0x273a71409cd985,0x2716e1409c4ac5],[0x700500200300b,0x273a30009cd880,0x2742f0009cfa80,0x273ef1409d0bc1,0x274cb1c09d19c7,0x274ab2009d21c8,0x2752c2409d3a89,0x275a72809d588a,0x2764b2809d828a,0x275822c09da30a,0x275ea2c09d71cb,0x2766c2c09d8acb],[0x100500100b004002,7,0x273e60409c4b80,0x2770b0c09da9c3,0x276eb1009db1c4,0x273e61409c48c5,0x2776f1409dcb85],[0x100500100400b003,7,0x2716e0409d0980,0x2780b0c09de9c3,0x277eb1009df1c4,0x274271409c5885,0x2776b1409dca85,0x2788b2809e09ca,0x2786b2c09e11cb],[0x100a00f005,0x279061809e3282,0x275a61c09e4887,0x2796e1c09e0287,0x279aa3809e33cc,10386190],[0x500100a011007,0x27a270409cb8c1,0x27a8f0409dbac1,0x278a62009e2984,10398347],[0x700100a012005,0x2782e0009d1980,0x27ae20c09e4182,0x2770a0c09d6983,0x27b8a1809ecb83,10413004],[0x500100a013007,0x27ba70009cb8c0,0x27c0f0009dfac0,0x27c880c09f0983,0x274a61409ed984,0x27aaa2009e1b85,10410379]]
+  TL [[0x4002001005,0xfa200403e8800,0xea6280803e8802,0xfa470c03e8803,0xfa20103a9a203,0xea6681003e99c4,4098053],[0x4002008006007,0xfa2f0403e8800,0xea6a71c03e8bc5,0xea6c7203a9c2c7,0xfa2a243a9bac8,0xfa20281388b09,0x4e24c2803ebaca,0xfb6b2c03e880b,20486923],[0x4002001008,0xfa200403e8800,0xea78b0c3a9c9c3,0xea76b103a9d1c4,4098053],[0x4002001006,0xfa200403e8800,0xfa601003e9003,0xea7a72803e8805,0xea7c72c3aa02ca,61471435],[0x100900a002,0xea8461803efa82,0xfa201c03e9007,0xfbea3803efbcc,20488974],[0x200100900c004,0xea8670403e8801,0xfbe0103a9dac1,0xea8aa2c03ef988],[0x400100900e002,0xea7ae003a9a980,0xea8e20c3aa1182,0xea78a0c03e8803,0xfa4f3003e9286],[0x900200100f004,0xfc400003e8800,0x4e2a80c03e9003,0xea6e61403e9004,0xea8aa203a9fb85,4100491]]
 noncomputable def s33_h6 (i : Nat) : List Nat := s33_hT6.get [] i
-noncomputable def s33_chk6 (j : Nat) : Bool := stOKF true s33_T s33_t 5 46 s33_st5 (s33_st6 j) (s33_h6 j)
+noncomputable def s33_chk6 (j : Nat) : Bool := stOKF true s33_T s33_t 5 12 s33_st5 (s33_st6 j) (s33_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 private theorem s33_C6 : sp s33_chk6 8 0 := span_ok (by decide +kernel)
 theorem s33_I6 : LevelNF true s33_T 6 8 s33_st6 := levelStepF s33_B s33_W s33_I5 s33_C6
 noncomputable def s33_stT7 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s33_st7 (i : Nat) : List Nat := getW swAt (s33_stT7.get (0,0) i)
 noncomputable def s33_hT7 : BTree (List Nat) := 
-  TL [[0xa007005001,0x271650009c4840,0x271ed0009c6a40,0x272890809c8942,0x272690c09c9143,0x273091409ca945,0x272e91809cb146]]
+  TL [[0x9004002001,0xea665003a98840,0xea6ed003a9aa40,0xea789083a9c942,0xea7690c3a9d143,0xea809143a9e945,0xea7e9183a9f146]]
 noncomputable def s33_h7 (i : Nat) : List Nat := s33_hT7.get [] i
 noncomputable def s33_chk7 (j : Nat) : Bool := stOKF true s33_T s33_t 6 8 s33_st6 (s33_st7 j) (s33_h7 j)
 set_option maxRecDepth 20000 in
@@ -2733,19 +4058,21 @@ noncomputable def s32_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s32_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s32_cT.get (0,[]) i
 noncomputable def s32_cutAt (i : Nat) : CutV := mkCutF true s32_zAt (s32_cAt i)
 noncomputable def s32_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s32_kcAt (_ : Nat) : List Nat := []
 def s32_permAt (_ : Nat) : List Nat := []
-noncomputable def s32_t : FTabs := ⟨1, s32_cutAt, [(3,8),(5,32),(10,1024),(18,262144),(33,0x200000000),(28,0x10000000),(6,64),(13,8192),(21,2097152),(38,0x4000000000),(41,0x20000000000),(42,0x40000000000),(49,0x2000000000000),(50,0x4000000000000)], 0, s32_kwAt, 0, s32_permAt⟩
+noncomputable def s32_t : FTabs := ⟨1, s32_cutAt, [(3,8),(5,32),(10,1024),(18,262144),(33,0x200000000),(28,0x10000000),(6,64),(13,8192),(21,2097152),(38,0x4000000000),(41,0x20000000000),(42,0x40000000000),(49,0x2000000000000),(50,0x4000000000000)], 0, s32_kwAt, 0, s32_kcAt, 0, s32_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s32_W : FTabsP true s32_R s32_T s32_t :=
   ⟨cutsGoodF s32_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s32_T (s32_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s32_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s32_T (s32_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s32_st7 (_ : Nat) : List Nat := []
 theorem s32_I7 : LevelNF true s32_T 7 0 s32_st7 := by intro j hj; omega
 noncomputable def s32_stT8 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,66)]
+  TL [(0x6004003002001,23)]
 noncomputable def s32_st8 (i : Nat) : List Nat := getW swAt (s32_stT8.get (0,0) i)
 noncomputable def s32_hT8 : BTree (List Nat) := 
   TL [[1]]
@@ -2773,19 +4100,21 @@ noncomputable def s0_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s0_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s0_cT.get (0,[]) i
 noncomputable def s0_cutAt (i : Nat) : CutV := mkCutF true s0_zAt (s0_cAt i)
 noncomputable def s0_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s0_kcAt (_ : Nat) : List Nat := []
 def s0_permAt (_ : Nat) : List Nat := []
-noncomputable def s0_t : FTabs := ⟨1, s0_cutAt, [(3,8),(5,32),(9,512),(18,262144),(33,0x200000000),(66,mk128 4 0),(10,1024),(20,1048576),(44,0x100000000000),(14,16384),(25,33554432),(28,0x10000000),(42,0x40000000000),(69,mk128 32 0),(49,0x2000000000000),(50,0x4000000000000),(70,mk128 64 0),(73,mk128 512 0),(84,mk128 1048576 0),(97,mk128 0x200000000 0),(98,mk128 0x400000000 0)], 0, s0_kwAt, 0, s0_permAt⟩
+noncomputable def s0_t : FTabs := ⟨1, s0_cutAt, [(3,8),(5,32),(9,512),(18,262144),(33,0x200000000),(66,mk128 4 0),(10,1024),(20,1048576),(44,0x100000000000),(14,16384),(25,33554432),(28,0x10000000),(42,0x40000000000),(69,mk128 32 0),(49,0x2000000000000),(50,0x4000000000000),(70,mk128 64 0),(73,mk128 512 0),(84,mk128 1048576 0),(97,mk128 0x200000000 0),(98,mk128 0x400000000 0)], 0, s0_kwAt, 0, s0_kcAt, 0, s0_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s0_W : FTabsP true s0_R s0_T s0_t :=
   ⟨cutsGoodF s0_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s0_T (s0_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s0_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s0_T (s0_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s0_st8 (_ : Nat) : List Nat := []
 theorem s0_I8 : LevelNF true s0_T 8 0 s0_st8 := by intro j hj; omega
 noncomputable def s0_stT9 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,274498)]
+  TL [(0x6004003002001,98327)]
 noncomputable def s0_st9 (i : Nat) : List Nat := getW swAt (s0_stT9.get (0,0) i)
 noncomputable def s0_hT9 : BTree (List Nat) := 
   TL [[1]]
@@ -2813,19 +4142,21 @@ noncomputable def s41_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s41_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s41_cT.get (0,[]) i
 noncomputable def s41_cutAt (i : Nat) : CutV := mkCutF true s41_zAt (s41_cAt i)
 noncomputable def s41_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s41_kcAt (_ : Nat) : List Nat := []
 def s41_permAt (_ : Nat) : List Nat := []
-noncomputable def s41_t : FTabs := ⟨1, s41_cutAt, [(3,8),(6,64),(9,512),(17,131072),(26,67108864),(13,8192),(14,16384),(22,4194304),(21,2097152)], 0, s41_kwAt, 0, s41_permAt⟩
+noncomputable def s41_t : FTabs := ⟨1, s41_cutAt, [(3,8),(6,64),(9,512),(17,131072),(26,67108864),(13,8192),(14,16384),(22,4194304),(21,2097152)], 0, s41_kwAt, 0, s41_kcAt, 0, s41_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s41_W : FTabsP true s41_R s41_T s41_t :=
   ⟨cutsGoodF s41_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s41_T (s41_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s41_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s41_T (s41_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s41_st5 (_ : Nat) : List Nat := []
 theorem s41_I5 : LevelNF true s41_T 5 0 s41_st5 := by intro j hj; omega
 noncomputable def s41_stT6 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s41_st6 (i : Nat) : List Nat := getW swAt (s41_stT6.get (0,0) i)
 noncomputable def s41_hT6 : BTree (List Nat) := 
   TL [[1]]
@@ -2853,19 +4184,21 @@ theorem s2_Y : ∀ i < 0, SliceN true s2_R s2_T (s2_zAt i) := by omega
 noncomputable def s2_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
 noncomputable def s2_cutAt (i : Nat) : CutV := mkCutF true s2_zAt (s2_cAt i)
 noncomputable def s2_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s2_kcAt (_ : Nat) : List Nat := []
 def s2_permAt (_ : Nat) : List Nat := []
-noncomputable def s2_t : FTabs := ⟨0, s2_cutAt, [(6,64),(1,2),(12,4096),(18,262144),(3,8),(5,32),(9,512),(17,131072)], 0, s2_kwAt, 0, s2_permAt⟩
+noncomputable def s2_t : FTabs := ⟨0, s2_cutAt, [(6,64),(1,2),(12,4096),(18,262144),(3,8),(5,32),(9,512),(17,131072)], 0, s2_kwAt, 0, s2_kcAt, 0, s2_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s2_W : FTabsP true s2_R s2_T s2_t :=
   ⟨cutsGoodF s2_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s2_T (s2_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s2_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s2_T (s2_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s2_st3 (_ : Nat) : List Nat := []
 theorem s2_I3 : LevelNF true s2_T 3 0 s2_st3 := by intro j hj; omega
 noncomputable def s2_stT4 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s2_st4 (i : Nat) : List Nat := getW swAt (s2_stT4.get (0,0) i)
 noncomputable def s2_hT4 : BTree (List Nat) := 
   TL [[]]
@@ -2887,19 +4220,21 @@ theorem s3_Y : ∀ i < 0, SliceN true s3_R s3_T (s3_zAt i) := by omega
 noncomputable def s3_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
 noncomputable def s3_cutAt (i : Nat) : CutV := mkCutF true s3_zAt (s3_cAt i)
 noncomputable def s3_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s3_kcAt (_ : Nat) : List Nat := []
 def s3_permAt (_ : Nat) : List Nat := []
-noncomputable def s3_t : FTabs := ⟨0, s3_cutAt, [(3,8),(6,64),(9,512)], 0, s3_kwAt, 0, s3_permAt⟩
+noncomputable def s3_t : FTabs := ⟨0, s3_cutAt, [(3,8),(6,64),(9,512)], 0, s3_kwAt, 0, s3_kcAt, 0, s3_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s3_W : FTabsP true s3_R s3_T s3_t :=
   ⟨cutsGoodF s3_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s3_T (s3_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s3_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s3_T (s3_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s3_st2 (_ : Nat) : List Nat := []
 theorem s3_I2 : LevelNF true s3_T 2 0 s3_st2 := by intro j hj; omega
 noncomputable def s3_stT3 : BTree (Nat × Nat) := 
-  TL [(0x6003002001,0)]
+  TL [(0x4003002001,0)]
 noncomputable def s3_st3 (i : Nat) : List Nat := getW swAt (s3_stT3.get (0,0) i)
 noncomputable def s3_hT3 : BTree (List Nat) := 
   TL [[]]
@@ -2927,19 +4262,21 @@ noncomputable def s17_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s17_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s17_cT.get (0,[]) i
 noncomputable def s17_cutAt (i : Nat) : CutV := mkCutF true s17_zAt (s17_cAt i)
 noncomputable def s17_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s17_kcAt (_ : Nat) : List Nat := []
 def s17_permAt (_ : Nat) : List Nat := []
-noncomputable def s17_t : FTabs := ⟨1, s17_cutAt, [(5,32),(6,64),(9,512),(17,131072),(10,1024)], 0, s17_kwAt, 0, s17_permAt⟩
+noncomputable def s17_t : FTabs := ⟨1, s17_cutAt, [(5,32),(6,64),(9,512),(17,131072),(10,1024)], 0, s17_kwAt, 0, s17_kcAt, 0, s17_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s17_W : FTabsP true s17_R s17_T s17_t :=
   ⟨cutsGoodF s17_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s17_T (s17_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s17_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s17_T (s17_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s17_st3 (_ : Nat) : List Nat := []
 theorem s17_I3 : LevelNF true s17_T 3 0 s17_st3 := by intro j hj; omega
 noncomputable def s17_stT4 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s17_st4 (i : Nat) : List Nat := getW swAt (s17_stT4.get (0,0) i)
 noncomputable def s17_hT4 : BTree (List Nat) := 
   TL [[1]]
@@ -2967,19 +4304,21 @@ noncomputable def s15_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s15_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s15_cT.get (0,[]) i
 noncomputable def s15_cutAt (i : Nat) : CutV := mkCutF true s15_zAt (s15_cAt i)
 noncomputable def s15_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s15_kcAt (_ : Nat) : List Nat := []
 def s15_permAt (_ : Nat) : List Nat := []
-noncomputable def s15_t : FTabs := ⟨1, s15_cutAt, [(3,8),(6,64),(9,512),(17,131072)], 0, s15_kwAt, 0, s15_permAt⟩
+noncomputable def s15_t : FTabs := ⟨1, s15_cutAt, [(3,8),(6,64),(9,512),(17,131072)], 0, s15_kwAt, 0, s15_kcAt, 0, s15_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s15_W : FTabsP true s15_R s15_T s15_t :=
   ⟨cutsGoodF s15_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s15_T (s15_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s15_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s15_T (s15_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s15_st3 (_ : Nat) : List Nat := []
 theorem s15_I3 : LevelNF true s15_T 3 0 s15_st3 := by intro j hj; omega
 noncomputable def s15_stT4 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s15_st4 (i : Nat) : List Nat := getW swAt (s15_stT4.get (0,0) i)
 noncomputable def s15_hT4 : BTree (List Nat) := 
   TL [[1]]
@@ -3001,19 +4340,21 @@ theorem s19_Y : ∀ i < 0, SliceN true s19_R s19_T (s19_zAt i) := by omega
 noncomputable def s19_cAt (_ : Nat) : Nat × List (Nat × Nat × Nat) := (0,[])
 noncomputable def s19_cutAt (i : Nat) : CutV := mkCutF true s19_zAt (s19_cAt i)
 noncomputable def s19_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s19_kcAt (_ : Nat) : List Nat := []
 def s19_permAt (_ : Nat) : List Nat := []
-noncomputable def s19_t : FTabs := ⟨0, s19_cutAt, [(5,32),(6,64),(9,512),(21,2097152),(22,4194304),(25,33554432)], 0, s19_kwAt, 0, s19_permAt⟩
+noncomputable def s19_t : FTabs := ⟨0, s19_cutAt, [(5,32),(6,64),(9,512),(21,2097152),(22,4194304),(25,33554432)], 0, s19_kwAt, 0, s19_kcAt, 0, s19_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s19_W : FTabsP true s19_R s19_T s19_t :=
   ⟨cutsGoodF s19_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s19_T (s19_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s19_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s19_T (s19_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s19_st3 (_ : Nat) : List Nat := []
 theorem s19_I3 : LevelNF true s19_T 3 0 s19_st3 := by intro j hj; omega
 noncomputable def s19_stT4 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s19_st4 (i : Nat) : List Nat := getW swAt (s19_stT4.get (0,0) i)
 noncomputable def s19_hT4 : BTree (List Nat) := 
   TL [[]]
@@ -3041,19 +4382,21 @@ noncomputable def s11_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s11_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s11_cT.get (0,[]) i
 noncomputable def s11_cutAt (i : Nat) : CutV := mkCutF true s11_zAt (s11_cAt i)
 noncomputable def s11_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s11_kcAt (_ : Nat) : List Nat := []
 def s11_permAt (_ : Nat) : List Nat := []
-noncomputable def s11_t : FTabs := ⟨1, s11_cutAt, [(3,8),(14,16384),(17,131072),(7,128),(11,2048)], 0, s11_kwAt, 0, s11_permAt⟩
+noncomputable def s11_t : FTabs := ⟨1, s11_cutAt, [(3,8),(14,16384),(17,131072),(7,128),(11,2048)], 0, s11_kwAt, 0, s11_kcAt, 0, s11_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s11_W : FTabsP true s11_R s11_T s11_t :=
   ⟨cutsGoodF s11_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s11_T (s11_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s11_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s11_T (s11_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s11_st3 (_ : Nat) : List Nat := []
 theorem s11_I3 : LevelNF true s11_T 3 0 s11_st3 := by intro j hj; omega
 noncomputable def s11_stT4 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s11_st4 (i : Nat) : List Nat := getW swAt (s11_stT4.get (0,0) i)
 noncomputable def s11_hT4 : BTree (List Nat) := 
   TL [[1]]
@@ -3096,21 +4439,23 @@ noncomputable def s1_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s1_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s1_cT.get (0,[]) i
 noncomputable def s1_cutAt (i : Nat) : CutV := mkCutF true s1_zAt (s1_cAt i)
 noncomputable def s1_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s1_kcAt (_ : Nat) : List Nat := []
 def s1_permAt : Nat → List Nat
   | 0 => []
   | _ => []
-noncomputable def s1_t : FTabs := ⟨6, s1_cutAt, [(5,32),(6,64),(9,512),(26,67108864),(33,0x200000000),(21,2097152),(22,4194304),(25,33554432),(11,2048),(14,16384),(38,0x4000000000),(58,0x400000000000000),(35,0x800000000),(49,0x2000000000000)], 0, s1_kwAt, 1, s1_permAt⟩
+noncomputable def s1_t : FTabs := ⟨6, s1_cutAt, [(5,32),(6,64),(9,512),(26,67108864),(33,0x200000000),(21,2097152),(22,4194304),(25,33554432),(11,2048),(14,16384),(38,0x4000000000),(58,0x400000000000000),(35,0x800000000),(49,0x2000000000000)], 0, s1_kwAt, 0, s1_kcAt, 1, s1_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s1_W : FTabsP true s1_R s1_T s1_t :=
   ⟨cutsGoodF s1_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s1_T (s1_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s1_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s1_T (s1_permAt j)) 1 0 = true) i (Nat.zero_le i) hi⟩
 def s1_st4 (_ : Nat) : List Nat := []
 theorem s1_I4 : LevelNF true s1_T 4 0 s1_st4 := by intro j hj; omega
 noncomputable def s1_stT5 : BTree (Nat × Nat) := 
-  TL [(0x18006003001010,66),(0x6003002001044,24)]
+  TL [(0x600400300100e,23),(0x4003002001019,6)]
 noncomputable def s1_st5 (i : Nat) : List Nat := getW swAt (s1_stT5.get (0,0) i)
 noncomputable def s1_hT5 : BTree (List Nat) := 
   TL [[],[]]
@@ -3121,10 +4466,10 @@ set_option maxHeartbeats 0 in
 private theorem s1_C5 : sp s1_chk5 2 0 := span_ok (by decide +kernel)
 theorem s1_I5 : LevelNF true s1_T 5 2 s1_st5 := levelStepF s1_B s1_W s1_I4 s1_C5
 noncomputable def s1_stT6 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,66)]
+  TL [(0x6004003002001,23)]
 noncomputable def s1_st6 (i : Nat) : List Nat := getW swAt (s1_stT6.get (0,0) i)
 noncomputable def s1_hT6 : BTree (List Nat) := 
-  TL [[0x1004005001003002,6,0x2714a1009c4b80]]
+  TL [[0x1004005001003002,6,0xea64a103a98b80]]
 noncomputable def s1_h6 (i : Nat) : List Nat := s1_hT6.get [] i
 noncomputable def s1_chk6 (j : Nat) : Bool := stOKF true s1_T s1_t 5 2 s1_st5 (s1_st6 j) (s1_h6 j)
 set_option maxRecDepth 20000 in
@@ -3139,75 +4484,11 @@ def s44_E : List (Nat × Nat × Nat) := [(0,4,5),(1,4,6),(2,1,5),(3,1,9),(4,10,2
 theorem s44_B : baseOK s44_T s44_R s44_E = true := by decide +kernel
 theorem s44_L : LowN false s44_R s44_T 7 := lower_down s1_L
 
-def s45_T : Nat := dup64 0xfeeefaeafeeefaea
-def s45_R : List Nat := [0, 1, 2, 3, 4]
-def s45_E : List (Nat × Nat × Nat) := [(0,0,1),(1,4,6),(2,2,6),(3,4,12),(4,2,18)]
-theorem s45_B : baseOK s45_T s45_R s45_E = true := by decide +kernel
-theorem s45_L : LowN false s45_R s45_T 5 := lower_down s2_L
-
 def s83_T : Nat := dup64 0xeaa8eaa8eaa8eaa8
 def s83_R : List Nat := [0, 1, 2, 3]
 def s83_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,1,9)]
 theorem s83_B : baseOK s83_T s83_R s83_E = true := by decide +kernel
 theorem s83_L : LowN false s83_R s83_T 6 := lower_down s34_L
-
-def s60_T : Nat := dup64 0xeeeaeee0eeeaeee0
-def s60_R : List Nat := [0, 1, 2, 3, 4]
-def s60_E : List (Nat × Nat × Nat) := [(0,4,5),(1,4,6),(2,1,5),(3,1,9),(4,1,17)]
-theorem s60_B : baseOK s60_T s60_R s60_E = true := by decide +kernel
-theorem s60_L : LowN false s60_R s60_T 5 := lower_down s17_L
-
-def s46_T : Nat := dup64 0xeac8eac8eac8eac8
-def s46_R : List Nat := [0, 1, 2, 3]
-def s46_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,2,6),(3,1,9)]
-theorem s46_B : baseOK s46_T s46_R s46_E = true := by decide +kernel
-theorem s46_L : LowN false s46_R s46_T 4 := lower_down s3_L
-
-def s27_T : Nat := dup64 0xeeeaece8eeeaece8
-def s27_R : List Nat := [0, 1, 2, 3, 4]
-def s27_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,17)]
-theorem s27_B : baseOK s27_T s27_R s27_E = true := by decide +kernel
-theorem s27_S0 : SliceN true s27_R s27_T (dup64 0xff00ff00ff00ff,5,[0, 1, 2, 4]) := mkSlice (w:=0) s27_B s24_B s24_L (by decide +kernel)
-def s27_zAt : Nat → SliceD
-  | 0 => (dup64 0xff00ff00ff00ff,5,[0,1,2,4])
-  | _ => (0,0,[])
-theorem s27_Y : ∀ i < 1, SliceN true s27_R s27_T (s27_zAt i) := by
-  intro i hi; interval_cases i
-  · exact s27_S0
-noncomputable def s27_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
-  TL [(0,[])]
-noncomputable def s27_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s27_cT.get (0,[]) i
-noncomputable def s27_cutAt (i : Nat) : CutV := mkCutF true s27_zAt (s27_cAt i)
-noncomputable def s27_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
-def s27_permAt (_ : Nat) : List Nat := []
-noncomputable def s27_t : FTabs := ⟨1, s27_cutAt, [(3,8),(5,32),(10,1024),(17,131072),(6,64),(13,8192),(22,4194304),(25,33554432),(26,67108864)], 0, s27_kwAt, 0, s27_permAt⟩
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-theorem s27_W : FTabsP true s27_R s27_T s27_t :=
-  ⟨cutsGoodF s27_Y (by decide +kernel),
-   by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s27_T (s27_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
-   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s27_T (s27_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
-def s27_st4 (_ : Nat) : List Nat := []
-theorem s27_I4 : LevelNF true s27_T 4 0 s27_st4 := by intro j hj; omega
-noncomputable def s27_stT5 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
-noncomputable def s27_st5 (i : Nat) : List Nat := getW swAt (s27_stT5.get (0,0) i)
-noncomputable def s27_hT5 : BTree (List Nat) := 
-  TL [[1]]
-noncomputable def s27_h5 (i : Nat) : List Nat := s27_hT5.get [] i
-noncomputable def s27_chk5 (j : Nat) : Bool := stOKF true s27_T s27_t 4 0 s27_st4 (s27_st5 j) (s27_h5 j)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s27_C5 : sp s27_chk5 1 0 := span_ok (by decide +kernel)
-theorem s27_I5 : LevelNF true s27_T 5 1 s27_st5 := levelStepF s27_B s27_W s27_I4 s27_C5
-theorem s27_L : LowN true s27_R s27_T 6 := lowSearchF s27_B s27_I5 (by omega) (by decide +kernel)
-
-def s70_T : Nat := dup64 0xeeeaece8eeeaece8
-def s70_R : List Nat := [0, 1, 2, 3, 4]
-def s70_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,17)]
-theorem s70_B : baseOK s70_T s70_R s70_E = true := by decide +kernel
-theorem s70_L : LowN false s70_R s70_T 6 := lower_down s27_L
 
 def s37_T : Nat := dup64 0xfeeefac8feeefac8
 def s37_R : List Nat := [0, 1, 2, 3, 4]
@@ -3225,19 +4506,21 @@ noncomputable def s37_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s37_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s37_cT.get (0,[]) i
 noncomputable def s37_cutAt (i : Nat) : CutV := mkCutF true s37_zAt (s37_cAt i)
 noncomputable def s37_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s37_kcAt (_ : Nat) : List Nat := []
 def s37_permAt (_ : Nat) : List Nat := []
-noncomputable def s37_t : FTabs := ⟨1, s37_cutAt, [(3,8),(6,64),(9,512),(17,131072),(12,4096),(18,262144),(21,2097152),(26,67108864),(28,0x10000000)], 0, s37_kwAt, 0, s37_permAt⟩
+noncomputable def s37_t : FTabs := ⟨1, s37_cutAt, [(3,8),(6,64),(9,512),(17,131072),(12,4096),(18,262144),(21,2097152),(26,67108864),(28,0x10000000)], 0, s37_kwAt, 0, s37_kcAt, 0, s37_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s37_W : FTabsP true s37_R s37_T s37_t :=
   ⟨cutsGoodF s37_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s37_T (s37_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s37_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s37_T (s37_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s37_st4 (_ : Nat) : List Nat := []
 theorem s37_I4 : LevelNF true s37_T 4 0 s37_st4 := by intro j hj; omega
 noncomputable def s37_stT5 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s37_st5 (i : Nat) : List Nat := getW swAt (s37_stT5.get (0,0) i)
 noncomputable def s37_hT5 : BTree (List Nat) := 
   TL [[1]]
@@ -3265,19 +4548,21 @@ noncomputable def s22_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s22_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s22_cT.get (0,[]) i
 noncomputable def s22_cutAt (i : Nat) : CutV := mkCutF true s22_zAt (s22_cAt i)
 noncomputable def s22_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s22_kcAt (_ : Nat) : List Nat := []
 def s22_permAt (_ : Nat) : List Nat := []
-noncomputable def s22_t : FTabs := ⟨1, s22_cutAt, [(3,8),(5,32),(9,512),(17,131072),(6,64),(14,16384),(22,4194304)], 0, s22_kwAt, 0, s22_permAt⟩
+noncomputable def s22_t : FTabs := ⟨1, s22_cutAt, [(3,8),(5,32),(9,512),(17,131072),(6,64),(14,16384),(22,4194304)], 0, s22_kwAt, 0, s22_kcAt, 0, s22_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s22_W : FTabsP true s22_R s22_T s22_t :=
   ⟨cutsGoodF s22_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s22_T (s22_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s22_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s22_T (s22_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s22_st4 (_ : Nat) : List Nat := []
 theorem s22_I4 : LevelNF true s22_T 4 0 s22_st4 := by intro j hj; omega
 noncomputable def s22_stT5 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,0)]
+  TL [(0x6004003002001,0)]
 noncomputable def s22_st5 (i : Nat) : List Nat := getW swAt (s22_stT5.get (0,0) i)
 noncomputable def s22_hT5 : BTree (List Nat) := 
   TL [[1]]
@@ -3301,7 +4586,6 @@ theorem s36_S4 : SliceN true s36_R s36_T (dup64 0xf0f0f0f0f0f0f0f,6,[0, 1, 4, 3,
 theorem s36_S5 : SliceN true s36_R s36_T (dup64 0xf000f000f000f,5,[0, 1, 4, 5]) := mkSlice (w:=0) s36_B s24_B s24_L (by decide +kernel)
 theorem s36_S6 : SliceN true s36_R s36_T (dup64 0xf0f0f0f,5,[0, 1, 4, 3]) := mkSlice (w:=0) s36_B s24_B s24_L (by decide +kernel)
 theorem s36_S7 : SliceN true s36_R s36_T (dup64 16711935,5,[1, 0, 4, 2]) := mkSlice (w:=0) s36_B s24_B s24_L (by decide +kernel)
-theorem s36_S8 : SliceN true s36_R s36_T (dup64 983055,4,[0, 1, 4]) := mkSlice (w:=0) s36_B s25_B s25_L (by decide +kernel)
 def s36_zAt : Nat → SliceD
   | 0 => (dup64 0x3333333333333333,5,[0,3,2,4,5])
   | 1 => (dup64 0x5555555500000000,4,[1,2,3,4])
@@ -3311,9 +4595,8 @@ def s36_zAt : Nat → SliceD
   | 5 => (dup64 0xf000f000f000f,5,[0,1,4,5])
   | 6 => (dup64 0xf0f0f0f,5,[0,1,4,3])
   | 7 => (dup64 16711935,5,[1,0,4,2])
-  | 8 => (dup64 983055,4,[0,1,4])
   | _ => (0,0,[])
-theorem s36_Y : ∀ i < 9, SliceN true s36_R s36_T (s36_zAt i) := by
+theorem s36_Y : ∀ i < 8, SliceN true s36_R s36_T (s36_zAt i) := by
   intro i hi; interval_cases i
   · exact s36_S0
   · exact s36_S1
@@ -3323,68 +4606,68 @@ theorem s36_Y : ∀ i < 9, SliceN true s36_R s36_T (s36_zAt i) := by
   · exact s36_S5
   · exact s36_S6
   · exact s36_S7
-  · exact s36_S8
-noncomputable def s36_cT : BTree (Nat × List (Nat × Nat × Nat)) := TN (
-  TL [(0,[]),(1,[]),(2,[]),(3,[]),(4,[]),(5,[]),(6,[]),(7,[])]) (
-  TL [(8,[])])
+noncomputable def s36_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[]),(1,[]),(2,[]),(3,[]),(4,[]),(5,[]),(6,[]),(7,[])]
 noncomputable def s36_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s36_cT.get (0,[]) i
 noncomputable def s36_cutAt (i : Nat) : CutV := mkCutF true s36_zAt (s36_cAt i)
-noncomputable def s36_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s36_kwT : BTree KwD := 
+  TL [(3,0,2,17,1,18),(18,1,16,3,2,17),(6,24,4,26,2,28),(18,1,24,33,1,18),(17,2,16,3,1,18)]
+noncomputable def s36_kwAt (i : Nat) : KwD := s36_kwT.get (0,0,0,0,0,0) i
+noncomputable def s36_kcAt (_ : Nat) : List Nat := []
 def s36_permAt : Nat → List Nat
   | 0 => []
   | _ => []
-noncomputable def s36_t : FTabs := ⟨9, s36_cutAt, [(3,8),(6,64),(17,131072),(9,512),(12,4096),(18,262144),(33,0x200000000),(28,0x10000000),(26,67108864),(21,2097152),(37,0x2000000000),(38,0x4000000000),(44,0x100000000000),(50,0x4000000000000),(35,0x800000000),(7,128),(11,2048),(49,0x2000000000000),(41,0x20000000000),(13,8192),(14,16384)], 0, s36_kwAt, 1, s36_permAt⟩
+noncomputable def s36_t : FTabs := ⟨8, s36_cutAt, [(3,8),(6,64),(17,131072),(9,512),(18,262144),(33,0x200000000),(12,4096),(28,0x10000000),(26,67108864),(21,2097152),(37,0x2000000000),(38,0x4000000000),(50,0x4000000000000),(44,0x100000000000),(35,0x800000000),(7,128),(11,2048),(41,0x20000000000),(49,0x2000000000000)], 5, s36_kwAt, 0, s36_kcAt, 1, s36_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s36_W : FTabsP true s36_R s36_T s36_t :=
   ⟨cutsGoodF s36_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s36_T (s36_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s36_T (s36_kwAt j)) 5 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s36_kcAt j).all (fun e => Nat.blt e 5)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s36_T (s36_permAt j)) 1 0 = true) i (Nat.zero_le i) hi⟩
 def s36_st3 (_ : Nat) : List Nat := []
 theorem s36_I3 : LevelNF true s36_T 3 0 s36_st3 := by intro j hj; omega
 noncomputable def s36_stT4 : BTree (Nat × Nat) := 
-  TL [(0x4201802d04500e,0),(0x42018046002001,0),(0x1802d003047001,0),(0x6003002001048,0)]
+  TL [(0x1700600a01a009,0),(0x1700601b002001,0)]
 noncomputable def s36_st4 (i : Nat) : List Nat := getW swAt (s36_stT4.get (0,0) i)
 noncomputable def s36_hT4 : BTree (List Nat) := 
-  TL [[],[],[],[]]
+  TL [[],[]]
 noncomputable def s36_h4 (i : Nat) : List Nat := s36_hT4.get [] i
 noncomputable def s36_chk4 (j : Nat) : Bool := stOKF true s36_T s36_t 3 0 s36_st3 (s36_st4 j) (s36_h4 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C4 : sp s36_chk4 4 0 := span_ok (by decide +kernel)
-theorem s36_I4 : LevelNF true s36_T 4 4 s36_st4 := levelStepF s36_B s36_W s36_I3 s36_C4
-noncomputable def s36_stT5 : BTree (Nat × Nat) := TN (
-  TL [(0x1800604500e002,66),(0x1802d00300e001,66),(0x6003002001022,66),(0x1802d045002001,66),(0x18045002001049,66),(0x6003047002001,24),(0x18006003002001,74),(0x2d003002001044,24)]) (
-  TL [(0x1802d00200104b,66),(0x1802d003002001,76)])
+private theorem s36_C4 : sp s36_chk4 2 0 := span_ok (by decide +kernel)
+theorem s36_I4 : LevelNF true s36_T 4 2 s36_st4 := levelStepF s36_B s36_W s36_I3 s36_C4
+noncomputable def s36_stT5 : BTree (Nat × Nat) := 
+  TL [(0x600401a009002,23),(0x600a003009001,23),(0x600a01a002001,23),(0x400301c002001,6),(0xa003002001019,6)]
 noncomputable def s36_st5 (i : Nat) : List Nat := getW swAt (s36_stT5.get (0,0) i)
-noncomputable def s36_hT5 : BTree (List Nat) := TN (
-  TL [[2,10242562],[3,10242561],[],[0,0x271442409c4a00],[],[0,0x2718c2c09c5a07],[],[0,10246657]]) (
-  TL [[],[36872]])
+noncomputable def s36_hT5 : BTree (List Nat) := 
+  TL [[2,61442562],[3,61442561],[0,0xea644243a98a00],[0,0xfa2c2c03ea207],[0,4104705]]
 noncomputable def s36_h5 (i : Nat) : List Nat := s36_hT5.get [] i
-noncomputable def s36_chk5 (j : Nat) : Bool := stOKF true s36_T s36_t 4 4 s36_st4 (s36_st5 j) (s36_h5 j)
+noncomputable def s36_chk5 (j : Nat) : Bool := stOKF true s36_T s36_t 4 2 s36_st4 (s36_st5 j) (s36_h5 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C5 : sp s36_chk5 10 0 := span_ok (by decide +kernel)
-theorem s36_I5 : LevelNF true s36_T 5 10 s36_st5 := levelStepF s36_B s36_W s36_I4 s36_C5
+private theorem s36_C5 : sp s36_chk5 5 0 := span_ok (by decide +kernel)
+theorem s36_I5 : LevelNF true s36_T 5 5 s36_st5 := levelStepF s36_B s36_W s36_I4 s36_C5
 noncomputable def s36_stT6 : BTree (Nat × Nat) := 
-  TL [(0x600300e002001,270360),(0x18006045002001,66),(0x18006003002001,270389),(0x6003002001044,24),(0x1802d003002001,66),(0x18006003002001,77),(0x18006003002001,78)]
+  TL [(0x4003009002001,94214),(0x600401a002001,23),(0x4003002001019,6),(0x600a003002001,23),(0x6004003002001,29),(0x6004003002001,30)]
 noncomputable def s36_st6 (i : Nat) : List Nat := getW swAt (s36_stT6.get (0,0) i)
 noncomputable def s36_hT6 : BTree (List Nat) := 
-  TL [[67121154,0x271482009c4a02,10246925],[0x5007006002,0x271861809c49c0,10250889],[16386],[32770,0x271e71009c71c1,10256778],[0x3008006001,0x271860409c5180,0x2722f2409c8284,10260877],[0x3008001002],[0x8007003002]]
+  TL [[67121154,0xea648203a98a02,4098829],[0x5007006002,0xea666183a989c0,4100745],[32770,0xfa60103a9a1c1,61450634],[0x8003006001,0xea666043a99180,0xfaaf243a9aa84,4106253],[0x3008001002],[0x8007003002]]
 noncomputable def s36_h6 (i : Nat) : List Nat := s36_hT6.get [] i
-noncomputable def s36_chk6 (j : Nat) : Bool := stOKF true s36_T s36_t 5 10 s36_st5 (s36_st6 j) (s36_h6 j)
+noncomputable def s36_chk6 (j : Nat) : Bool := stOKF true s36_T s36_t 5 5 s36_st5 (s36_st6 j) (s36_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s36_C6 : sp s36_chk6 7 0 := span_ok (by decide +kernel)
-theorem s36_I6 : LevelNF true s36_T 6 7 s36_st6 := levelStepF s36_B s36_W s36_I5 s36_C6
+private theorem s36_C6 : sp s36_chk6 6 0 := span_ok (by decide +kernel)
+theorem s36_I6 : LevelNF true s36_T 6 6 s36_st6 := levelStepF s36_B s36_W s36_I5 s36_C6
 noncomputable def s36_stT7 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,66)]
+  TL [(0x6004003002001,23)]
 noncomputable def s36_st7 (i : Nat) : List Nat := getW swAt (s36_stT7.get (0,0) i)
 noncomputable def s36_hT7 : BTree (List Nat) := 
-  TL [[0x1005004003001002,6,0x271460409c4940,0x2718a1009c5943,0x271c62009c6986,10254734]]
+  TL [[0x1006005004001002,3,0xea646043a98940,0xea66a1003e9803,0xea6a6203a9a186,61452686]]
 noncomputable def s36_h7 (i : Nat) : List Nat := s36_hT7.get [] i
-noncomputable def s36_chk7 (j : Nat) : Bool := stOKF true s36_T s36_t 6 7 s36_st6 (s36_st7 j) (s36_h7 j)
+noncomputable def s36_chk7 (j : Nat) : Bool := stOKF true s36_T s36_t 6 6 s36_st6 (s36_st7 j) (s36_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 private theorem s36_C7 : sp s36_chk7 1 0 := span_ok (by decide +kernel)
@@ -3396,6 +4679,72 @@ def s76_R : List Nat := [0, 1, 2, 3, 4, 5]
 def s76_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,2,6),(3,1,9),(4,1,17),(5,1,33)]
 theorem s76_B : baseOK s76_T s76_R s76_E = true := by decide +kernel
 theorem s76_L : LowN false s76_R s76_T 8 := lower_down s36_L
+
+def s60_T : Nat := dup64 0xeeeaeee0eeeaeee0
+def s60_R : List Nat := [0, 1, 2, 3, 4]
+def s60_E : List (Nat × Nat × Nat) := [(0,4,5),(1,4,6),(2,1,5),(3,1,9),(4,1,17)]
+theorem s60_B : baseOK s60_T s60_R s60_E = true := by decide +kernel
+theorem s60_L : LowN false s60_R s60_T 5 := lower_down s17_L
+
+def s46_T : Nat := dup64 0xeac8eac8eac8eac8
+def s46_R : List Nat := [0, 1, 2, 3]
+def s46_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,2,6),(3,1,9)]
+theorem s46_B : baseOK s46_T s46_R s46_E = true := by decide +kernel
+theorem s46_L : LowN false s46_R s46_T 4 := lower_down s3_L
+
+def s45_T : Nat := dup64 0xfeeefaeafeeefaea
+def s45_R : List Nat := [0, 1, 2, 3, 4]
+def s45_E : List (Nat × Nat × Nat) := [(0,0,1),(1,4,6),(2,2,6),(3,4,12),(4,2,18)]
+theorem s45_B : baseOK s45_T s45_R s45_E = true := by decide +kernel
+theorem s45_L : LowN false s45_R s45_T 5 := lower_down s2_L
+
+def s21_T : Nat := dup64 0xeeeaeeeaeeeaece8
+def s21_R : List Nat := [0, 1, 2, 3, 4, 5]
+def s21_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,17),(5,1,33)]
+theorem s21_B : baseOK s21_T s21_R s21_E = true := by decide +kernel
+theorem s21_S0 : SliceN true s21_R s21_T (dup64 0xff00ff00ff00ff,6,[0, 1, 2, 4, 5]) := mkSlice (w:=0) s21_B s22_B s22_L (by decide +kernel)
+def s21_zAt : Nat → SliceD
+  | 0 => (dup64 0xff00ff00ff00ff,6,[0,1,2,4,5])
+  | _ => (0,0,[])
+theorem s21_Y : ∀ i < 1, SliceN true s21_R s21_T (s21_zAt i) := by
+  intro i hi; interval_cases i
+  · exact s21_S0
+noncomputable def s21_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s21_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s21_cT.get (0,[]) i
+noncomputable def s21_cutAt (i : Nat) : CutV := mkCutF true s21_zAt (s21_cAt i)
+noncomputable def s21_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s21_kcAt (_ : Nat) : List Nat := []
+def s21_permAt (_ : Nat) : List Nat := []
+noncomputable def s21_t : FTabs := ⟨1, s21_cutAt, [(3,8),(5,32),(10,1024),(17,131072),(33,0x200000000),(6,64),(13,8192),(22,4194304),(38,0x4000000000),(25,33554432),(26,67108864),(41,0x20000000000),(42,0x40000000000)], 0, s21_kwAt, 0, s21_kcAt, 0, s21_permAt⟩
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s21_W : FTabsP true s21_R s21_T s21_t :=
+  ⟨cutsGoodF s21_Y (by decide +kernel),
+   by decide +kernel,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s21_T (s21_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s21_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s21_T (s21_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
+def s21_st5 (_ : Nat) : List Nat := []
+theorem s21_I5 : LevelNF true s21_T 5 0 s21_st5 := by intro j hj; omega
+noncomputable def s21_stT6 : BTree (Nat × Nat) := 
+  TL [(0x6004003002001,23)]
+noncomputable def s21_st6 (i : Nat) : List Nat := getW swAt (s21_stT6.get (0,0) i)
+noncomputable def s21_hT6 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s21_h6 (i : Nat) : List Nat := s21_hT6.get [] i
+noncomputable def s21_chk6 (j : Nat) : Bool := stOKF true s21_T s21_t 5 0 s21_st5 (s21_st6 j) (s21_h6 j)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem s21_C6 : sp s21_chk6 1 0 := span_ok (by decide +kernel)
+theorem s21_I6 : LevelNF true s21_T 6 1 s21_st6 := levelStepF s21_B s21_W s21_I5 s21_C6
+theorem s21_L : LowN true s21_R s21_T 7 := lowSearchF s21_B s21_I6 (by omega) (by decide +kernel)
+
+def s64_T : Nat := dup64 0xeeeaeeeaeeeaece8
+def s64_R : List Nat := [0, 1, 2, 3, 4, 5]
+def s64_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,17),(5,1,33)]
+theorem s64_B : baseOK s64_T s64_R s64_E = true := by decide +kernel
+theorem s64_L : LowN false s64_R s64_T 7 := lower_down s21_L
 
 def s31_T : Nat := dup64 0xfeeefaeafeccfac8
 def s31_R : List Nat := [0, 1, 2, 3, 4, 5]
@@ -3422,19 +4771,21 @@ noncomputable def s31_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s31_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s31_cT.get (0,[]) i
 noncomputable def s31_cutAt (i : Nat) : CutV := mkCutF true s31_zAt (s31_cAt i)
 noncomputable def s31_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s31_kcAt (_ : Nat) : List Nat := []
 def s31_permAt (_ : Nat) : List Nat := []
-noncomputable def s31_t : FTabs := ⟨4, s31_cutAt, [(3,8),(6,64),(9,512),(18,262144),(33,0x200000000),(12,4096),(25,33554432),(26,67108864),(37,0x2000000000),(38,0x4000000000),(28,0x10000000),(44,0x100000000000),(49,0x2000000000000),(50,0x4000000000000)], 0, s31_kwAt, 0, s31_permAt⟩
+noncomputable def s31_t : FTabs := ⟨4, s31_cutAt, [(3,8),(6,64),(9,512),(18,262144),(33,0x200000000),(12,4096),(25,33554432),(26,67108864),(37,0x2000000000),(38,0x4000000000),(28,0x10000000),(44,0x100000000000),(49,0x2000000000000),(50,0x4000000000000)], 0, s31_kwAt, 0, s31_kcAt, 0, s31_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s31_W : FTabsP true s31_R s31_T s31_t :=
   ⟨cutsGoodF s31_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s31_T (s31_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s31_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s31_T (s31_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s31_st5 (_ : Nat) : List Nat := []
 theorem s31_I5 : LevelNF true s31_T 5 0 s31_st5 := by intro j hj; omega
 noncomputable def s31_stT6 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,66)]
+  TL [(0x6004003002001,23)]
 noncomputable def s31_st6 (i : Nat) : List Nat := getW swAt (s31_stT6.get (0,0) i)
 noncomputable def s31_hT6 : BTree (List Nat) := 
   TL [[0x4003002001]]
@@ -3451,6 +4802,54 @@ def s74_R : List Nat := [0, 1, 2, 3, 4, 5]
 def s74_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,2,6),(3,1,9),(4,2,18),(5,1,33)]
 theorem s74_B : baseOK s74_T s74_R s74_E = true := by decide +kernel
 theorem s74_L : LowN false s74_R s74_T 7 := lower_down s31_L
+
+def s27_T : Nat := dup64 0xeeeaece8eeeaece8
+def s27_R : List Nat := [0, 1, 2, 3, 4]
+def s27_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,17)]
+theorem s27_B : baseOK s27_T s27_R s27_E = true := by decide +kernel
+theorem s27_S0 : SliceN true s27_R s27_T (dup64 0xff00ff00ff00ff,5,[0, 1, 2, 4]) := mkSlice (w:=0) s27_B s24_B s24_L (by decide +kernel)
+def s27_zAt : Nat → SliceD
+  | 0 => (dup64 0xff00ff00ff00ff,5,[0,1,2,4])
+  | _ => (0,0,[])
+theorem s27_Y : ∀ i < 1, SliceN true s27_R s27_T (s27_zAt i) := by
+  intro i hi; interval_cases i
+  · exact s27_S0
+noncomputable def s27_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s27_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s27_cT.get (0,[]) i
+noncomputable def s27_cutAt (i : Nat) : CutV := mkCutF true s27_zAt (s27_cAt i)
+noncomputable def s27_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s27_kcAt (_ : Nat) : List Nat := []
+def s27_permAt (_ : Nat) : List Nat := []
+noncomputable def s27_t : FTabs := ⟨1, s27_cutAt, [(3,8),(5,32),(10,1024),(17,131072),(6,64),(13,8192),(22,4194304),(25,33554432),(26,67108864)], 0, s27_kwAt, 0, s27_kcAt, 0, s27_permAt⟩
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s27_W : FTabsP true s27_R s27_T s27_t :=
+  ⟨cutsGoodF s27_Y (by decide +kernel),
+   by decide +kernel,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s27_T (s27_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s27_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s27_T (s27_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
+def s27_st4 (_ : Nat) : List Nat := []
+theorem s27_I4 : LevelNF true s27_T 4 0 s27_st4 := by intro j hj; omega
+noncomputable def s27_stT5 : BTree (Nat × Nat) := 
+  TL [(0x6004003002001,0)]
+noncomputable def s27_st5 (i : Nat) : List Nat := getW swAt (s27_stT5.get (0,0) i)
+noncomputable def s27_hT5 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s27_h5 (i : Nat) : List Nat := s27_hT5.get [] i
+noncomputable def s27_chk5 (j : Nat) : Bool := stOKF true s27_T s27_t 4 0 s27_st4 (s27_st5 j) (s27_h5 j)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem s27_C5 : sp s27_chk5 1 0 := span_ok (by decide +kernel)
+theorem s27_I5 : LevelNF true s27_T 5 1 s27_st5 := levelStepF s27_B s27_W s27_I4 s27_C5
+theorem s27_L : LowN true s27_R s27_T 6 := lowSearchF s27_B s27_I5 (by omega) (by decide +kernel)
+
+def s70_T : Nat := dup64 0xeeeaece8eeeaece8
+def s70_R : List Nat := [0, 1, 2, 3, 4]
+def s70_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,17)]
+theorem s70_B : baseOK s70_T s70_R s70_E = true := by decide +kernel
+theorem s70_L : LowN false s70_R s70_T 6 := lower_down s27_L
 
 def s58_T : Nat := dup64 0xeaeaeac8eaeaeac8
 def s58_R : List Nat := [0, 1, 2, 3, 4]
@@ -3470,23 +4869,71 @@ def s77_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,2,6),(3,1,9),(4,1,17
 theorem s77_B : baseOK s77_T s77_R s77_E = true := by decide +kernel
 theorem s77_L : LowN false s77_R s77_T 6 := lower_down s37_L
 
-def s67_T : Nat := dup64 0xeae8eae8eae8eae8
-def s67_R : List Nat := [0, 1, 2, 3]
-def s67_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,1,9)]
-theorem s67_B : baseOK s67_T s67_R s67_E = true := by decide +kernel
-theorem s67_L : LowN false s67_R s67_T 5 := lower_down s24_L
-
 def s85_T : Nat := dup64 0xeeeaeae8eeeaeae8
 def s85_R : List Nat := [0, 1, 2, 3, 4]
 def s85_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,1,9),(4,1,17)]
 theorem s85_B : baseOK s85_T s85_R s85_E = true := by decide +kernel
 theorem s85_L : LowN false s85_R s85_T 8 := lower_down s33_L
 
-def s68_T : Nat := dup64 0xe8e8e8e8e8e8e8e8
-def s68_R : List Nat := [0, 1, 2]
-def s68_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5)]
-theorem s68_B : baseOK s68_T s68_R s68_E = true := by decide +kernel
-theorem s68_L : LowN false s68_R s68_T 4 := lower_down s25_L
+def s67_T : Nat := dup64 0xeae8eae8eae8eae8
+def s67_R : List Nat := [0, 1, 2, 3]
+def s67_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,1,9)]
+theorem s67_B : baseOK s67_T s67_R s67_E = true := by decide +kernel
+theorem s67_L : LowN false s67_R s67_T 5 := lower_down s24_L
+
+def s75_T : Nat := dup64 0xfeeeeeeafcecece8
+def s75_R : List Nat := [0, 1, 2, 3, 4, 5]
+def s75_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,2,18),(5,1,33)]
+theorem s75_B : baseOK s75_T s75_R s75_E = true := by decide +kernel
+theorem s75_L : LowN false s75_R s75_T 9 := lower_down s32_L
+
+def s35_T : Nat := dup64 0xfeeeeeeafeeeeeea
+def s35_R : List Nat := [0, 1, 2, 3, 4]
+def s35_E : List (Nat × Nat × Nat) := [(0,0,1),(1,4,6),(2,2,6),(3,2,10),(4,2,18)]
+theorem s35_B : baseOK s35_T s35_R s35_E = true := by decide +kernel
+theorem s35_S0 : SliceN true s35_R s35_T (dup64 0x5555555555555555,6,[1, 2, 3, 4]) := mkSlice (w:=0) s35_B s34_B s34_L (by decide +kernel)
+def s35_zAt : Nat → SliceD
+  | 0 => (dup64 0x5555555555555555,6,[1,2,3,4])
+  | _ => (0,0,[])
+theorem s35_Y : ∀ i < 1, SliceN true s35_R s35_T (s35_zAt i) := by
+  intro i hi; interval_cases i
+  · exact s35_S0
+noncomputable def s35_cT : BTree (Nat × List (Nat × Nat × Nat)) := 
+  TL [(0,[])]
+noncomputable def s35_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s35_cT.get (0,[]) i
+noncomputable def s35_cutAt (i : Nat) : CutV := mkCutF true s35_zAt (s35_cAt i)
+noncomputable def s35_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s35_kcAt (_ : Nat) : List Nat := []
+def s35_permAt (_ : Nat) : List Nat := []
+noncomputable def s35_t : FTabs := ⟨1, s35_cutAt, [(6,64),(28,0x10000000),(1,2),(10,1024),(18,262144),(3,8),(5,32),(9,512),(17,131072)], 0, s35_kwAt, 0, s35_kcAt, 0, s35_permAt⟩
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem s35_W : FTabsP true s35_R s35_T s35_t :=
+  ⟨cutsGoodF s35_Y (by decide +kernel),
+   by decide +kernel,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s35_T (s35_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s35_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => symOK s35_T (s35_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
+def s35_st5 (_ : Nat) : List Nat := []
+theorem s35_I5 : LevelNF true s35_T 5 0 s35_st5 := by intro j hj; omega
+noncomputable def s35_stT6 : BTree (Nat × Nat) := 
+  TL [(0x6004003002001,0)]
+noncomputable def s35_st6 (i : Nat) : List Nat := getW swAt (s35_stT6.get (0,0) i)
+noncomputable def s35_hT6 : BTree (List Nat) := 
+  TL [[1]]
+noncomputable def s35_h6 (i : Nat) : List Nat := s35_hT6.get [] i
+noncomputable def s35_chk6 (j : Nat) : Bool := stOKF true s35_T s35_t 5 0 s35_st5 (s35_st6 j) (s35_h6 j)
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem s35_C6 : sp s35_chk6 1 0 := span_ok (by decide +kernel)
+theorem s35_I6 : LevelNF true s35_T 6 1 s35_st6 := levelStepF s35_B s35_W s35_I5 s35_C6
+theorem s35_L : LowN true s35_R s35_T 7 := lowSearchF s35_B s35_I6 (by omega) (by decide +kernel)
+
+def s84_T : Nat := dup64 0xfeeeeeeafeeeeeea
+def s84_R : List Nat := [0, 1, 2, 3, 4]
+def s84_E : List (Nat × Nat × Nat) := [(0,0,1),(1,4,6),(2,2,6),(3,2,10),(4,2,18)]
+theorem s84_B : baseOK s84_T s84_R s84_E = true := by decide +kernel
+theorem s84_L : LowN false s84_R s84_T 7 := lower_down s35_L
 
 def s40_T : Nat := dup64 0xfefefeaafeeefca8
 def s40_R : List Nat := [0, 1, 2, 3, 4, 5]
@@ -3504,19 +4951,21 @@ noncomputable def s40_cT : BTree (Nat × List (Nat × Nat × Nat)) :=
 noncomputable def s40_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s40_cT.get (0,[]) i
 noncomputable def s40_cutAt (i : Nat) : CutV := mkCutF true s40_zAt (s40_cAt i)
 noncomputable def s40_kwAt (_ : Nat) : KwD := (0,0,0,0,0,0)
+noncomputable def s40_kcAt (_ : Nat) : List Nat := []
 def s40_permAt (_ : Nat) : List Nat := []
-noncomputable def s40_t : FTabs := ⟨1, s40_cutAt, [(3,8),(5,32),(10,1024),(17,131072),(33,0x200000000),(12,4096),(18,262144),(52,0x10000000000000),(22,4194304),(25,33554432),(28,0x10000000),(42,0x40000000000),(41,0x20000000000),(44,0x100000000000),(50,0x4000000000000)], 0, s40_kwAt, 0, s40_permAt⟩
+noncomputable def s40_t : FTabs := ⟨1, s40_cutAt, [(3,8),(5,32),(10,1024),(17,131072),(33,0x200000000),(12,4096),(18,262144),(52,0x10000000000000),(22,4194304),(25,33554432),(28,0x10000000),(42,0x40000000000),(41,0x20000000000),(44,0x100000000000),(50,0x4000000000000)], 0, s40_kwAt, 0, s40_kcAt, 0, s40_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s40_W : FTabsP true s40_R s40_T s40_t :=
   ⟨cutsGoodF s40_Y (by decide +kernel),
    by decide +kernel,
    fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s40_T (s40_kwAt j)) 0 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s40_kcAt j).all (fun e => Nat.blt e 0)) 0 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s40_T (s40_permAt j)) 0 0 = true) i (Nat.zero_le i) hi⟩
 def s40_st7 (_ : Nat) : List Nat := []
 theorem s40_I7 : LevelNF true s40_T 7 0 s40_st7 := by intro j hj; omega
 noncomputable def s40_stT8 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,66)]
+  TL [(0x6004003002001,23)]
 noncomputable def s40_st8 (i : Nat) : List Nat := getW swAt (s40_stT8.get (0,0) i)
 noncomputable def s40_hT8 : BTree (List Nat) := 
   TL [[1]]
@@ -3534,11 +4983,11 @@ def s80_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,1,1
 theorem s80_B : baseOK s80_T s80_R s80_E = true := by decide +kernel
 theorem s80_L : LowN false s80_R s80_T 9 := lower_down s40_L
 
-def s75_T : Nat := dup64 0xfeeeeeeafcecece8
-def s75_R : List Nat := [0, 1, 2, 3, 4, 5]
-def s75_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,2,10),(4,2,18),(5,1,33)]
-theorem s75_B : baseOK s75_T s75_R s75_E = true := by decide +kernel
-theorem s75_L : LowN false s75_R s75_T 9 := lower_down s32_L
+def s68_T : Nat := dup64 0xe8e8e8e8e8e8e8e8
+def s68_R : List Nat := [0, 1, 2]
+def s68_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5)]
+theorem s68_B : baseOK s68_T s68_R s68_E = true := by decide +kernel
+theorem s68_L : LowN false s68_R s68_T 4 := lower_down s25_L
 
 def s43_T : Nat := mk128 0xfefefeeefefceeec 0xfefefeaafefceea8
 def s43_R : List Nat := [0, 1, 2, 3, 4, 5, 6]
@@ -3546,67 +4995,69 @@ def s43_E : List (Nat × Nat × Nat) := [(0,2,3),(1,1,3),(2,1,5),(3,1,9),(4,2,18
 theorem s43_B : baseOK s43_T s43_R s43_E = true := by decide +kernel
 theorem s43_S0 : SliceN false s43_R s43_T (0x3333333333333333,7,[0, 2, 4, 3, 5]) := mkSlice (w:=0) s43_B s82_B s82_L (by decide +kernel)
 theorem s43_S1 : SliceN false s43_R s43_T (dup64 0x5555555555555555,7,[1, 2, 4, 3, 5, 6]) := mkSlice (w:=0) s43_B s44_B s44_L (by decide +kernel)
-theorem s43_S2 : SliceN false s43_R s43_T (dup64 0x5050505050505050,5,[4, 1, 3, 5, 6]) := mkSlice (w:=4) s43_B s45_B s45_L (by decide +kernel)
-theorem s43_S3 : SliceN false s43_R s43_T (0x333300003333,6,[0, 2, 3, 5]) := mkSlice (w:=0) s43_B s83_B s83_L (by decide +kernel)
-theorem s43_S4 : SliceN false s43_R s43_T (mk128 0x3333333333333333 0,7,[0, 2, 4, 3, 5]) := mkSlice (w:=64) s43_B s82_B s82_L (by decide +kernel)
-theorem s43_S5 : SliceN false s43_R s43_T (dup64 0x5555555500000000,5,[1, 2, 3, 4, 6]) := mkSlice (w:=32) s43_B s60_B s60_L (by decide +kernel)
+theorem s43_S2 : SliceN false s43_R s43_T (0x333300003333,6,[0, 2, 3, 5]) := mkSlice (w:=0) s43_B s83_B s83_L (by decide +kernel)
+theorem s43_S3 : SliceN false s43_R s43_T (dup64 0xffffffff,8,[1, 0, 2, 4, 3, 6]) := mkSlice (w:=0) s43_B s76_B s76_L (by decide +kernel)
+theorem s43_S4 : SliceN false s43_R s43_T (dup64 0x5555555500000000,5,[1, 2, 3, 4, 6]) := mkSlice (w:=32) s43_B s60_B s60_L (by decide +kernel)
+theorem s43_S5 : SliceN false s43_R s43_T (mk128 0x333300003333 0,6,[0, 2, 3, 5]) := mkSlice (w:=64) s43_B s83_B s83_L (by decide +kernel)
 theorem s43_S6 : SliceN false s43_R s43_T (dup64 0x55005500000000,4,[1, 4, 2, 6]) := mkSlice (w:=32) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S7 : SliceN false s43_R s43_T (mk128 0x333300003333 0,6,[0, 2, 3, 5]) := mkSlice (w:=64) s43_B s83_B s83_L (by decide +kernel)
-theorem s43_S8 : SliceN false s43_R s43_T (dup64 0xf0f00000f0f,6,[0, 1, 3, 6, 5]) := mkSlice (w:=0) s43_B s70_B s70_L (by decide +kernel)
-theorem s43_S9 : SliceN false s43_R s43_T (dup64 65535,6,[0, 1, 3, 6, 2]) := mkSlice (w:=0) s43_B s70_B s70_L (by decide +kernel)
-theorem s43_S10 : SliceN false s43_R s43_T (dup64 0x505000005050,4,[1, 3, 5, 6]) := mkSlice (w:=4) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S11 : SliceN false s43_R s43_T (dup64 0xffffffff,8,[1, 0, 2, 4, 3, 6]) := mkSlice (w:=0) s43_B s76_B s76_L (by decide +kernel)
-theorem s43_S12 : SliceN false s43_R s43_T (dup64 0x555500000000,4,[1, 3, 2, 6]) := mkSlice (w:=32) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S13 : SliceN false s43_R s43_T (dup64 5570645,4,[1, 4, 2, 6]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S14 : SliceN false s43_R s43_T (mk128 0x33003300330033 0,4,[0, 2, 4, 5]) := mkSlice (w:=64) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S15 : SliceN false s43_R s43_T (0xf0f0f0f0f0f0f0f,6,[0, 1, 3, 4, 5]) := mkSlice (w:=0) s43_B s70_B s70_L (by decide +kernel)
-theorem s43_S16 : SliceN false s43_R s43_T (dup64 0xff00ff00ff00ff,7,[0, 1, 4, 2, 6, 5]) := mkSlice (w:=0) s43_B s74_B s74_L (by decide +kernel)
-theorem s43_S17 : SliceN false s43_R s43_T (dup64 0xf000f000f000f,5,[1, 0, 5, 4, 6]) := mkSlice (w:=0) s43_B s58_B s58_L (by decide +kernel)
-theorem s43_S18 : SliceN false s43_R s43_T (dup64 0xf0f0f0f,6,[1, 0, 3, 4, 6]) := mkSlice (w:=0) s43_B s65_B s65_L (by decide +kernel)
-theorem s43_S19 : SliceN false s43_R s43_T (0xffffffff,6,[0, 1, 4, 2, 3]) := mkSlice (w:=0) s43_B s77_B s77_L (by decide +kernel)
-theorem s43_S20 : SliceN false s43_R s43_T (0xf0f0f0f,5,[1, 0, 3, 4]) := mkSlice (w:=0) s43_B s67_B s67_L (by decide +kernel)
-theorem s43_S21 : SliceN false s43_R s43_T (0xf000f000f000f,4,[0, 1, 4, 5]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S22 : SliceN false s43_R s43_T (0xffff0000ffff,8,[0, 3, 1, 2, 5]) := mkSlice (w:=0) s43_B s85_B s85_L (by decide +kernel)
-theorem s43_S23 : SliceN false s43_R s43_T (0xf0f00000f0f,5,[0, 1, 3, 5]) := mkSlice (w:=0) s43_B s67_B s67_L (by decide +kernel)
-theorem s43_S24 : SliceN false s43_R s43_T (3855,4,[0, 1, 3]) := mkSlice (w:=0) s43_B s68_B s68_L (by decide +kernel)
-theorem s43_S25 : SliceN false s43_R s43_T (0x33333333,4,[0, 2, 4, 3]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S26 : SliceN false s43_R s43_T (mk128 0x33333333 0,4,[0, 2, 4, 3]) := mkSlice (w:=64) s43_B s46_B s46_L (by decide +kernel)
-theorem s43_S27 : SliceN false s43_R s43_T (0xffffffffffffffff,9,[0, 1, 2, 4, 3, 5]) := mkSlice (w:=0) s43_B s80_B s80_L (by decide +kernel)
-theorem s43_S28 : SliceN false s43_R s43_T (dup64 0xffff0000ffff,9,[1, 0, 3, 2, 5, 6]) := mkSlice (w:=0) s43_B s75_B s75_L (by decide +kernel)
-theorem s43_S29 : SliceN false s43_R s43_T (0x55555555,4,[1, 4, 2, 3]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S7 : SliceN false s43_R s43_T (dup64 0x555500000000,4,[1, 3, 2, 6]) := mkSlice (w:=32) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S8 : SliceN false s43_R s43_T (dup64 0x5050505050505050,5,[4, 1, 3, 5, 6]) := mkSlice (w:=4) s43_B s45_B s45_L (by decide +kernel)
+theorem s43_S9 : SliceN false s43_R s43_T (dup64 5570645,4,[1, 4, 2, 6]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S10 : SliceN false s43_R s43_T (mk128 0x33003300330033 0,4,[0, 2, 4, 5]) := mkSlice (w:=64) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S11 : SliceN false s43_R s43_T (dup64 0xf0f0f0f0f0f0f0f,7,[1, 0, 3, 5, 4, 6]) := mkSlice (w:=0) s43_B s64_B s64_L (by decide +kernel)
+theorem s43_S12 : SliceN false s43_R s43_T (dup64 0xff00ff00ff00ff,7,[0, 1, 4, 2, 6, 5]) := mkSlice (w:=0) s43_B s74_B s74_L (by decide +kernel)
+theorem s43_S13 : SliceN false s43_R s43_T (0xf0f0f0f0f0f0f0f,6,[0, 1, 3, 4, 5]) := mkSlice (w:=0) s43_B s70_B s70_L (by decide +kernel)
+theorem s43_S14 : SliceN false s43_R s43_T (mk128 0x3333333333333333 0,7,[0, 2, 4, 3, 5]) := mkSlice (w:=64) s43_B s82_B s82_L (by decide +kernel)
+theorem s43_S15 : SliceN false s43_R s43_T (dup64 0xf000f000f000f,5,[1, 0, 5, 4, 6]) := mkSlice (w:=0) s43_B s58_B s58_L (by decide +kernel)
+theorem s43_S16 : SliceN false s43_R s43_T (dup64 0xf0f0f0f,6,[1, 0, 3, 4, 6]) := mkSlice (w:=0) s43_B s65_B s65_L (by decide +kernel)
+theorem s43_S17 : SliceN false s43_R s43_T (0xffffffff,6,[0, 1, 4, 2, 3]) := mkSlice (w:=0) s43_B s77_B s77_L (by decide +kernel)
+theorem s43_S18 : SliceN false s43_R s43_T (dup64 0xf0f00000f0f,6,[0, 1, 3, 6, 5]) := mkSlice (w:=0) s43_B s70_B s70_L (by decide +kernel)
+theorem s43_S19 : SliceN false s43_R s43_T (dup64 0x505000005050,4,[1, 3, 5, 6]) := mkSlice (w:=4) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S20 : SliceN false s43_R s43_T (0xffff0000ffff,8,[0, 3, 1, 2, 5]) := mkSlice (w:=0) s43_B s85_B s85_L (by decide +kernel)
+theorem s43_S21 : SliceN false s43_R s43_T (dup64 3855,5,[1, 0, 3, 6]) := mkSlice (w:=0) s43_B s67_B s67_L (by decide +kernel)
+theorem s43_S22 : SliceN false s43_R s43_T (dup64 0xffff0000ffff,9,[1, 0, 3, 2, 5, 6]) := mkSlice (w:=0) s43_B s75_B s75_L (by decide +kernel)
+theorem s43_S23 : SliceN false s43_R s43_T (mk128 0xffff0000ffff 0,7,[1, 0, 2, 3, 5]) := mkSlice (w:=64) s43_B s84_B s84_L (by decide +kernel)
+theorem s43_S24 : SliceN false s43_R s43_T (0xffffffffffffffff,9,[0, 1, 2, 4, 3, 5]) := mkSlice (w:=0) s43_B s80_B s80_L (by decide +kernel)
+theorem s43_S25 : SliceN false s43_R s43_T (0xf000f000f000f,4,[0, 1, 4, 5]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S26 : SliceN false s43_R s43_T (0x55555555,4,[1, 4, 2, 3]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S27 : SliceN false s43_R s43_T (0xf0f00000f0f,5,[0, 1, 3, 5]) := mkSlice (w:=0) s43_B s67_B s67_L (by decide +kernel)
+theorem s43_S28 : SliceN false s43_R s43_T (3855,4,[0, 1, 3]) := mkSlice (w:=0) s43_B s68_B s68_L (by decide +kernel)
+theorem s43_S29 : SliceN false s43_R s43_T (0x33333333,4,[0, 2, 4, 3]) := mkSlice (w:=0) s43_B s46_B s46_L (by decide +kernel)
+theorem s43_S30 : SliceN false s43_R s43_T (mk128 0x33333333 0,4,[0, 2, 4, 3]) := mkSlice (w:=64) s43_B s46_B s46_L (by decide +kernel)
 def s43_zAt : Nat → SliceD
   | 0 => (0x3333333333333333,7,[0,2,4,3,5])
   | 1 => (dup64 0x5555555555555555,7,[1,2,4,3,5,6])
-  | 2 => (dup64 0x5050505050505050,5,[4,1,3,5,6])
-  | 3 => (0x333300003333,6,[0,2,3,5])
-  | 4 => (mk128 0x3333333333333333 0,7,[0,2,4,3,5])
-  | 5 => (dup64 0x5555555500000000,5,[1,2,3,4,6])
+  | 2 => (0x333300003333,6,[0,2,3,5])
+  | 3 => (dup64 0xffffffff,8,[1,0,2,4,3,6])
+  | 4 => (dup64 0x5555555500000000,5,[1,2,3,4,6])
+  | 5 => (mk128 0x333300003333 0,6,[0,2,3,5])
   | 6 => (dup64 0x55005500000000,4,[1,4,2,6])
-  | 7 => (mk128 0x333300003333 0,6,[0,2,3,5])
-  | 8 => (dup64 0xf0f00000f0f,6,[0,1,3,6,5])
-  | 9 => (dup64 65535,6,[0,1,3,6,2])
-  | 10 => (dup64 0x505000005050,4,[1,3,5,6])
-  | 11 => (dup64 0xffffffff,8,[1,0,2,4,3,6])
-  | 12 => (dup64 0x555500000000,4,[1,3,2,6])
-  | 13 => (dup64 5570645,4,[1,4,2,6])
-  | 14 => (mk128 0x33003300330033 0,4,[0,2,4,5])
-  | 15 => (0xf0f0f0f0f0f0f0f,6,[0,1,3,4,5])
-  | 16 => (dup64 0xff00ff00ff00ff,7,[0,1,4,2,6,5])
-  | 17 => (dup64 0xf000f000f000f,5,[1,0,5,4,6])
-  | 18 => (dup64 0xf0f0f0f,6,[1,0,3,4,6])
-  | 19 => (0xffffffff,6,[0,1,4,2,3])
-  | 20 => (0xf0f0f0f,5,[1,0,3,4])
-  | 21 => (0xf000f000f000f,4,[0,1,4,5])
-  | 22 => (0xffff0000ffff,8,[0,3,1,2,5])
-  | 23 => (0xf0f00000f0f,5,[0,1,3,5])
-  | 24 => (3855,4,[0,1,3])
-  | 25 => (0x33333333,4,[0,2,4,3])
-  | 26 => (mk128 0x33333333 0,4,[0,2,4,3])
-  | 27 => (0xffffffffffffffff,9,[0,1,2,4,3,5])
-  | 28 => (dup64 0xffff0000ffff,9,[1,0,3,2,5,6])
-  | 29 => (0x55555555,4,[1,4,2,3])
+  | 7 => (dup64 0x555500000000,4,[1,3,2,6])
+  | 8 => (dup64 0x5050505050505050,5,[4,1,3,5,6])
+  | 9 => (dup64 5570645,4,[1,4,2,6])
+  | 10 => (mk128 0x33003300330033 0,4,[0,2,4,5])
+  | 11 => (dup64 0xf0f0f0f0f0f0f0f,7,[1,0,3,5,4,6])
+  | 12 => (dup64 0xff00ff00ff00ff,7,[0,1,4,2,6,5])
+  | 13 => (0xf0f0f0f0f0f0f0f,6,[0,1,3,4,5])
+  | 14 => (mk128 0x3333333333333333 0,7,[0,2,4,3,5])
+  | 15 => (dup64 0xf000f000f000f,5,[1,0,5,4,6])
+  | 16 => (dup64 0xf0f0f0f,6,[1,0,3,4,6])
+  | 17 => (0xffffffff,6,[0,1,4,2,3])
+  | 18 => (dup64 0xf0f00000f0f,6,[0,1,3,6,5])
+  | 19 => (dup64 0x505000005050,4,[1,3,5,6])
+  | 20 => (0xffff0000ffff,8,[0,3,1,2,5])
+  | 21 => (dup64 3855,5,[1,0,3,6])
+  | 22 => (dup64 0xffff0000ffff,9,[1,0,3,2,5,6])
+  | 23 => (mk128 0xffff0000ffff 0,7,[1,0,2,3,5])
+  | 24 => (0xffffffffffffffff,9,[0,1,2,4,3,5])
+  | 25 => (0xf000f000f000f,4,[0,1,4,5])
+  | 26 => (0x55555555,4,[1,4,2,3])
+  | 27 => (0xf0f00000f0f,5,[0,1,3,5])
+  | 28 => (3855,4,[0,1,3])
+  | 29 => (0x33333333,4,[0,2,4,3])
+  | 30 => (mk128 0x33333333 0,4,[0,2,4,3])
   | _ => (0,0,[])
-theorem s43_Y : ∀ i < 30, SliceN false s43_R s43_T (s43_zAt i) := by
+theorem s43_Y : ∀ i < 31, SliceN false s43_R s43_T (s43_zAt i) := by
   intro i hi; interval_cases i
   · exact s43_S0
   · exact s43_S1
@@ -3638,120 +5089,108 @@ theorem s43_Y : ∀ i < 30, SliceN false s43_R s43_T (s43_zAt i) := by
   · exact s43_S27
   · exact s43_S28
   · exact s43_S29
+  · exact s43_S30
 noncomputable def s43_cT : BTree (Nat × List (Nat × Nat × Nat)) := TN (TN (TN (TN (
-  TL [(0,[]),(1,[]),(0,[(1,0,3)]),(2,[]),(3,[(1,0,2)]),(4,[(1,0,3)]),(5,[]),(6,[])]) (
-  TL [(27,[(1,0,4),(1,4,5)]),(27,[(1,0,4),(0,5,6)]),(28,[(1,1,2),(0,4,6)]),(27,[(1,0,4),(1,6,5)]),(28,[]),(11,[(1,0,2),(1,1,3)]),(11,[(1,1,3),(1,0,2),(0,7,6)]),(22,[])])) (
-  TL [(19,[]),(20,[]),(0,[(0,0,1),(1,5,4)]),(21,[]),(4,[(0,0,1),(1,5,3)]),(3,[(0,0,1)]),(7,[(0,0,1)]),(4,[(0,0,1),(1,5,4)])])) (TN (TN (
-  TL [(3,[(1,0,1)]),(7,[(1,0,1)]),(13,[]),(14,[]),(11,[(1,0,1),(1,0,2)]),(15,[]),(4,[(0,0,1)]),(11,[(1,0,1)])]) (
-  TL [(3,[(0,1,2)]),(3,[(1,2,3)]),(11,[(1,0,4)]),(3,[(1,1,2)]),(3,[(0,2,3)])])) (
-  TL [(26,[]),(27,[(1,0,2),(1,6,4)]),(11,[(1,4,5)]),(3,[(0,0,2)]),(27,[(0,0,4),(1,6,1)]),(28,[(0,1,2),(1,6,0)]),(28,[(0,1,2),(1,6,3)]),(27,[(0,0,4),(1,6,2)])]))) (TN (TN (TN (
-  TL [(3,[]),(7,[]),(8,[]),(9,[]),(10,[]),(11,[(1,0,1),(1,0,2),(1,1,3)]),(11,[(1,1,3),(1,0,1)]),(12,[])]) (
-  TL [(22,[(1,1,3)]),(22,[(0,0,1),(1,5,4)]),(22,[(1,1,4)]),(22,[(1,0,4)]),(11,[(1,1,3),(1,5,6)]),(4,[(1,0,4)]),(3,[(1,0,3)]),(27,[(1,0,5),(1,4,5)])])) (
-  TL [(22,[(1,0,3)]),(11,[(1,1,3)]),(22,[(1,0,3),(1,1,3)]),(23,[]),(24,[]),(11,[(1,1,5)]),(11,[(1,0,2)]),(25,[])])) (TN (
-  TL [(11,[]),(16,[]),(0,[(1,0,4)]),(4,[(1,1,3)]),(17,[]),(4,[(1,1,4)]),(18,[]),(4,[(1,3,4)])]) (
-  TL [(28,[(0,1,2)]),(22,[(0,0,1)]),(29,[]),(28,[(0,1,2),(1,6,4)]),(27,[(0,0,4),(1,6,5)]),(28,[(1,1,2)]),(22,[(1,0,1)]),(27,[(1,0,4),(1,2,4)])])))
+  TL [(0,[]),(1,[]),(2,[]),(3,[(1,1,3),(1,0,1)]),(4,[]),(5,[]),(6,[]),(7,[])]) (
+  TL [(29,[]),(30,[]),(2,[(0,2,3)]),(3,[(1,4,5)])])) (
+  TL [(22,[(0,1,2),(1,6,0)]),(24,[(0,0,4),(1,6,1)]),(25,[]),(22,[(0,1,2),(1,6,3)]),(24,[(0,0,4),(1,6,2)]),(22,[(0,1,2)]),(26,[]),(22,[(0,1,2),(1,6,4)])])) (TN (
+  TL [(13,[]),(14,[(1,1,3)]),(15,[]),(14,[(1,1,4)]),(16,[]),(14,[(1,3,4)]),(17,[]),(18,[])]) (
+  TL [(20,[]),(27,[]),(20,[(1,1,3)]),(28,[]),(20,[(0,0,1)]),(20,[(0,0,1),(1,5,4)]),(20,[(1,1,4)]),(20,[(1,0,4)])]))) (TN (TN (
+  TL [(8,[]),(9,[]),(10,[]),(3,[(1,0,1),(1,0,2)]),(3,[(1,0,1)]),(3,[]),(11,[]),(12,[])]) (
+  TL [(24,[(0,0,4),(1,6,5)]),(24,[(0,0,4)]),(20,[(1,0,1)]),(0,[(1,0,3)]),(24,[(1,0,4),(1,2,4)]),(24,[(1,0,4),(1,4,5)]),(22,[]),(3,[(1,0,2),(1,1,3)])])) (TN (
+  TL [(19,[]),(20,[(1,0,3)]),(3,[(1,1,3)]),(2,[(1,0,1)]),(20,[(1,0,3),(1,1,3)]),(21,[]),(22,[(1,1,2)]),(23,[(1,1,2)])]) (
+  TL [(3,[(1,1,3),(1,5,6)]),(24,[(1,0,5),(1,4,5)]),(3,[(1,1,5)]),(3,[(1,0,2)]),(2,[(0,1,2)]),(2,[(1,2,3)]),(3,[(1,0,4)]),(2,[(1,1,2)])])))
 noncomputable def s43_cAt (i : Nat) : Nat × List (Nat × Nat × Nat) := s43_cT.get (0,[]) i
 noncomputable def s43_cutAt (i : Nat) : CutV := mkCutF false s43_zAt (s43_cAt i)
-noncomputable def s43_kwT : BTree KwD := TN (TN (
-  TL [(44,1,36,9,12,33),(44,1,40,5,12,33),(33,12,40,3,1,44),(3,24,12,9,1,20),(3,12,40,5,1,44),(33,12,40,5,1,44),(5,24,12,9,1,20),(44,1,40,5,36,9)]) (
-  TL [(3,12,1,10,6,9),(9,2,1,10,12,18),(9,34,8,33,1,10),(33,12,32,9,1,44),(10,1,8,3,2,9),(33,12,40,9,1,44),(44,65,100,9,12,33)])) (
-  TL [(33,12,48,10,34,20),(3,12,2,20,1,44),(3,100,48,66,2,20),(33,12,34,20,1,44),(10,100,12,66,34,44),(10,100,40,66,6,44),(44,1,38,9,12,33),(18,12,24,10,2,20)])
+noncomputable def s43_kwT : BTree KwD := TN (TN (TN (TN (
+  TL [(44,1,36,9,12,33),(44,1,40,5,12,33),(5,24,12,9,1,20),(33,12,1,44,40,5),(44,1,40,5,36,9),(44,1,12,33,40,5),(9,100,24,66,1,44),(33,12,1,44,48,10)]) (
+  TL [(9,6,1,10,12,3),(3,8,6,9,1,10),(10,1,8,3,6,9),(9,6,1,10,8,3),(9,100,12,5,65,44),(5,40,4,33,1,44),(5,40,2,33,1,44),(5,24,4,9,1,20)])) (TN (
+  TL [(10,1,8,3,2,9),(9,2,1,10,8,3),(3,40,2,9,1,10),(10,1,40,3,2,9),(9,2,1,10,40,3),(44,1,38,9,12,33),(44,1,6,9,12,33),(33,12,1,44,2,9)]) (
+  TL [(9,100,1,44,104,5),(5,40,34,9,1,44),(44,1,40,5,34,9),(9,34,1,10,40,3),(5,40,36,9,1,44),(3,40,34,9,1,10),(44,65,40,5,100,9),(9,100,65,44,40,5)]))) (TN (TN (
+  TL [(9,2,1,10,12,3),(3,12,2,5,1,10),(3,24,12,9,1,20),(33,12,1,44,40,3),(44,1,12,33,40,3),(9,2,8,3,1,10),(33,12,1,44,32,9),(10,100,12,66,34,44)]) (
+  TL [(3,8,34,9,1,10),(10,1,8,3,34,9),(9,34,1,10,8,3),(9,34,8,33,1,10),(33,12,34,5,1,44),(44,1,12,33,34,9),(10,1,24,3,2,9),(18,12,2,5,1,10)])) (
+  TL [(9,2,1,10,12,18),(33,12,36,5,1,44),(44,1,12,33,36,9),(10,100,40,66,2,44),(18,100,2,5,48,66),(3,12,6,9,1,10),(3,12,6,5,1,10),(9,100,65,44,12,5)]))) (TN (TN (TN (
+  TL [(66,24,68,9,65,20),(33,12,48,10,1,44),(44,1,40,3,34,9),(44,1,40,3,12,33),(44,1,34,9,12,33),(3,12,24,10,2,20),(33,12,34,20,1,44),(10,1,12,3,2,9)]) (
+  TL [(9,2,24,3,17,10),(33,12,32,5,1,44),(44,17,40,5,36,9),(44,17,36,9,12,33),(5,40,2,9,1,44),(5,40,4,9,1,44),(5,88,76,9,1,20),(33,76,1,44,104,5)])) (TN (
+  TL [(9,100,8,33,65,44),(44,65,100,9,12,33),(33,12,1,44,32,5),(33,12,1,44,2,5),(9,100,8,5,65,44),(18,12,16,10,2,20),(9,2,1,10,76,18),(18,12,2,20,1,10)]) (
+  TL [(9,2,12,3,1,10),(33,12,1,44,34,5),(18,12,24,10,2,20),(9,6,1,10,8,5),(5,40,6,9,1,44),(10,1,2,9,12,33),(33,12,1,10,2,5)]))) (TN (TN (
+  TL [(5,24,12,3,1,20),(44,1,40,5,12,3),(3,12,1,44,40,5),(44,1,40,5,6,9),(44,1,6,9,12,3),(44,1,12,3,40,5),(10,100,40,66,6,44),(3,8,2,9,1,10)]) (
+  TL [(33,12,40,9,1,44),(9,100,24,33,1,44),(33,76,1,44,48,9),(10,1,8,3,2,5),(5,2,1,10,12,18),(44,1,56,5,36,9),(44,1,12,33,56,5),(5,104,100,9,1,44)])) (
+  TL [(44,65,12,33,100,9),(9,100,1,44,76,5),(33,76,100,5,1,44),(9,100,76,5,1,44),(33,76,1,44,100,5),(9,6,12,3,1,10),(33,12,1,44,36,5),(33,12,1,44,6,5)])))
 noncomputable def s43_kwAt (i : Nat) : KwD := s43_kwT.get (0,0,0,0,0,0) i
+noncomputable def s43_kcT : BTree (List Nat) := TN (TN (TN (
+  TL [[2,1,3],[4,0,5],[6,0,7],[8,6,9,10,11,12],[13,14,7],[15,16,17],[18,11,19],[10,12,20]]) (
+  TL [[54,32,64],[65,66,67],[68,41,62],[69,1,42],[70,1,42],[69,1,43],[71,72,73,74,1,75],[76,1,42]])) (TN (
+  TL [[21,38,39],[40,41,22],[40,41,42],[21,12,42],[21,38,43],[44,41,22],[32,46,47],[48,49,50]]) (
+  TL [[89,0,90],[91,92,54],[93,0,94],[95,4,96],[97,98,99],[100,4,99],[101,32,99],[100,102,103]]))) (TN (TN (
+  TL [[21,12,22],[24,1,19],[2,25,26],[27,28,29],[17,15,16],[31,32,33],[34,35,36],[21,0,22]]) (
+  TL [[77,1,43],[78,1,79],[80,81,82],[83,0,22],[16,84,85],[86,12,20],[83,12,22],[32,48,87]])) (TN (
+  TL [[51,48,52],[32,48,53],[32,48,54],[55,49,56],[57,58,50],[59,0,60],[61,0,62],[61,38,63]]) (
+  TL [[104,12,105],[71,27,107],[108,27,36],[21,109,110],[21,37,42]])))
+noncomputable def s43_kcAt (i : Nat) : List Nat := s43_kcT.get [] i
 def s43_permAt : Nat → List Nat
   | 0 => []
   | _ => []
-noncomputable def s43_t : FTabs := ⟨85, s43_cutAt, [(3,8),(10,1024),(9,512),(5,32),(18,262144),(20,1048576),(66,mk128 4 0),(33,0x200000000),(44,0x100000000000)], 23, s43_kwAt, 1, s43_permAt⟩
+noncomputable def s43_t : FTabs := ⟨68, s43_cutAt, [(3,8),(10,1024),(9,512),(5,32),(18,262144),(20,1048576),(66,mk128 4 0),(33,0x200000000),(44,0x100000000000)], 111, s43_kwAt, 61, s43_kcAt, 1, s43_permAt⟩
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 theorem s43_W : FTabsP false s43_R s43_T s43_t :=
   ⟨cutsGoodF s43_Y (by decide +kernel),
    by decide +kernel,
-   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s43_T (s43_kwAt j)) 23 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => kwOK s43_T (s43_kwAt j)) 111 0 = true) i (Nat.zero_le i) hi,
+   fun i hi => span_ok (by decide +kernel : span (fun j => (s43_kcAt j).all (fun e => Nat.blt e 111)) 61 0 = true) i (Nat.zero_le i) hi,
    fun i hi => span_ok (by decide +kernel : span (fun j => symOK s43_T (s43_permAt j)) 1 0 = true) i (Nat.zero_le i) hi⟩
 def s43_st5 (_ : Nat) : List Nat := []
 theorem s43_I5 : LevelNF false s43_T 5 0 s43_st5 := by intro j hj; omega
 noncomputable def s43_stT6 : BTree (Nat × Nat) := 
-  TL [(0x1800600a04f00e,274498),(0x1800605000a00e,274498),(0x42035006051045,67),(0x42035052045002,67),(0x53035006045002,67),(0x3500605000a002,274498),(0x42006051003001,84),(0x4c055003002001,67)]
+  TL [(0x600402001f009,98327),(0x6004021020009,98327),(0xf004021020002,98327),(0x23022003002001,24)]
 noncomputable def s43_st6 (i : Nat) : List Nat := getW swAt (s43_stT6.get (0,0) i)
 noncomputable def s43_hT6 : BTree (List Nat) := 
-  TL [[6],[6],[0x2c01000d,4131211],[0x2c01000d,4129163],[0x802c00700d],[],[0x2c01002700d,4098187],[81928]]
+  TL [[6],[6],[],[45063]]
 noncomputable def s43_h6 (i : Nat) : List Nat := s43_hT6.get [] i
 noncomputable def s43_chk6 (j : Nat) : Bool := stOKF false s43_T s43_t 5 0 s43_st5 (s43_st6 j) (s43_h6 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s43_C6 : sp s43_chk6 8 0 := span_ok (by decide +kernel)
-theorem s43_I6 : LevelNF false s43_T 6 8 s43_st6 := levelStepF s43_B s43_W s43_I5 s43_C6
-noncomputable def s43_stT7 : BTree (Nat × Nat) := TN (TN (TN (TN (
-  TL [(0x1803a00600a00e,274498),(0x1802d03a00300e,274498),(0x1803a00600300e,274509),(0x3500600a00e001,274498),(0x3500600300e001,274509),(0x3500600a00300e,274498),(0x4203500600a00e,67),(0x3502d00600300e,274498)]) (
-  TL [(0x6003064002001,344130),(0x35006003002001,274548),(0x35006075002001,274498),(0x35006076002001,274498),(0x600a04f002001,0x43042018),(0x1807700a002001,274498),(0x7800600a002001,274498),(0x1800600a002001,274553)])) (
-  TL [(0x35006045003002,274509),(0x35063006045002,274498),(0x35006045064002,274498),(0x42035006045002,274519),(0x6045065003002,274485),(0x35006045003002,0x43042066),(0x35006045003002,380994),(0x35006045003002,344130)])) (TN (TN (
-  TL [(0x604f00300e002,0x43042018),(0x1800600305a001,274509),(0x18006003002001,274524),(0x1800600305a001,274524),(0x1800600305a001,380994),(0x1805e003002001,380994),(0x1805e00a002001,274498),(0x1805e003002001,274509)]) (
-  TL [(0x18080003002001,274508)])) (
-  TL [(0x6c00600a002001,274498),(0x6c006003002001,274509),(0x6c006003002001,446530),(0x1800600a002001,274542),(0x6f006003002001,274456),(0x70006003002001,462872),(0x600a059002001,0x43042035),(0x6072003002001,274498)]))) (TN (TN (TN (
-  TL [(0x4203500600300e,274509),(0x4d03500600300e,67),(0x35006056003002,274498),(0x3500600300e002,0x43057042),(0x3500600300e002,0x43058042),(0x600a05900e001,0x43042018),(0x1800600a05a001,274498),(0x600a05b00e001,0x43042018)]) (
-  TL [(0x1807a00a002001,274498),(0x605000a002001,0x43042018),(0x1800607b002001,274509),(0x1807c003002001,274509),(0x7d006003002001,274509),(0x1807e003002001,274509),(0x1800607f003001,274509),(0x55006003002001,274509)])) (
-  TL [(0x6067003002001,274456),(0x1800600a068001,274498),(0x18006003068001,274509),(0x18006069002001,274498),(0x18006003002001,274538),(0x18006069068001,274498),(0x18006003068001,274538),(0x1800606b002001,274509)])) (TN (
-  TL [(0x1805e003002001,389186),(0x6000600a002001,274498),(0x60006003002001,274509),(0x60006003002001,380994),(0x1800600a002001,274529),(0x18006003002001,381025),(0x35006045003002,401474),(0x3500600a045002,274498)]) (
-  TL [(0x3500605600a002,274498),(0x7303500600a001,274498),(0x600a05b002001,0x43042035),(0x600a072002001,274498),(0x3500604f003002,274498),(0x35006051003001,274498),(0x35052003002001,274498),(0x35006003002001,274515)])))
+private theorem s43_C6 : sp s43_chk6 4 0 := span_ok (by decide +kernel)
+theorem s43_I6 : LevelNF false s43_T 6 4 s43_st6 := levelStepF s43_B s43_W s43_I5 s43_C6
+noncomputable def s43_stT7 : BTree (Nat × Nat) := TN (TN (
+  TL [(0x1700f004003009,98333),(0x1d00f004003009,24),(0xf004003009002,0x18024017),(0xf004003009002,0x18025017),(0x4020026009001,0x18017006),(0x4020027009001,0x18017006),(0x401f003009002,0x18017006),(0xf02800401a002,98327)]) (
+  TL [(0xf00402f002001,98327),(0x402001f002001,0x18017006),(0x4021020002001,0x18017006),(0x22004003002001,98333),(0x6030003002001,98339)])) (
+  TL [(0xf00401a003002,0x18017029),(0x4020026002001,0x1801700f),(0x4020027002001,0x1801700f),(0xf00402a003001,98327),(0xf02b003002001,98327),(0xf004003002001,98348),(0xf004003002001,98349),(0xf00402e002001,98327)])
 noncomputable def s43_st7 (i : Nat) : List Nat := getW swAt (s43_stT7.get (0,0) i)
-noncomputable def s43_hT7 : BTree (List Nat) := TN (TN (TN (TN (
-  TL [[0x4001006003005,0xfa873403e9081,4100240],[0x1006004002005003,7,4100237],[0x1001008005006003,7,4106630],[0xa009004,0xfb071003e91c2],[0x500a009008007,4098497],[0x100d00900200a004,20494,0xfb201c03e8800],[0x100a00d00e005009,4,0xfa400403e8800,0xfb201403ec143,0xfb252803e9149,4112716],[0x700400200a009,4100556]]) (
-  TL [[0x102600901002700d,44,10254854],[0x804a00700d,4100544],[180235,0xfa461403e91c0,0xfa462403e9186,0xfa464c03e9191],[0x100d02c00b008007,16,0xfb061803ec1c0],[24597,0xfc481009c4a00],[0xd025004],[0x2702600d004],[0x2802300d004]])) (
-  TL [[0x5007010012011,0xfa223403ef1c7],[0x202b00d004,0xfc063803ef184],[0x702c01000b00d,0x271680003e8800,0x271881c03f01c7,0xfc264409c6a09],[0x102d00d008007004,2],[0xc01302d00d004,0xfc064c03e8981],[0x1202d00500d00b],[0x9008011012,0xfc232003f01c7,0xfc023403f008b],[0x1100901200d]])) (TN (TN (
-  TL [[0x6001008,10242561],[0x1008022017001007,16],[0x10008022023007],[0x10008022007,4098438],[0x24017008,4129159],[0x1024025008],[0x1602500b004],[0x10008022025007]]) (
-  TL [[0x10008014007,10256911]])) (
-  TL [[0xd014004],[0x10008005014007],[0x1000a01400d],[0x1400d004],[0x3100c007030008,4108683],[0x30008031,4108683],[10,0xfc480403eca00,4135187],[0x102600501000d004,39,4135116]]))) (TN (TN (TN (
-  TL [[0x100900200800f007,83927044],[0xa010008005009,0xfa450403e8800,0xfb451403ec003,0xfb601c03e8946,4100425],[0x1200500d011004],[28676],[77831,4114945],[24596,0xfb281009c4a01],[0x1701600100b004,4098441],[24596,0xfb281009c5201]]) (
-  TL [[0xd014004],[0x6015004,0x271c81009c5200],[0x1002f008030007],[0x10008030007],[0x10008005030007],[0x10008014007],[81928],[81928,0x272084003ef18b]])) (
-  TL [[0xc030031,4098436],[0x101400d004],[0x8001010014007],[0x1400d004],[0x8010014007],[0x1400d004],[0x8010014007],[0x8010014007]])) (TN (
-  TL [[0x24025008],[0x2701602600b004],[0x1008022026005007,16],[0x24027008],[0x2801602300b004],[0x23028008],[0x1100900d012004],[0x100500201100d004,18]]) (
-  TL [[0x1200501100d004],[0x900a00d,4100491],[10,0x271c80403eca00,4137235],[0x104700502600d004,39,4137167],[0x500b00202c008,0xfb860403f1180,4139411],[0x2702c01000b00d,0xfa270409c5a00,0xfce64403f318f,10254867],[0xb02c01000d,0x271880403e89c0,4129169],[0x2c00b00800d007,0x271a80403e89c0]])))
+noncomputable def s43_hT7 : BTree (List Nat) := TN (TN (
+  TL [[0x2006003004005],[0x6008007003,0xfa450403e8800,0xfbe51403ea803,0xfae01c03e8946,4100425],[20489],[40965,4114945],[24587,0xfb08103a98a01],[24587,0xfb08103a99201],[0x6001007,61442561],[0x100800201d019009,5,0xffc63803f7984]]) (
+  TL [[0x32018008007005,0xfaa61803ea9c0],[24588,0xffe8103a98a00],[0x600c009,0xea668103a99200],[45063,0xea6884003f798b],[0x800700b005,61448719]])) (
+  TL [[0x2001e01f019018],[6,0xffe80403ec200,4143379],[6,0xea6680403ec200,4143379],[0x19032018008,0xfa27041395200,0xff4644041498f,20580883],[0x32019018008,0x4e8480403e89c0,4182417],[0x1032019018007005,8,0x4e5480403e89c0],[0x7036008019005,4100544],[204824,0xfa461403e91c0,0xfa462403e9186,0xfa464c03e9191]])
 noncomputable def s43_h7 (i : Nat) : List Nat := s43_hT7.get [] i
-noncomputable def s43_chk7 (j : Nat) : Bool := stOKF false s43_T s43_t 6 8 s43_st6 (s43_st7 j) (s43_h7 j)
+noncomputable def s43_chk7 (j : Nat) : Bool := stOKF false s43_T s43_t 6 4 s43_st6 (s43_st7 j) (s43_h7 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s43_C7_0 : sp s43_chk7 32 0 := span_ok (by decide +kernel)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s43_C7_1 : sp s43_chk7 32 32 := span_ok (by decide +kernel)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s43_C7_2 : sp s43_chk7 17 64 := span_ok (by decide +kernel)
-private theorem s43_C7 : sp s43_chk7 81 0 := (range_split s43_C7_0 (range_split s43_C7_1 s43_C7_2))
-theorem s43_I7 : LevelNF false s43_T 7 81 s43_st7 := levelStepF s43_B s43_W s43_I6 s43_C7
+private theorem s43_C7 : sp s43_chk7 21 0 := span_ok (by decide +kernel)
+theorem s43_I7 : LevelNF false s43_T 7 21 s43_st7 := levelStepF s43_B s43_W s43_I6 s43_C7
 noncomputable def s43_stT8 : BTree (Nat × Nat) := TN (TN (TN (TN (
-  TL [(0x3a00600300e002,0x43042018),(0x600300e002001,0x43042035),(0x3500600300e002,274498),(0x600a00300e001,0x43042018),(0x1800600a00e001,274498),(0x2d00600300e001,0x43042018),(0x1800600300e001,0x4304d042),(0x1800600300e001,274509)]) (
-  TL [(0x63006003002001,0x43042035),(0x6003064002001,0x43042035),(0x35006003002001,0x43042088),(0x35006003002001,0x43057042),(0x6089003002001,0x43042035),(0x35006003002001,0x43042066),(0x35006003002001,0x43058042),(0x35006003002001,380994)])) (TN (
-  TL [(0x45065003002001,0x43018006),(0x18006003002001,0x43084042),(0x6045003002001,0x5d042018),(0x6003068002001,0x43042018),(0x18006003068001,274498),(0x606b003002001,0x43042018),(0x1800606b002001,274498),(0x6c006003002001,274498)]) (
-  TL [(0x18006003002001,0x4305704d),(0x18006003002001,0x4305804d),(0x600300200108e,0x4304d018),(0x18006003002001,0x4308104d),(0x6003059002001,0x4304d018),(0x63006003002001,0x4304d018),(0x600308f002001,0x4304d018),(0x18006003002001,0x4308c04d)]))) (TN (TN (
-  TL [(0x1800600305a001,274498),(0x5e006003002001,0x43042018),(0x1805e003002001,274498),(0x60006003002001,274498),(0x18006003002001,274529),(0x600a002001082,0x43042018),(0x6003002001082,0x4304d018),(0x6003002001082,0x5d042018)]) (
-  TL [(0x6003059002001,0x62042018),(0x63006003002001,0x62042018),(0x18006003002001,0x62057042),(0x18006003002001,0x62058042),(0x600a059002001,0x43042018),(0x6300600a002001,0x43042018),(0x1800600a002001,0x43057042),(0x8b006003002001,0x43042018)])) (
-  TL [(0x3a006003002001,0x4304d018),(0x6303a003002001,0x43042018),(0x1803a003002001,0x43058042),(0x3a006003002001,0x5d042018),(0x70006003002001,0x4301803a),(0x18006003002001,0x43086042),(0x3a006003002001,0x71042018),(0x35006003002001,0x43087042)]))) (TN (TN (TN (
-  TL [(0x6056003002001,0x43042018),(0x2f006003002001,0x43042018),(0x18006003002001,0x43081042),(0x305900e002001,0x43042018006),(0x600300e002001,0x43042018063),(0x600300e002001,0x43057042018),(0x600300e002001,0x43058042018),(0x600305a002001,0x43042018)]) (
-  TL [(0x35006003002001,0x4308a042),(0x35006003002001,344130),(0x18006003002001,0x62087042),(0x1800600a002001,0x43087042),(0x18006003002001,0x4304d087),(0x18006003002001,0x43057087),(0x18006003002001,0x43058087),(0x18006003002001,0x5d087042)])) (TN (
-  TL [(0x18006003002001,0x4306e042),(0x18006003002001,274542),(0x600a002001085,0x43042018),(0x6003002001085,0x4304d018),(0x3a006003002001,0x43042035),(0x3a006003002001,0x62042018),(0x3a00600a002001,0x43042018),(0x2d03a003002001,0x43042018)]) (
-  TL [(0x6080003002001,0x4304d018),(0x18006003002001,0x4304c04d),(0x604f003002001,0x43042018),(0x607f003002001,0x43042018),(0x63006003002001,0x5d042018),(0x18006003002001,0x43090042),(0x18006003002001,0x5d057042),(0x18006003002001,0x5d058042)]))) (TN (TN (
-  TL [(0x6045003002001,0x43042035),(0x35006045003002,274498),(0x6045003002001,0x62042018),(0x600a045002001,0x43042018),(0x6045003002001,0x4304d018),(0x63006045002001,0x43042018),(0x18006045002001,0x43057042),(0x83006003002001,0x43042018)]) (
-  TL [(0x18006003002001,0x4308c042),(0x600a00200108d,0x43042018),(0x605600a002001,0x43042018),(0x600a05b002001,0x43042018),(0x8b00600a002001,0x43042018),(0x1800600a002001,0x4308c042),(0x1800600a002001,0x43058042),(0x18006003002001,0x4304c042)])) (
-  TL [(0x35006003002001,401474),(0x600a003002001,0x43042035),(0x3500600a002001,274498),(0x2d006003002001,0x43042035),(0x35006003002001,0x43042073),(0x35006003002001,0x4304d042),(0x35006003002001,274509),(0x6003059002001,0x43042035)])))
+  TL [(0xf004003009002,98327),(0x4020003009001,0x18017006),(0x6004020009001,98327),(0xa004003009001,0x18017006),(0x6004003009001,0x1801d017),(0x6004003009001,98333),(0x3026009002001,0x18017006004),(0x4003009002001,0x18017006028)]) (
+  TL [(0x4030003002001,0x1801d006),(0x6004003002001,0x1802301d),(0x401f003002001,0x18017006),(0x28004003002001,0x3c017006),(0x6004003002001,0x18042017),(0x6004003002001,0x3c024017),(0x6004003002001,0x3c025017)])) (
+  TL [(0xf004003002001,98333),(0x4003026002001,0x1801700f),(0x28004003002001,0x1801700f),(0x400303a002001,0x1801700f),(0xf004003002001,0x18024017),(0x403b003002001,0x1801700f),(0xf004003002001,0x18017029),(0xf004003002001,0x18025017)])) (TN (
+  TL [(0xf00401a003002,98327),(0x2800401a002001,0x18017006),(0x6004003035001,98327),(0x4036003002001,0x18017006),(0x6004036002001,98327),(0x6004003002001,0x18037017),(0x6004003002001,98359),(0x16004003002001,0x1801700f)]) (
+  TL [(0x4020026002001,0x18017006),(0x28004020002001,0x18017006),(0x6004020002001,0x18024017),(0x3f004003002001,0x18017006),(0x6004003002001,0x18040017),(0x4020027002001,0x18017006),(0x3f004020002001,0x18017006),(0x6004020002001,0x18040017)]))) (TN (TN (
+  TL [(0x4003009002001,0x18024017006),(0x4003009002001,0x18025017006),(0x6004003031001,98327),(0x32004003002001,0x18017006),(0x6032003002001,98327),(0x33004003002001,98327),(0x6004003002001,98356),(0x401a003002001,0x1801700f)]) (
+  TL [(0xf004003002001,245783),(0xf004003002001,0x1803d017),(0xf004003002001,253975),(0x6004003002001,0x18025038),(0x4003026002001,0x39017006),(0x28004003002001,0x39017006),(0x6004003002001,0x39024017),(0x6004003002001,0x39025017)])) (TN (
+  TL [(0x28016003002001,0x18017006),(0x6016003002001,0x18025017),(0xf004003002001,0x18038017),(0xf004003002001,233495),(0x4020003002001,0x1801700f),(0xf004020002001,98327),(0xa004003002001,0x1801700f),(0xf004003002001,0x1801d017)]) (
+  TL [(0x6004020002001,0x18025017),(0x6004003002001,0x18023017),(0x6004003002001,0x1802401d),(0x6004003002001,0x1802501d),(0x4003026002001,0x1801d006),(0x28004003002001,0x1801d006),(0x4003041002001,0x1801d006),(0x6004003002001,0x1804001d)])))
 noncomputable def s43_st8 (i : Nat) : List Nat := getW swAt (s43_stT8.get (0,0) i)
 noncomputable def s43_hT8 : BTree (List Nat) := TN (TN (TN (TN (
-  TL [[0x1008005006003,0x271280403e99c1,0x271480803e91c2,0xfa422009c5a05,0xfae75003eb18d,4100247],[0x100700400a002009,0xc00800b,0xfa470c03e89c2,0x271882003ec1c5,0x271a82c03e91c9,4100558],[0xa00f005009,0x271e80409c71c1,0x272271009c81c2,0xfa201809c9204,0xfa401c09c99c6,0xfb802c03ec149,0x272853403e880c,0x272a54003e900f,4112722],[0x100200a009001004,86021,0x271c81003e99c3,0x272c33803e8807],[0x1015005001009004,10,0x271270803e9142,0x271e80c09c6183,0xfa201803ec144,0xfa401c09cb8c6,0x273012c03ec149,4122960],[0x101400200900100a,28676,0x271480803e9002,0x272081003e9004],[0x1018009008001007,0x500400200a,10258947],[0x1008007009005001,102410,0x271670803e8941,0x272480c09c6983,0xfa451c03e8806,0xfbc52c03ec009,4124685]]) (
-  TL [[0x104900200500d004,12,0x275480403ee1c0,0xfc065403ef18b],[0x100900200500d00b,0x100a00700802c010,39,0x275680803e89c0,0x278c81c03e8807,0x278e83803f01ce,0xfcc65809e4210,0x279286803f3998],[0x100d008029005004,172044,0xfa262c03e89c0,4143509],[0x100d005007008004,184322,0x275880409ca1c0],[0x103a00200500d008,40964,0xfa462003e91c0,10375700],[0x101000b03f00500d,0xa02a00c008,0x275c70403e91c0,0xfa461c03e9186,0xfa462403e9188,0xfa462c03e918a,0xfa403c03f308e,0xfa465409e590f,0xfa406403e9198,4100122],[0x1002008010005007,0xd00400b01304b,0xfba70409ca9c0,4123015],[0x1300900a008,0x275e70403f0141,0xfce03003f014b,4100431]])) (TN (
-  TL [[0x101302203000d004,135180,0xfa262009d6a05,4129178],[0x1022007008001004,53253],[0x101a008011001012,208901,0x275e81003f0184,0xfc004803f01ce,4128788],[0x1008004034002014,0x103501300d001007,0xc00500b,0x276682c09d9208,0x276a84009da20d],[0x100d004008014002,0x103501a007013036,29,0x276e62409db186],[0x100800100d002004,0x100501d013024014,106508,4108683],[0x100d004008014002,0x103801a007013037,29,0x277062409da186],[0x100d004008014002,0x1d03a01a007013,0xfa452009dc986,0x277664c09dd189]]) (
-  TL [[0x100b01e008001007,0x6010005],[0x1008010020001007,0x600501a01f01d],[0x1010001030008007,0x6005019,0x27a680803ef1c2,0x27aa81009ea203],[0x100501f00801b007,4112,10400020],[0x1005007001014008,24621,10402311],[0x100500100705401c,24624,0xfbc60403ef180,0xfa260c03eb182,0xfbc35003ef184],[0x102d022001031030,0x1006005008019007,31,0xfbc60403ef180,0xfa473803ef184,4110743],[0x100501f01e008007,4112]]))) (TN (TN (
-  TL [[0x100701300800200b,16406,0xfc051c09cb986,0x273a64409ce189],[0x101600100b002008,0x6005004,0xfac62003eb187,0x273c85403eb189],[0x100701300800200b,16406,0xfac51c09cf986,0x274264409d0189],[0x100701300800200b,16406,0xfc051c09d1186,0x274864409d1989],[0x100701300800200b,16406,0xfc051c09d2986,0x274c64409cd989],[0x101f00100b017004,90118,0xfac70c09cba01,0x274481009cfa03,10299909],[0x1010008001017007,24581,0x274080c09cd201,0x273681409d1a04],[0x1027005001017008,6,0x273c80c09cea01,0x274c81409d2204]]) (
-  TL [[0x1005001002014008,24620],[0x100100200d01c004,77829],[0x100200700801e004,0xd005001],[0x1008010013020007,0x6005004001002],[0x100500400101400b,0x1600601f,0x279a60409cb180,10353028],[0x100501c00d001004,21],[0x101f00101e00d004,20500],[0x100500200d01c004,4108]])) (
-  TL [[0x1001007006008003,5,0xfac63409c5a00,0x277a45c03e898e],[0x4000d002004,0xfac62c03eb1c0,0xfac65403eb094],[0x1041008010002007,16403,0xfae61c03eb9c0],[0x1005003001008006,208959,0xfa463803eb18d],[0x31042043008,0xfa461c03e91c0,0xfa462403e9188,0xfac63403e918a,0x277c86803e918f],[0x100400b044001007,0x6010005008,4098439],[0x3f005003008006,0xfa463803eb18d,10350871],[0x1008004005002007,0x1000900d00b03b,0xfba70403ec1c0,4112775]]))) (TN (TN (TN (
-  TL [[0x101a00801100d004,0x1200100c005,10263044],[0x100400b005006003,12,0xfa405c03e9184],[0x100400b00801b007,0x101000501a],[0x6016014008,0xfb881409cca02,0x272c82803efa09,4127247],[0x1601d01c004,0xfb881403eb203,4125197],[0x1601f01e007004,10265092],[0x21013020007,0x272a81003eba03,4123145],[0x100700801700200b,0xc005013016,0xfc072409cba08,0xfac73809cd20b,0x273684003e8990]]) (
-  TL [[0x100b04c005008007,65549,0xfba70403ec1c0,0x279844003ec187],[0x4d01000900d00a,0xfa450809d81c1,0x279223003f284b,4100431],[0x100400100204e007,0x101000501b008013,6],[0x100100404f04e01b,0x6005014,0xfb060c03ec180,0xfba64c03ee810,4098452],[0x100801b002001007,0x601000500401f],[0x1022008007002004,13],[0x1050008010002007,16403,4123015],[0x101b00101304e008,0x604c00501a]])) (TN (
-  TL [[0x1001008013007002,0x100d00b03b010004,24581,4123015],[0x100d004008014002,0x103d01a00701303c,29,0x276a62409de186],[0x600100d014004,0x276880809d9201,0xfba71409dca04,10347013],[0x1005001010014007,32774,0xfac70809d9a01,0x277481009dc202,10332677],[0x103f004005002008,0xa02a03e007,0xfc070403e91c0,0xfa462003e9187,0xfa466803e9189],[0x1008004001002006,0x2e03f005007003],[0x1001004006005003,192533,0x271280003e9000,0xfac03803e9184,0xfa405c03eb9d4],[0x1004005006002003,28673,0x271480003e9000,0xfa425003e9184]]) (
-  TL [[0x1005001007014008,24661,0xfbc63803e898d,0x27b285c09ec213],[0x101f008010020007,4101,0x27b244c03eb88f],[0x100201600100b008,0x600c005,0x278a81009cc9c0,0xfbe62009e6987],[0x100200800100b014,0x700c005,0xfbe60803ef980,0x27ae82c03ef984],[0x101604900100801c,0x601300501a,0xfac60803f0181,0xfc061003e9183],[0x100800d001007004,84025346],[0x501600101e008],[0x104b001013020008,0x600501a]]))) (TN (TN (
-  TL [[0x101200d005002004,0x2a00c009008029,0xfc070c03e89c0,0x274e81803ee9c5,0xfc066003e898b],[0x101200d00b011004,0x902902d,0x272660409d4180,0xfa250c03f0142,0x275261003ef144,0x275632009d51c7,0xfc002c09d61c9,0x275c53c09d688d,0x275e64403ee950,0x276064c03ee952],[0x100200100d012004,0x2e013005008011,10304004],[0x100201100100d004,0x1202f015005014,10306052],[0x1008007001012011,0x6030005,0xfa201003e8980,0xfbc73809d4a04,0xfa205003e89d2,10324244],[0x202b00d004,0xfbc62c09d5204,4129173],[0x102200800700d004,2,10314243],[0x100c005032001004,13,0xfa465403e898b]]) (
-  TL [[0x101e002007008004,16830469],[0x600100d017004,0xfac70c09cba01,0x279e81009e7203,0x27a081403ee9c5],[0x100501401100d004,0x1200102f015,0x27a244809e0a04],[0x1005001004051014,6,0x27a460409cc180,0xfae74009e1984,4110807],[0x101500501c00d004,1],[0x101402f01e00d004,4101],[0x102f001004052020,0x6005014,0xfae60803ee980,0xfba61003ee983,0xfae23403e8985,4098192],[0x1002008010020007,0x100500400b053]])) (
-  TL [[0x100400900200800a,0x1300d007,0xfa453c09d39c1],[0x100a00d005009004,0xc008046002,0x275080409c7200,0x277e33809c9a02,10354963],[0x100d00a004005009,70,0x271e80009c6180,0xfa450809e09c1,0x278472003ec144,0x278823009e184b,0xfba54003e914f,4112722],[0x100400b00200a009,0x700c00d,0x272080003e9000,0xfa460803f01c1,0xfa474c03e9183,4100566],[0x100400b00d00a009,0x700c008,0x278481c03e89c1,0xfa464c03e9192],[0x1002008005009007,0x100d01000400b02a,10,0xfbc70409c8a00],[0x100a007008009005,16,0x272480009c6980,0x275270403e8941,0xfa253003ef14b,0xfa453c03ef00d],[0x102c00200500b008,10,0x278a80403ee1c0,0x277e62003ef987,0xfca66803f29cf]])))
+  TL [[0x6004003,0x4e2880413899c1,0xea62710138a9c2,0xfa20183a99204,0xfa401c138b1c6,0xfbe02c03ea949,0xea6653403e880c,0xea6854003e900f,4106578],[0x1002006001003009,20492,0x4e2681003ea1c3,0xea6a33803e8807],[0x600c009001003,0x4e2e70803e9142,0x4e2880c138c183,0xfa201803ea944,0xfa401c138c8c6,0xea6c12c03ea949,4145488],[0x100b002003001006,20489,0x4e3480803e9002,0x4e2a81003e9004],[0x1006007003001005,8205,61442563],[0x1006005007001003,14,0x4e3670803e8941,0xea6480c138e183,0xfa451c03e8806,0xfde52c03ea809,4159501],[0x601100b007,0xfbe8143a9ba02,0xea6a82803fb209,4129295],[0x11013012009,0xfbe81403ea203,4160013]]) (
+  TL [[0x100300100500b007,24643,0xfde63803e898d,0xea8a85c3aa2213],[0x1015007008016005,4099,0xea8a44c03e988f],[0x1002011001018007,0x600d003,0x4e808103a9b9c0,0xfc06203aa1187],[0x1033010001007012,0x600a003,0xfa860803ff181,0xffc61003e9183],[0x1007008001009005,50544642],[0x3011001014007],[0x103700100a016007,0x6003010]])) (
+  TL [[0x8006005007003,0xea64800138e180,0x4e5270403e8941,0xfa253003f794b,0xfa453c03f780d],[0x1032002003018007,0x6005004,0x4e8080403ef9c0,0xea7462003fb187,0xfc066803f01cf],[0x1033002019003009,0x6005004008,0xea7080403ef9c0,0xffc65403f798b],[0x1002032018003008,0x6004007019,0x4e5480803e89c0,0xea7881c03e8807,0xea7a83803ff1ce,0x10526583a9f210,0x4e8286803fd198],[0x1008003007009005,212994,0x4e568043a999c0],[0x1002008019003007,0x6004009035,0xfa462003e91c0,61471252],[0x101801902b003008,0x601b004007,0xea7270403e91c0,0xfa461c03e9186,0xfa462403e9188,0xfa462c03e918a,0xfa403c041488e,0xfa46543aa010f,0xfa406403e9198,4100122],[0x100700a003008005,225282,0xfd07043a9a1c0,4145543]])) (TN (
+  TL [[0x101c01a019018009,12318,0x4e2c6041394180,0xfa250c0401142,0x4e5261003f7944,0x4e543203a9c1c7,0xffc02c13959c9,0xea7253c139588d,0x4e5864403f4150,0x4e5a64c03f0152],[0x500201d019009,0xfde62c3a9c204,4190613],[0x100800900700b002,0x102201000500a021,19,0x4e6c624139a986],[0x1005007001002009,0x100a00802300b019,0x10006004003013,4104587],[0x100800900700b002,0x102501000500a024,19,0x4e6c624139a986],[0x100700800a002005,50491393,4145543],[0x100800900700b002,0x102901000500a028,19,0x4e72624139c186],[0x102b009002003007,0x601b01f005,0xffc70403e91c0,0xfa462003e9187,0xfa466803e9189]]) (
+  TL [[0x100300900101800b,0x11006015,0xea846043a9a980,61460868],[0x1003019001012009,24588],[0x1015019001014009,0x600300b],[0x1003019002012009,16797700],[0x1014002009007005,16809987],[0x100300100903d00b,6,0xea866043a9b180,0xfa67403a9d984,4102615],[0x100c003019012009,1],[0x100b03c019014009,4099]]))) (TN (TN (
+  TL [[0x11015014009005,61446660],[0x1700a016005,0xea6881003e9a03,4145673],[0x100a018008007002,0x900f011005,0xfce51c138c986,0x4e446441390989],[0x1011001018002007,0x6005004003009,0xfa862003ea187,0x4e4685403ea189],[0x100a018008007002,0x900f011005,0xfa851c1392186,0x4e466441392989],[0x100a018008007002,0x900f011005,0xfce51c138c986,0x4e446441390989],[0x100a018008007002,0x900f011005,0xfce51c138c986,0x4e4c6441390989],[0x100801a003002009,0x100601b004007005,25,0xffc70c03e89c0,0x4e4e81803f01c5,0xff466003e898b]]) (
+  TL [[0xa003007006,0x4e5870403fd141,0xff403003ff14b,4100431],[0x1038008003007005,24,0xfc070403ea9c0,0xea8244003ea987],[0x39019003008006,0xfa450813969c1,0x4e8223003f004b,4100431],[0x103a007008002005,10,4145543],[0x100300100200b007,24626],[0x1019001002012009,83927043],[0x1002009007014005,0x8003001],[0x100700800a016005,50335746]])) (TN (
+  TL [[0x502d019002009,0xfa862c03ea1c0,0xfa865403ea094],[0x102e007008002005,10,0xfa661c03e99c0],[0x1008007002003005,40999,0xfc070403ea9c0,4106631],[0x1005007002003006,0xa008009,0xfa453c13939c1],[0x1002019006003009,0x5004008007030,0x4e508041389a00,0xea74338138b202,20570387],[0x30019006009003,0x4e28800138c180,0xfa4508139e9c1,0x4e7c72003ea944,0x4e7e2303a9d84b,0xfd054003e914f,4106578],[0x1009018002006003,83902472,0x4e2a80003e9000,0xfa460804011c1,0xfa474c03e9183,4100566],[0x1008006007003005,0x1801b002,0xfde7043a98a00]]) (
+  TL [[0x103c00100903e016,0x600300b,0xfa660803f4180,0xfd061003f4183,0xfa623403e8985,4098192],[0x1002007008016005,0x100300f03f],[0x100f014007001005,32771],[0x1007008016001005,0x3010015013],[0x100300500100b007,24606,20603399],[0x1003001005040012,24641,0xfde60403f7980,0xfa260c03ea182,0xfde35003f7984],[0x101e034001042041,0x100600300700e005,21,0xfde60403f7980,0xfa473803f7984,4102551],[0x1003015014007005,4104]])))
 noncomputable def s43_h8 (i : Nat) : List Nat := s43_hT8.get [] i
-noncomputable def s43_chk8 (j : Nat) : Bool := stOKF false s43_T s43_t 7 81 s43_st7 (s43_st8 j) (s43_h8 j)
+noncomputable def s43_chk8 (j : Nat) : Bool := stOKF false s43_T s43_t 7 21 s43_st7 (s43_st8 j) (s43_h8 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 private theorem s43_C8_0 : sp s43_chk8 32 0 := span_ok (by decide +kernel)
@@ -3760,32 +5199,29 @@ set_option maxHeartbeats 0 in
 private theorem s43_C8_1 : sp s43_chk8 32 32 := span_ok (by decide +kernel)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem s43_C8_2 : sp s43_chk8 32 64 := span_ok (by decide +kernel)
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem s43_C8_3 : sp s43_chk8 16 96 := span_ok (by decide +kernel)
-private theorem s43_C8 : sp s43_chk8 112 0 := (range_split s43_C8_0 (range_split s43_C8_1 (range_split s43_C8_2 s43_C8_3)))
-theorem s43_I8 : LevelNF false s43_T 8 112 s43_st8 := levelStepF s43_B s43_W s43_I7 s43_C8
+private theorem s43_C8_2 : sp s43_chk8 7 64 := span_ok (by decide +kernel)
+private theorem s43_C8 : sp s43_chk8 71 0 := (range_split s43_C8_0 (range_split s43_C8_1 s43_C8_2))
+theorem s43_I8 : LevelNF false s43_T 8 71 s43_st8 := levelStepF s43_B s43_W s43_I7 s43_C8
 noncomputable def s43_stT9 : BTree (Nat × Nat) := TN (TN (
-  TL [(0x600300e002001,0x43042018),(0x6003002001082,0x43042018),(0x6045003002001,0x43042018),(0x6003002001085,0x43042018),(0x3a006003002001,0x43042018),(0x35006003002001,274498),(0x18006003002001,0x43087042),(0x18006003002001,401474)]) (
-  TL [(0x18006003002001,0x43058042),(0x18006003002001,380994)])) (
-  TL [(0x600a003002001,0x43042018),(0x1800600a002001,274498),(0x2d006003002001,0x43042018),(0x18006003002001,0x4304d042),(0x18006003002001,274509),(0x6003059002001,0x43042018),(0x63006003002001,0x43042018),(0x18006003002001,0x43057042)])
+  TL [(0x4003009002001,0x18017006),(0x4003002001043,0x18017006),(0x401a003002001,0x18017006),(0x4003002001044,0x18017006),(0x16004003002001,0x18017006),(0xf004003002001,98327),(0x6004003002001,0x18038017),(0x6004003002001,233495)]) (
+  TL [(0x6004003002001,0x18025017),(0x6004003002001,245783)])) (
+  TL [(0x4020003002001,0x18017006),(0x6004020002001,98327),(0xa004003002001,0x18017006),(0x6004003002001,0x1801d017),(0x6004003002001,98333),(0x4003026002001,0x18017006),(0x28004003002001,0x18017006),(0x6004003002001,0x18024017)])
 noncomputable def s43_st9 (i : Nat) : List Nat := getW swAt (s43_stT9.get (0,0) i)
 noncomputable def s43_hT9 : BTree (List Nat) := TN (TN (
-  TL [[0x1018005002009001,0x1a00b00a,0xfa450c03e8942,0x271461009c49c3,0xfb051409c5a04,0x271a82009c61c8,0x271e72c09c71c9,0xfa203409c820b,0xfa403809c89cd,0xfb054009c91ce,0x272814809c99d0,0x272c55009ca952,10271063],[0x100701300800b002,0x400a00601f016,0x273280409cc1c1,0x273680c09cd1c3,0x273a81409ce204,0xfc053809cf18d,0x274066009cf990],[0x102900200401100b,0x101901a00d01f012,6,0xfc050c03e8940,0x274481009d0984,0x274661803ee945,0x272262009d2187,0xfbc52c03f0149,0x274c73809d298b,0xfc004809d39d0,0x275225009d41d2,0xfba55c09d51d4,10312088],[0x100d004008014002,0x100601a007013039,0x1d03a03400a,0x275a80409d61c1,0x275e80809d71c2,0x276271409d8204,0x276663409d9205,10330512],[0x103e005002008003,0x100c01300b03f006,40985,0x271270003e9140,0x276a61003f0141,0xfac51c09db186,0xfa452009db987,0xfa452409dc188,0x277262c09c9189,0x277463403eb14d,0x275063803e914e,0x277865409dd9d4,0x277c75c09de897,10353048],[0x4802a00a002009,0x271670009c5140,0x274470409d0941,0x278051009da942,0x278451809e0985,0x278851c09e1986,0x278c52409e2948,0x279012c09e3989,0x279413009e494b,0x279853409e594c,0x279c53c09e684f,0x27a064409e7950,0x27a464c09e8952],[0x104c00200700800c,0x101002d00101301b,0x601a02200b03b,0xfba50403ec140,0x27a661809e0183,0x27a861c03ee947,0x27aa62803f0148,0xfbc53409c998b,0x275464009eb18f,0x277c65009eb993,10404245],[0x100600200900100a,46,0x276c50809d1941,0x27a651009e0983,0x27b452c09ec84b,0x27b854009ed94d]]) (
-  TL [[0x102004b00800c007,0x101001900101f013,0x600b02d002,0xfba50409cb940,0x279e60c09dd982,0x277c61409eb984,0xfba51c09ee186,0xfae52009f3987,0x27d062c09f518a,0x27ec64003f014d,10469781],[0x103301a00900100a,6,0x275650409d0041,0x27a060c09de142,0x27ea52c09ec144,0x27f054009fb94d]])) (
-  TL [[0x100a005009004001,0x1a02f00201f00b,0x273c20409c6180,0x272260809d2181,0x278461003eb143,0x27ba33803ee945,0x27be74009ef1ce,0x27c074803eb012,0xfba55c09f09d4],[0xa02f005009001,0x27c410409c6980,0x276610809f1941,0x278660c09db942,0x27c812c09ea144,0x27cc53409f294b,10434896],[0x1053005009014001,0xc00b00200a,0xfc000409c7180,0x277060803e9142,0x272460c03e9143,0xfc051409e2184,0xfac53803eb14d,0xfc054009f018e,0xfae55c03eb954,10437079],[0x1008005009007001,0x101f00c00200a019,26,0xfbc50409c7980,0x27aa61009e3183,0xfbc53409c9985,0x27c264009f498f,0x27d065009f5193],[0xa005009001,0x273e10409c8180,0x276810809d2941,0x278e60c09dc942,0x27d851009f5844,0x27dc52c09f684b,0x27e053409f784d,0x27e454009f8850],[0x101300101400b008,0x100601f005016002,106506,0x27e660409ca140,0x27b261809e4184,0x27ba62009fa187,10447243],[0x101604901c00b004,0x100c01d00d00201a,184326,0x274c60409ca940,0x277460803eb142,0x279261009d4183,0x27b461803ef145,0xfac52009ef187,0xfbc52c09f0189,0xfc055009f718b,0x27ec75c09fa995],[0x100702d00800b004,0x100200d01600c01e,0x601a019022,0x274e60409cb140,0x27ac61009e6183,0x27b661809d5185,0xfc052009ef987,0x27c262c09f498a,0x27ee65409fb194]])
+  TL [[0x100600d002003001,65551,0xfa450c03e8942,0x4e2461013889c3,0xfaa5143a98a04,0xea668203a991c8,0xea6a72c3a9a1c9,0xfa20343a9b20b,0xfa4038138e9cd,0xfaa540138f1ce,0xea6e148138f9d0,0xea725503a9c152,61460823],[0x100a008018007002,0x101500900f011005,6,0xea7680413901c1,0xea7a80c3a9e1c3,0xea7e8143a9f204,0xfce538138c98d,0x4e446601390990],[0x101100f00200901a,0x101001901c018015,24590,0xffc50c03e8940,0xea828103aa0184,0x4e5c61803f0145,0x4e3a6201397987,0xfde52c0401149,0xea84738139818b,0xffc04813989d0,0x4e6205013991d2,0x4e6666003f4157],[0x100902600700b002,0x100601000500a008,77866,0xea86804139a1c1,0xea8a8083aa21c2,0xea8c714139ba04,0x4e6a6343aa3a05,20558224],[0x100a02b01f002007,0x100d00300f02c001,24590,0x4e2270003e9140,0xea9061003ff141,0xfa851c139d186,0xfa45201388987,0xfa45241388988,0x4e2262c138f189,0xea9263403ea14d,0x4e6463803e914e,0x4e226543aa51d4,0x4e7675c1388897,20482456],[0x3101b006002003,0xea627001389140,0xea827043aa0141,0xea965103aa4142,0xea9a5183aa6185,0xea9e51c3aa7186,0xeaa05241389148,0xeaa412c3aa8989,0xeaa81303aa994b,0xeaaa53413a194c,0xeaae53c3aab04f,0xeab26443aac150,0xeab664c3aad152],[0x100a038008002007,0x1027034001015005,0x301000f01e017,0xfc050403ea940,0x4e886183aa5983,0x4e8a61c03f4147,0x4e8c6280418148,0xfde534138f98b,0x4e6264013a398f,0x4e766503aae193,0xc76c13a4195],[0x3b002003001006,0x4e745081397141,0x4e885103aa6183,0xeabc52c3aae84b,0xeac05403aaf94d]]) (
+  TL [[0x100a037008007005,0x100200e001015016,0x600300f01e,0xfd05043a9d140,0xeab060c3aa5182,0x4e766143aae184,0xfd051c3ab0186,0xfa65203ab4987,0xead462c3ab618a,0xeaea64003f114d,61585813],[0x44010003001006,0x4e665041391041,0xeab260c1388942,0xeae852c13a4144,0xeaee5403abb14d]])) (
+  TL [[0x100f006003009001,0x1003c002015,0x4e322043a99180,0x4e3a6081397981,0xea9a61003ea143,0xeac233803f4145,0xeac67403ab11ce,0xeac874803ea012,0xfd055c3ab29d4],[0x603c003001,0x4e7e1043a99980,0x4e6a10813a4941,0xea9c60c1388942,0xeacc12c13a2944,0xead05343ab394b,61557072],[0x100603f00300b001,0xd00f002,0xfce1043a9a180,0xfa45080401141,0xfa450c1388982,0xea9e610138f183,0xfa85340418145,0xeac863803ea14e,0xfa6550041d950,0xead475c03e9957],[0x100e007005003001,0x1001500d002006,0xfde5043a9a980,0x4e8c6103aa8183,0xfde534138f985,0xeaca6403ab598f,0xead46503ab6193],[0x6003001,0x4e421043a9b180,0x4e6c1081398141,0xeaa260c1388942,0x4e9651013a5044,0xeadc52c3ab684b,0xeae05343ab784d,0xeae45403ab8850],[0x100a01800f00b007,0x1003002010011001,0x601500d,0xeae66043a9b940,0xeaba6183aa9184,0xeac262013a6987,61565323],[0x101003300f012009,0x1003019002013011,0x1e01500600d,0xea846043a9c140,0xea9260803ea142,0xeaa66101399183,0xeabc61803f7945,0xfa85203ab1187,0xfde52c3ab2189,0xfc45503ab718b,0xeaea75c3aba195],[0x101e009008007005,0x100e01100f00d014,0x6003010034002,0x4e626043a9c940,0x4e8e6103aaa983,0xeabe6181398985,0x10765203ab1987,0xeaca62c3ab598a,0xeaec6543aba994]])
 noncomputable def s43_h9 (i : Nat) : List Nat := s43_hT9.get [] i
-noncomputable def s43_chk9 (j : Nat) : Bool := stOKF false s43_T s43_t 8 112 s43_st8 (s43_st9 j) (s43_h9 j)
+noncomputable def s43_chk9 (j : Nat) : Bool := stOKF false s43_T s43_t 8 71 s43_st8 (s43_st9 j) (s43_h9 j)
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
 private theorem s43_C9 : sp s43_chk9 18 0 := span_ok (by decide +kernel)
 theorem s43_I9 : LevelNF false s43_T 9 18 s43_st9 := levelStepF s43_B s43_W s43_I8 s43_C9
 noncomputable def s43_stT10 : BTree (Nat × Nat) := 
-  TL [(0x18006003002001,274498)]
+  TL [(0x6004003002001,98327)]
 noncomputable def s43_st10 (i : Nat) : List Nat := getW swAt (s43_stT10.get (0,0) i)
 noncomputable def s43_hT10 : BTree (List Nat) := 
-  TL [[0x101900a045009001,72,0x271410409c4940,0x271810809c5941,0x271c60c09c6942,0x272061409c7944,0x272461809c8946,0x272852409c9947,0x272c12c09ca989,0x273053409cb94b,0x273464409cc950]]
+  TL [[0x100e00602f003001,49,0xea641043a98940,0xea681083a99941,0xea6c60c3a9a942,0xea706143a9b944,0xea746183a9c946,0xea785243a9d947,0xea7c12c3a9e989,0xea805343a9f94b,0xea846443aa0950]]
 noncomputable def s43_h10 (i : Nat) : List Nat := s43_hT10.get [] i
 noncomputable def s43_chk10 (j : Nat) : Bool := stOKF false s43_T s43_t 9 18 s43_st9 (s43_st10 j) (s43_h10 j)
 set_option maxRecDepth 20000 in
